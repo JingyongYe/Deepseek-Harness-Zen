@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Unified Headless Environment Controller (`zen-ctl`) for Deepseek-Harness-Zen.
+
+Provides fast, deterministic inspection and manipulation of:
+  - Persistent Chromium sessions (`web://active`)
+  - Structured Office documents (`.docx`, `.xlsx`, `.pptx`), PDFs (`.pdf`), PIM (`.ics`, `.eml`, `mbox`)
+  - SQLite/CSV/JSON/INI configs, archives, and multimedia
+  - High-DPI visual rendering (`render`) with optional coordinate ruler grid (`--grid`)
+  - External workspace snapshots & rollback (`tx`)
+  - Long-horizon fact pinning (`pin-fact`, `facts`)
+  - Interactive user clarification (`user-ask`) and verified impossibility (`infeasible`)
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+from pathlib import Path
+import shlex
+import sys
+from typing import Any
+
+ZEN_PKG_PARENT = Path(__file__).resolve().parents[2]
+if str(ZEN_PKG_PARENT) not in sys.path:
+    sys.path.insert(0, str(ZEN_PKG_PARENT))
+
+from zen.tools import browserd, inspect_ops, tx_ops, user_ask
+
+
+def _zen_cache_dir() -> Path:
+    d = Path(os.environ.get("ZEN_CACHE_DIR", str(Path.home() / ".cache" / "zen")))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _record_working_set(target: str, op_name: str) -> None:
+    try:
+        ws_file = _zen_cache_dir() / "working_set.json"
+        data: dict[str, Any] = {}
+        if ws_file.is_file():
+            data = json.loads(ws_file.read_text(encoding="utf-8", errors="replace"))
+        touched = data.setdefault("touched_targets", {})
+        touched[target] = {
+            "last_op": op_name,
+            "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
+        ws_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _handle_obs(target: str, query_json: str | None = None) -> dict[str, Any]:
+    _record_working_set(target, "obs")
+    params = json.loads(query_json) if query_json else {}
+    if target.startswith("web://"):
+        return browserd.client_call("observe", params)
+    return inspect_ops.inspect_path(target, max_entries=int(params.get("max_entries", 60)), max_chars=int(params.get("max_chars", 4000)))
+
+
+def _handle_mut(target: str, payload_json: str) -> dict[str, Any]:
+    _record_working_set(target, "mut")
+    op = json.loads(payload_json) if payload_json.strip() else {}
+    if target.startswith("web://"):
+        kind = str(op.get("op") or "").lower()
+        if kind == "open" or ("url" in op and "action" not in op and not kind):
+            return browserd.client_call("open", {k: v for k, v in op.items() if k != "op"})
+        if kind == "session":
+            return browserd.client_call("session", {k: v for k, v in op.items() if k != "op"})
+        if kind == "flush":
+            return browserd.client_call("flush", {})
+        if kind == "stop":
+            return browserd.client_call("stop", {})
+        if kind == "capture":
+            return browserd.client_call("capture", {k: v for k, v in op.items() if k != "op"})
+        return browserd.client_call("act", op)
+
+    path = Path(target).expanduser().resolve()
+    ext = path.suffix.lower()
+    if ext in {".docx", ".xlsx", ".pptx"}:
+        from zen.tools.capabilities.office.agent_interface import execute as office_exec, observe as office_obs
+
+        rev = op.get("expected_revision")
+        if not rev and path.is_file():
+            rev = office_obs(str(path)).get("revision")
+        cmds = op.get("commands") or ([{k: v for k, v in op.items() if k != "expected_revision"}] if "op" in op else [])
+        return office_exec(str(path), expected_revision=rev, commands=cmds)
+
+    if ext == ".pdf":
+        from zen.tools.capabilities.pdf import mutate_pdf
+
+        return mutate_pdf(str(path), op)
+
+    if ext in {".json", ".ini", ".cfg", ".conf"}:
+        from zen.tools.config_ops import patch_config
+
+        return patch_config(str(path), op)
+
+    raise ValueError(f"Direct structured mutation for `{target}` prefers native Python/CLI or supported URI (`web://active`, `.docx`, `.xlsx`, `.pptx`, `.pdf`, config).")
+
+
+def _handle_tx(payload_json: str) -> dict[str, Any]:
+    op = json.loads(payload_json) if payload_json.strip() else {"action": "list"}
+    act = str(op.get("action") or "list").lower()
+    if act in {"checkpoint", "begin", "save"}:
+        return tx_ops.tx_checkpoint(str(op.get("path") or "/workspace"), label=str(op.get("label") or "zen-checkpoint"))
+    if act == "rollback":
+        return tx_ops.tx_rollback(str(op["id"]))
+    if act == "diff":
+        return tx_ops.tx_diff(str(op["id"]))
+    return tx_ops.tx_list()
+
+
+def _handle_pin_fact(key: str, value: str) -> dict[str, Any]:
+    f = _zen_cache_dir() / "pinned_facts.json"
+    facts: dict[str, str] = {}
+    if f.is_file():
+        try:
+            facts = json.loads(f.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            facts = {}
+    facts[key.strip()] = value.strip()
+    f.write_text(json.dumps(facts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"ok": True, "pinned_count": len(facts), "key": key.strip()}
+
+
+def _handle_infeasible(reason: str) -> dict[str, Any]:
+    payload = {
+        "infeasible": True,
+        "reason": reason.strip(),
+        "declared_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }
+    for dest in (_zen_cache_dir() / "infeasible.json", Path("/tmp/zen_infeasible.json"), Path("/os/infeasible.json")):
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+    return payload
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args or args[0] in {"-h", "--help", "help"}:
+        print("Usage: zen-ctl <discover | obs | mut | render | tx | pin-fact | facts | user-ask | infeasible> [args...]")
+        return 0
+
+    if args[0] == "shell-line" and len(args) >= 2:
+        args = shlex.split(args[1])
+        if not args:
+            return 0
+
+    cmd = args[0].lower()
+    try:
+        if cmd in {"discover", "env"}:
+            out = inspect_ops.env_snapshot()
+        elif cmd in {"obs", "observe", "inspect", "stat"}:
+            if len(args) < 2:
+                raise ValueError("Usage: zen-ctl obs <target> [query_json]")
+            out = _handle_obs(args[1], args[2] if len(args) >= 3 else None)
+        elif cmd in {"mut", "mutate", "edit"}:
+            if len(args) < 3:
+                raise ValueError("Usage: zen-ctl mut <target> '<json>'")
+            out = _handle_mut(args[1], args[2])
+        elif cmd == "render":
+            if len(args) < 2:
+                raise ValueError("Usage: zen-ctl render <target> --out <dir> [--dpi N] [--first-page F] [--last-page L] [--grid]")
+            tgt = args[1]
+            out_dir = "/tmp/zen-render"
+            dpi = 150
+            fp: int | None = None
+            lp: int | None = None
+            grid = False
+            i = 2
+            while i < len(args):
+                a = args[i]
+                if a == "--out" and i + 1 < len(args):
+                    out_dir = args[i + 1]; i += 2
+                elif a == "--dpi" and i + 1 < len(args):
+                    dpi = int(args[i + 1]); i += 2
+                elif a == "--first-page" and i + 1 < len(args):
+                    fp = int(args[i + 1]); i += 2
+                elif a == "--last-page" and i + 1 < len(args):
+                    lp = int(args[i + 1]); i += 2
+                elif a == "--grid":
+                    grid = True; i += 1
+                else:
+                    i += 1
+            out = inspect_ops.render_visual(tgt, out_dir, first_page=fp, last_page=lp, dpi=dpi, grid=grid)
+        elif cmd == "tx":
+            out = _handle_tx(args[1] if len(args) >= 2 else '{"action":"list"}')
+        elif cmd == "pin-fact":
+            if len(args) < 3:
+                raise ValueError("Usage: zen-ctl pin-fact <key> <value>")
+            out = _handle_pin_fact(args[1], " ".join(args[2:]))
+        elif cmd == "facts":
+            f = _zen_cache_dir() / "pinned_facts.json"
+            out = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+        elif cmd in {"user-ask", "ask-user"}:
+            return user_ask.main(args[1:])
+        elif cmd == "infeasible":
+            out = _handle_infeasible(" ".join(args[1:]) or "Task verified impossible")
+        else:
+            raise ValueError(f"Unknown zen-ctl command: {cmd}")
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0
+    except Exception as exc:
+        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

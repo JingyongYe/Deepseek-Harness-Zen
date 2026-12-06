@@ -1,0 +1,1 @@
+"""Native Office document operations."""

@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Deepseek-Harness-Zen Standalone CLI (`zen`).
+
+Subcommands:
+  - `zen run --container <cname> --prompt "<instruction>" [--model hy4|qwen4-max]`
+  - `zen ctl <discover|obs|mut|render|tx|pin-fact|facts|user-ask|infeasible> ...`
+  - `zen doctor`
+  - `zen version`
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ZEN_PKG_PARENT = Path(__file__).resolve().parents[2]
+if str(ZEN_PKG_PARENT) not in sys.path:
+    sys.path.insert(0, str(ZEN_PKG_PARENT))
+
+from zen import __version__
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args or args[0] in {"-h", "--help"}:
+        print(__doc__.strip())
+        return 0
+
+    sub = args[0].lower()
+    if sub in {"version", "-v", "--version"}:
+        print(f"Deepseek-Harness-Zen v{__version__}")
+        return 0
+
+    if sub == "ctl":
+        ctl_bin = Path(__file__).resolve().parent / "zen-ctl"
+        return subprocess.call([sys.executable, str(ctl_bin), *args[1:]])
+
+    if sub == "doctor":
+        ctl_bin = Path(__file__).resolve().parent / "zen-ctl"
+        return subprocess.call([sys.executable, str(ctl_bin), "discover"])
+
+    if sub == "run":
+        p = argparse.ArgumentParser(prog="zen run")
+        p.add_argument("--container", required=True, help="Target headless Docker container name")
+        p.add_argument("-p", "--prompt", required=True, help="Task instruction")
+        p.add_argument("--model", default=os.environ.get("ZEN_MODEL", "hy4"))
+        p.add_argument("--base-url", default=os.environ.get("ZEN_BASE_URL", "https://tokenlink.woa.com/openapi/v1"))
+        p.add_argument("--api-key", default=os.environ.get("ZEN_API_KEY", ""))
+        p.add_argument("--max-turns", type=int, default=160)
+        p.add_argument("--timeout", type=int, default=1800)
+        p.add_argument("--workdir", default="/home/user")
+        p.add_argument("--out", default="./zen-run-out")
+        ns = p.parse_args(args[1:])
+        if not ns.api_key:
+            print("Error: Set ZEN_API_KEY or pass --api-key", file=sys.stderr)
+            return 2
+        from zen.agent.runner import run_zen_agent_in_container
+
+        res = run_zen_agent_in_container(
+            cname=ns.container,
+            prompt_text=ns.prompt,
+            creds={"model": ns.model, "base_url": ns.base_url, "api_key": ns.api_key},
+            task_out=Path(ns.out),
+            timeout_s=ns.timeout,
+            default_workdir=ns.workdir,
+            max_turns=ns.max_turns,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return int(res.get("exit_code") or 0)
+
+    print(f"Unknown subcommand: {sub}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,36 @@
+# Deepseek-Harness-Zen Headless Profile Overlay
+# Usage: dsh --profile headless --patch profiles/zen-headless.patch.yml -p "<task>"
+
+- id: session-title-llm
+  name: "@deepseek-ai/dsh-session-title-first-prompt-llm"
+  disabled: true
+
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      zen-gateway:
+        displayName: Deepseek-Harness-Zen Gateway
+        apiKeyEnv: ZEN_API_KEY
+        api: openai-completions
+        baseURL: ${ZEN_BASE_URL:-https://tokenlink.woa.com/openapi/v1}
+        retryPolicy:
+          mode: always
+          backoff:
+            initialDelayMs: 2000
+            maxDelayMs: 15000
+        models:
+          - id: hy4
+            name: hy4
+            contextWindow: 262144
+            maxTokens: 16384
+          - id: qwen4-max
+            name: qwen4-max
+            contextWindow: 262144
+            maxTokens: 16384
+
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: zen-gateway
+    model: hy4

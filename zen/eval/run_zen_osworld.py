@@ -1,0 +1,601 @@
+#!/usr/bin/env python3
+"""Judge-Blind Multi-Candidate Evaluation Runner for Deepseek-Harness-Zen on OSWorld 2.0 & OSWorld-Verified.
+
+Key guarantees:
+  1. Uses official full denominators (`108` for OSWorld 2.0, `369` for OSWorld-Verified) and
+     100% unmodified upstream Judges (`Task_XXX.evaluate` / `desktop_env.evaluators`).
+  2. Runs `Deepseek-Harness-Zen` (`deepseek-harness-zen:latest`) with Phase-0 Auto-Recon,
+     compaction-proof `pin_fact` + `update_plan`, `view_image --grid`, Pre-Commit Dynamic Watcher,
+     and `K`-way Live-Container Multi-Candidate Verification (`HY4` + `Qwen4-Max` / diverse `HY4`).
+  3. Zero access to evaluator source, gold files, or Judge scores during candidate generation or selection.
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+from typing import Any
+import uuid
+
+ZEN_REPO = Path(__file__).resolve().parents[2]
+BENCH_REPO = ZEN_REPO.parent / "benchmarks"
+for p in (ZEN_REPO, BENCH_REPO, BENCH_REPO / "src"):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from zen.agent.ensemble import select_and_repair_best_candidate
+from zen.agent.recon import run_pre_exit_watcher
+from zen.agent.runner import run_zen_agent_in_container
+
+from adapters.osworld.adapter import load_osworld_369_catalog, setup_osworld_task_in_container
+from adapters.osworld_v2.adapter import (
+    GUI_BOUND_TASKS as V2_GUI_BOUND_TASKS,
+    load_v2_task_metadata,
+    setup_task_in_container as setup_v2_task,
+)
+from harnesses.user_simulator_server import HostUserSimulatorServer
+from judges.osworld.judge import judge_osworld_task
+from judges.osworld_v2.judge import WEB_APP_HOSTNAMES, export_actor_paths, run_isolated_v2_judge
+from scripts.benchmarks.run_benchmark import resolve_gateway_credentials
+
+_SUMMARY_LOCK = threading.Lock()
+NODE_DIR = Path("/data/tmp/node-v24")
+DSH_DIR = Path("/data/tmp/dsh-build")
+
+
+def utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def resolve_image_id(image: str) -> str:
+    proc = subprocess.run(["docker", "inspect", "--format", "{{.Id}}", image], text=True, capture_output=True, check=True)
+    return proc.stdout.strip()
+
+
+def _safe_slug(s: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", s).strip("_")[:80]
+
+
+def _make_blocked_record(
+    *,
+    bmark: str,
+    tid: str,
+    model_desc: str,
+    image: str,
+    image_id: str,
+    status: str,
+    blocker_reason: str,
+) -> dict[str, Any]:
+    return {
+        "benchmark": bmark,
+        "task_id": tid,
+        "status": status,
+        "blocker_reason": blocker_reason,
+        "agent": "Deepseek-Harness-Zen",
+        "model": model_desc,
+        "image": image,
+        "image_id": image_id,
+        "initial_score": 0.0,
+        "final_score": 0.0,
+        "passed": False,
+        "exit_code": 0,
+        "timed_out": False,
+        "wall_time_s": 0.0,
+        "turns": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "tool_call_count": 0,
+        "tool_error_count": 0,
+        "recorded_at_utc": utc_now(),
+    }
+
+
+def _update_live_summary(bmark_dir: Path, bmark: str, total_denom: int) -> dict[str, Any]:
+    ep_root = bmark_dir / "episodes"
+    records: list[dict[str, Any]] = []
+    if ep_root.is_dir():
+        for rf in sorted(ep_root.glob("*/record.json")):
+            try:
+                records.append(json.loads(rf.read_text(encoding="utf-8")))
+            except Exception:
+                continue
+    done = len(records)
+    evaluated = [r for r in records if r.get("status") == "evaluated"]
+    blocked = [r for r in records if str(r.get("status", "")).startswith("blocked_")]
+    passed_cnt = sum(1 for r in records if r.get("passed"))
+    score_sum = sum(float(r.get("final_score", 0.0)) for r in records)
+    mean_on_done = (score_sum / done * 100.0) if done else 0.0
+    bin_on_done = (passed_cnt / done * 100.0) if done else 0.0
+    mean_on_eval = (score_sum / len(evaluated) * 100.0) if evaluated else 0.0
+    bin_on_eval = (passed_cnt / len(evaluated) * 100.0) if evaluated else 0.0
+    mean_on_full = (score_sum / total_denom * 100.0) if total_denom else 0.0
+    bin_on_full = (passed_cnt / total_denom * 100.0) if total_denom else 0.0
+
+    summary = {
+        "agent": "Deepseek-Harness-Zen",
+        "benchmark": bmark,
+        "official_denominator": total_denom,
+        "completed_episodes": done,
+        "evaluated_episodes": len(evaluated),
+        "blocked_episodes": len(blocked),
+        "passed_binary_count": passed_cnt,
+        "score_sum": round(score_sum, 4),
+        "live_mean_score_pct_on_completed": round(mean_on_done, 2),
+        "live_binary_pct_on_completed": round(bin_on_done, 2),
+        "evaluated_only_mean_score_pct": round(mean_on_eval, 2),
+        "evaluated_only_binary_pct": round(bin_on_eval, 2),
+        "full_denominator_mean_score_pct": round(mean_on_full, 2),
+        "full_denominator_binary_pct": round(bin_on_full, 2),
+        "updated_at_utc": utc_now(),
+    }
+    with _SUMMARY_LOCK:
+        tmp_s = bmark_dir / f".summary.{os.getpid()}.{threading.get_ident()}.json.tmp"
+        tmp_s.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp_s.replace(bmark_dir / "summary.json")
+    return summary
+
+
+def _build_public_prompt(public_task: dict[str, Any], has_user_sim: bool) -> str:
+    parts = [f"### Task Instruction\n{public_task['instruction']}"]
+    if public_task.get("launched_apps"):
+        parts.append("### Active Desktop Applications Open at Task Start\n" + "\n".join(f"- `{a}`" for a in public_task["launched_apps"]))
+    if public_task.get("setup_ui_actions"):
+        parts.append("### Initial UI Actions Performed During Setup\n" + "\n".join(f"- `{a}`" for a in public_task["setup_ui_actions"]))
+    if public_task.get("inputs"):
+        files_s = ", ".join(str(x.get("path") or x) for x in public_task["inputs"])
+        parts.append(f"### Staged Input Files\n{files_s}")
+    if public_task.get("start_url"):
+        urls = public_task["start_url"] if isinstance(public_task["start_url"], list) else [public_task["start_url"]]
+        parts.append("### Initial Browser Tabs (Already Open in `web://active` with Session Cookies)\n" + "\n".join(f"- {u}" for u in urls))
+    if has_user_sim or public_task.get("has_user_simulator"):
+        parts.append("### Interactive User Channel\n`ask_user` is attached for missing user-specific details.")
+    return "\n\n".join(parts)
+
+
+def _spawn_and_run_candidate(
+    *,
+    bmark: str,
+    tid: str,
+    catalog: dict[str, Any],
+    label: str,
+    cand_creds: dict[str, str],
+    auditor_creds: dict[str, str] | None,
+    temp: float,
+    role_hint: str,
+    image_id: str,
+    timeout_s: int,
+    max_turns: int,
+    scratch_root: Path,
+    ep_dir: Path,
+    cand_sem: Any = None,
+) -> dict[str, Any]:
+    tmp_ep = Path(tempfile.mkdtemp(prefix=f"zen-{bmark[:4]}-{label}-{_safe_slug(tid)[:12]}-", dir=scratch_root))
+    cname = re.sub(r"[^a-z0-9.-]+", "-", f"zen-{bmark[:4]}-{label.lower()}-{tid[:12]}-{uuid.uuid4().hex[:5]}".lower()).strip("-")
+    user_sim_server: HostUserSimulatorServer | None = None
+    user_sim_sock_dir: Path | None = None
+
+    add_hosts: list[str] = ["--add-host", "host.docker.internal:host-gateway"]
+    mounts: list[str] = []
+    if NODE_DIR.is_dir():
+        mounts.extend(["-v", f"{NODE_DIR}:/opt/node:ro"])
+    if DSH_DIR.is_dir():
+        mounts.extend(["-v", f"{DSH_DIR}:/opt/dsh:ro"])
+    # Mount live `zen` package so latest Zen toolkit fixes are always active inside container
+    mounts.extend(["-v", f"{ZEN_REPO / 'zen'}:/opt/zen-root/zen:ro"])
+
+    has_user_sim = False
+    if bmark == "osworld_v2":
+        for h in WEB_APP_HOSTNAMES:
+            add_hosts.extend(["--add-host", f"{h}:host-gateway"])
+        freecad_dir = Path("/data/tmp/freecad-debs")
+        if freecad_dir.is_dir():
+            mounts.extend(["-v", f"{freecad_dir}:/opt/freecad-debs:ro"])
+        kicad_jammy = BENCH_REPO / "data/cache/kicad-jammy-libs"
+        kicad_deps = BENCH_REPO / "data/cache/kicad-deps-debs"
+        if kicad_jammy.is_dir():
+            mounts.extend(["-v", f"{kicad_jammy}:/opt/kicad-jammy-libs:ro"])
+        if kicad_deps.is_dir():
+            mounts.extend(["-v", f"{kicad_deps}:/opt/kicad-deps-debs:ro"])
+        v2_meta = load_v2_task_metadata(tid)
+        if isinstance(v2_meta.get("user_simulator"), dict):
+            has_user_sim = True
+            user_sim_sock_dir = Path(tempfile.mkdtemp(prefix=f"zensim-{tid}-{label}-", dir=scratch_root))
+            sock_path = user_sim_sock_dir / "user_ask.sock"
+            user_sim_server = HostUserSimulatorServer(
+                socket_path=sock_path,
+                sim_cfg=v2_meta["user_simulator"],
+                instruction=str(v2_meta.get("instruction") or ""),
+                creds=cand_creds,
+                history_path=ep_dir / f"user_sim_{label}.jsonl",
+            )
+            user_sim_server.start()
+            mounts.extend(["-v", f"{sock_path}:/run/agentos/user_ask.sock"])
+
+    subprocess.run(
+        [
+            "docker", "run", "-d", "--name", cname,
+            "--cpus", "2.0", "--network", "bridge",
+            *add_hosts, "--shm-size", "1g", *mounts,
+            "--entrypoint", "/bin/sleep", image_id, "infinity",
+        ],
+        check=True, capture_output=True, timeout=120,
+    )
+
+    default_workdir = "/home/user"
+    if bmark == "osworld_v2":
+        setup_info = setup_v2_task(tid, cname, tmp_ep)
+        subprocess.run(
+            ["docker", "exec", "-u", "0", cname, "/bin/sh", "-c", "chown -R 1000:1000 /home/user /workspace 2>/dev/null || true"],
+            check=False, capture_output=True, timeout=30,
+        )
+        public_task = dict(setup_info["public_task"])
+        if user_sim_server is not None:
+            user_sim_server.instruction = public_task["instruction"]
+            public_task["has_user_simulator"] = True
+        setup_ctx: dict[str, Any] = {"setup_cache_dir": Path(setup_info["cache_dir"]), "setup_info": setup_info}
+    else:
+        setup_info = setup_osworld_task_in_container(catalog["tasks"][tid], cname, tmp_ep)
+        public_task = setup_info["public_task"]
+        default_workdir = setup_info.get("default_workdir", "/home/user")
+        setup_ctx = setup_info
+
+    prompt_text = _build_public_prompt(public_task, has_user_sim)
+    agent_res = run_zen_agent_in_container(
+        cname=cname,
+        prompt_text=prompt_text,
+        creds=cand_creds,
+        task_out=tmp_ep,
+        timeout_s=timeout_s,
+        default_workdir=default_workdir,
+        max_turns=max_turns,
+        enable_ask_user=has_user_sim,
+        enable_phase0_recon=True,
+        auditor_creds=auditor_creds,
+        temperature=temp,
+        llm_semaphore=cand_sem,
+        role_hint=role_hint,
+    )
+    watch_report = run_pre_exit_watcher(cname, default_workdir=default_workdir)
+    return {
+        "label": label,
+        "model_name": cand_creds.get("model", ""),
+        "temperature": temp,
+        "cname": cname,
+        "tmp_ep": tmp_ep,
+        "setup_ctx": setup_ctx,
+        "default_workdir": default_workdir,
+        "prompt_text": prompt_text,
+        "agent_res": agent_res,
+        "watch_report": watch_report,
+        "user_sim_server": user_sim_server,
+        "user_sim_sock_dir": user_sim_sock_dir,
+    }
+
+
+def _cleanup_candidate(c: dict[str, Any]) -> None:
+    us = c.get("user_sim_server")
+    if us is not None:
+        try:
+            us.stop()
+        except Exception:
+            pass
+    usd = c.get("user_sim_sock_dir")
+    if usd and Path(usd).exists():
+        shutil.rmtree(usd, ignore_errors=True)
+    if c.get("cname"):
+        subprocess.run(["docker", "rm", "-f", c["cname"]], capture_output=True, check=False, timeout=30)
+    if c.get("tmp_ep") and Path(c["tmp_ep"]).exists():
+        shutil.rmtree(c["tmp_ep"], ignore_errors=True)
+
+
+def run_task_episode(
+    *,
+    bmark: str,
+    tid: str,
+    catalog: dict[str, Any],
+    cand_specs: list[dict[str, Any]],
+    verifier_creds: dict[str, str],
+    auditor_creds: dict[str, str] | None,
+    bmark_dir: Path,
+    image: str,
+    image_id: str,
+    timeout_s: int,
+    max_turns: int,
+    force_rerun: bool,
+    verifier_sem: Any = None,
+) -> dict[str, Any]:
+    model_desc = "+".join(sorted(set(s["creds"]["model"] for s in cand_specs))) + f" (Zen-K{len(cand_specs)})"
+    ep_dir = bmark_dir / "episodes" / _safe_slug(tid)
+    rec_file = ep_dir / "record.json"
+
+    if not force_rerun and rec_file.is_file():
+        try:
+            cached = json.loads(rec_file.read_text(encoding="utf-8"))
+            st = str(cached.get("status", ""))
+            if st.startswith("blocked_") or (st == "evaluated" and cached.get("tool_call_count", 0) > 0):
+                return cached
+        except Exception:
+            pass
+
+    ep_dir.mkdir(parents=True, exist_ok=True)
+
+    if bmark == "osworld_v2" and tid in V2_GUI_BOUND_TASKS:
+        rec = _make_blocked_record(
+            bmark=bmark, tid=tid, model_desc=model_desc, image=image, image_id=image_id,
+            status="blocked_gui_bound", blocker_reason=V2_GUI_BOUND_TASKS[tid],
+        )
+        rec_file.write_text(json.dumps(rec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return rec
+
+    if bmark == "osworld_v2" and tid in {"026", "041"}:
+        rec = _make_blocked_record(
+            bmark=bmark, tid=tid, model_desc=model_desc, image=image, image_id=image_id,
+            status="blocked_external_service",
+            blocker_reason="Requires external self-hosted GitLab server (GITLAB_URL / GITLAB_PRIVATE_TOKEN); retained in 108 denominator",
+        )
+        rec_file.write_text(json.dumps(rec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return rec
+
+    if bmark == "osworld":
+        osw_entry = catalog["tasks"][tid]
+        if osw_entry.get("blocker_status"):
+            rec = _make_blocked_record(
+                bmark=bmark, tid=tid, model_desc=model_desc, image=image, image_id=image_id,
+                status=str(osw_entry["blocker_status"]),
+                blocker_reason=str(osw_entry.get("blocker_reason") or "External OAuth required"),
+            )
+            rec_file.write_text(json.dumps(rec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            return rec
+
+    scratch_root = Path("/var/tmp/zen-ep-scratch")
+    scratch_root.mkdir(parents=True, exist_ok=True)
+    t_ep0 = time.monotonic()
+    cands: dict[str, dict[str, Any]] = {}
+
+    try:
+        if len(cand_specs) == 1:
+            sp = cand_specs[0]
+            cands[sp["label"]] = _spawn_and_run_candidate(
+                bmark=bmark, tid=tid, catalog=catalog, label=sp["label"],
+                cand_creds=sp["creds"], auditor_creds=auditor_creds, temp=sp["temp"],
+                role_hint=sp["role_hint"], image_id=image_id, timeout_s=timeout_s,
+                max_turns=max_turns, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp.get("sem"),
+            )
+        else:
+            with ThreadPoolExecutor(max_workers=len(cand_specs)) as cpool:
+                cfuts = {
+                    cpool.submit(
+                        _spawn_and_run_candidate,
+                        bmark=bmark, tid=tid, catalog=catalog, label=sp["label"],
+                        cand_creds=sp["creds"], auditor_creds=auditor_creds, temp=sp["temp"],
+                        role_hint=sp["role_hint"], image_id=image_id, timeout_s=timeout_s,
+                        max_turns=max_turns, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp.get("sem"),
+                    ): sp["label"]
+                    for sp in cand_specs
+                }
+                for cf in as_completed(cfuts):
+                    lbl = cfuts[cf]
+                    try:
+                        cands[lbl] = cf.result()
+                    except Exception as c_exc:
+                        print(f"[WARN] {bmark}:{tid} candidate {lbl} failed: {c_exc}", flush=True)
+
+        if not cands:
+            raise RuntimeError("All candidate rollouts failed to complete setup/execution")
+
+        win_lbl, win_rationale = select_and_repair_best_candidate(
+            cands=cands,
+            verifier_creds=verifier_creds,
+            fallback_creds=auditor_creds,
+            max_verifier_turns=16,
+            verifier_timeout_s=480,
+            verifier_sem=verifier_sem,
+        )
+        winner = cands[win_lbl]
+
+        # Destroy non-winning containers BEFORE running the unmodified Judge ONCE on the winner
+        for lbl, c in list(cands.items()):
+            if lbl != win_lbl:
+                _cleanup_candidate(c)
+                del cands[lbl]
+
+        # Flush browser state inside winner container one final time before Judge snapshot
+        subprocess.run(
+            ["docker", "exec", "-u", "1000", "-e", "HOME=/home/user", winner["cname"], "/usr/local/bin/zen-ctl", "mut", "web://active", '{"op":"flush"}'],
+            capture_output=True, check=False, timeout=35,
+        )
+        if (winner["tmp_ep"] / "zen_trajectory.jsonl").is_file():
+            shutil.copy2(winner["tmp_ep"] / "zen_trajectory.jsonl", ep_dir / "zen_trajectory.jsonl")
+
+        if bmark == "osworld_v2":
+            snap_final = winner["tmp_ep"] / "snap_final"
+            export_actor_paths(winner["cname"], snap_final)
+            jres = run_isolated_v2_judge(
+                tid,
+                snap_final,
+                image=image_id,
+                setup_cache_dir=winner["setup_ctx"]["setup_cache_dir"],
+                llm_config=cand_specs[0]["creds"],
+                container_name=winner["cname"],
+            )
+            final_score = float(jres["score"])
+            passed = abs(final_score - 1.0) < 1e-9
+            judge_message = str(jres.get("judge_error") or "")
+        else:
+            jres = judge_osworld_task(
+                catalog["tasks"][tid], winner["cname"], winner["agent_res"], winner["tmp_ep"], image_id, cand_specs[0]["creds"]
+            )
+            final_score = float(jres["score"])
+            passed = bool(jres["passed"])
+            judge_message = str(jres.get("message") or "")
+
+        ar = winner["agent_res"]
+        record = {
+            "benchmark": bmark,
+            "task_id": tid,
+            "domain": catalog["tasks"].get(tid, {}).get("domain"),
+            "status": "evaluated",
+            "agent": "Deepseek-Harness-Zen",
+            "model": model_desc,
+            "selected_candidate": win_lbl,
+            "verifier_rationale": win_rationale,
+            "image": image,
+            "image_id": image_id,
+            "initial_score": 0.0,
+            "final_score": round(final_score, 4),
+            "passed": passed,
+            "judge_message": judge_message[:500],
+            "episode_wall_time_s": round(time.monotonic() - t_ep0, 2),
+            "recorded_at_utc": utc_now(),
+            **ar,
+        }
+        rec_file.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return record
+
+    except Exception as exc:
+        tb = traceback.format_exc()
+        err_rec = _make_blocked_record(
+            bmark=bmark, tid=tid, model_desc=model_desc, image=image, image_id=image_id,
+            status="execution_error", blocker_reason=f"{type(exc).__name__}: {exc}",
+        )
+        err_rec["traceback_tail"] = tb[-1200:]
+        rec_file.write_text(json.dumps(err_rec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return err_rec
+    finally:
+        for c in list(cands.values()):
+            _cleanup_candidate(c)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--benchmark", required=True, choices=["osworld_v2", "osworld"])
+    parser.add_argument("--task-ids", nargs="*", default=None)
+    parser.add_argument("--candidates", type=int, default=2, choices=[1, 2, 3])
+    parser.add_argument("--qwen-candidate", action="store_true", help="Use qwen4-max as Candidate B alongside HY4 Candidate A")
+    parser.add_argument("--qwen-verifier", action="store_true", help="Use qwen4-max as Senior Multimodal Verifier")
+    parser.add_argument("--workers", type=int, default=5, help="Parallel task episodes (total containers = workers * candidates)")
+    parser.add_argument("--image", default="deepseek-harness-zen:latest")
+    parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--timeout", type=int, default=2100)
+    parser.add_argument("--max-turns", type=int, default=220)
+    parser.add_argument("--force-rerun", action="store_true")
+    args = parser.parse_args()
+
+    hy4_creds = resolve_gateway_credentials("hy4", "hy4")
+    hy3_creds = {**hy4_creds, "model": "hy3"}
+    qwen_creds = None
+    qwen_sem = threading.Semaphore(2)
+    if args.qwen_candidate or args.qwen_verifier:
+        qwen_creds = resolve_gateway_credentials("qwen", "qwen4-max")
+
+    cand_specs: list[dict[str, Any]] = [
+        {
+            "label": "A",
+            "creds": hy4_creds,
+            "temp": 0.08,
+            "sem": None,
+            "role_hint": "Methodical Cross-Source Planner: Audit every file, mailbox, database, and web session in [Initial Environment Reconnaissance], pin all reconciled constraints via `pin_fact`, verify visual layouts with `view_image`, and ensure `.xlsx` formula caches and web submissions are persisted.",
+        }
+    ]
+    if args.candidates >= 2:
+        if args.qwen_candidate and qwen_creds is not None:
+            cand_specs.append(
+                {
+                    "label": "B",
+                    "creds": qwen_creds,
+                    "temp": 0.15,
+                    "sem": qwen_sem,
+                    "role_hint": "Independent Multimodal & Structural Precision Specialist: Verify OOXML formatting inheritance, AcroForm PDF fields, SQL/API payloads, and mid-task incoming emails/messages.",
+                }
+            )
+        else:
+            cand_specs.append(
+                {
+                    "label": "B",
+                    "creds": hy4_creds,
+                    "temp": 0.45,
+                    "sem": None,
+                    "role_hint": "Exploratory Verification Specialist: Cross-check alternative sources (emails, team chats, logs, hidden config files), verify edge cases and multi-item completeness, and visually inspect outputs with `view_image(grid=True)`.",
+                }
+            )
+    if args.candidates >= 3:
+        cand_specs.append(
+            {
+                "label": "C",
+                "creds": hy4_creds,
+                "temp": 0.75,
+                "sem": None,
+                "role_hint": "High-Diversity Problem Solver: Prefer clean programmatic UNO/OOXML/API inspection and double-check whether any constraint makes the request genuinely infeasible or requires `ask_user`.",
+            }
+        )
+
+    verifier_creds = qwen_creds if (args.qwen_verifier and qwen_creds is not None) else hy4_creds
+    verifier_sem = qwen_sem if (args.qwen_verifier and qwen_creds is not None) else None
+
+    image_id = resolve_image_id(args.image)
+    if args.benchmark == "osworld":
+        catalog = load_osworld_369_catalog()
+        full_order = catalog["order"]
+    else:
+        full_order = [f"{i:03d}" for i in range(1, 109)]
+        catalog = {"tasks": {tid: {"task_id": tid} for tid in full_order}, "order": full_order}
+
+    valid_set = set(full_order)
+    target_ids = [t for t in args.task_ids if t in valid_set] if args.task_ids else list(full_order)
+    bmark_dir = args.out_dir / args.benchmark
+    bmark_dir.mkdir(parents=True, exist_ok=True)
+
+    print(
+        f"=== Deepseek-Harness-Zen Evaluation: {args.benchmark} | tasks={len(target_ids)}/{len(full_order)} "
+        f"| K={len(cand_specs)} | workers={args.workers} | image={args.image} ({image_id[:19]}) ===",
+        flush=True,
+    )
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futs = {
+            pool.submit(
+                run_task_episode,
+                bmark=args.benchmark,
+                tid=tid,
+                catalog=catalog,
+                cand_specs=cand_specs,
+                verifier_creds=verifier_creds,
+                auditor_creds=hy3_creds,
+                bmark_dir=bmark_dir,
+                image=args.image,
+                image_id=image_id,
+                timeout_s=args.timeout,
+                max_turns=args.max_turns,
+                force_rerun=args.force_rerun,
+                verifier_sem=verifier_sem,
+            ): tid
+            for tid in target_ids
+        }
+        for idx, fut in enumerate(as_completed(futs), 1):
+            rec = fut.result()
+            live = _update_live_summary(bmark_dir, args.benchmark, len(full_order))
+            print(
+                f"[{args.benchmark} {idx}/{len(target_ids)}] tid={rec['task_id']} win={rec.get('selected_candidate','-')} "
+                f"status={rec['status']} score={rec['final_score']} passed={rec['passed']} "
+                f"turns={rec.get('turns',0)} wall={rec.get('episode_wall_time_s', rec.get('wall_time_s',0))}s | "
+                f"live_bin={live['live_binary_pct_on_completed']}% live_part={live['live_mean_score_pct_on_completed']}% "
+                f"full_bin={live['full_denominator_binary_pct']}% full_part={live['full_denominator_mean_score_pct']}%",
+                flush=True,
+            )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

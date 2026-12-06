@@ -480,6 +480,7 @@ def _build_pre_exit_gate_message(
     auditor_creds: dict[str, str] | None,
     latest_visual_b64: str | None,
     default_workdir: str,
+    llm_semaphore: Any = None,
 ) -> tuple[bool, str]:
     watch = run_pre_exit_watcher(cname, default_workdir=default_workdir)
     auto_alerts: list[str] = []
@@ -528,6 +529,7 @@ def _build_pre_exit_gate_message(
                 max_tokens=2048,
                 temperature=0.0,
                 timeout_s=45.0,
+                llm_semaphore=llm_semaphore,
             )
             verdict = str(((resp.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
             if verdict:
@@ -699,6 +701,7 @@ def run_zen_agent_in_container(
                         auditor_creds=auditor_creds,
                         latest_visual_b64=latest_visual_b64,
                         default_workdir=default_workdir,
+                        llm_semaphore=llm_semaphore,
                     )
                     stats["auditor_verdict"] = gate_note[:700]
                     if verified_ok and (stats["visual_renders"] > 0 or stats["infeasible_declared"]):

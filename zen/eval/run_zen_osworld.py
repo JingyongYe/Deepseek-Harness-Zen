@@ -324,7 +324,11 @@ def run_task_episode(
         try:
             cached = json.loads(rec_file.read_text(encoding="utf-8"))
             st = str(cached.get("status", ""))
-            if st.startswith("blocked_") or (st == "evaluated" and cached.get("tool_call_count", 0) > 0):
+            if st.startswith("blocked_") or (
+                st == "evaluated"
+                and cached.get("exit_code", 0) == 0
+                and cached.get("tool_call_count", 0) > 0
+            ):
                 return cached
         except Exception:
             pass
@@ -394,6 +398,8 @@ def run_task_episode(
 
         if not cands:
             raise RuntimeError("All candidate rollouts failed to complete setup/execution")
+        if all(c["agent_res"].get("exit_code") == 1 and c["agent_res"].get("turns", 0) == 0 for c in cands.values()):
+            raise RuntimeError("Gateway quota/transport failure across all candidates: " + str(next(iter(cands.values()))["agent_res"].get("harness_warnings")))
 
         win_lbl, win_rationale = select_and_repair_best_candidate(
             cands=cands,
@@ -482,8 +488,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", required=True, choices=["osworld_v2", "osworld"])
     parser.add_argument("--task-ids", nargs="*", default=None)
+    parser.add_argument("--primary-family", default="hy4", choices=["hy4", "qwen"])
+    parser.add_argument("--primary-model", default="hy4")
+    parser.add_argument("--qwen-concurrency", type=int, default=6, help="Max concurrent HTTP requests to Qwen gateway")
     parser.add_argument("--candidates", type=int, default=2, choices=[1, 2, 3])
-    parser.add_argument("--qwen-candidate", action="store_true", help="Use qwen4-max as Candidate B alongside HY4 Candidate A")
+    parser.add_argument("--qwen-candidate", action="store_true", help="Use qwen4-max as Candidate B alongside primary Candidate A")
     parser.add_argument("--qwen-verifier", action="store_true", help="Use qwen4-max as Senior Multimodal Verifier")
     parser.add_argument("--workers", type=int, default=5, help="Parallel task episodes (total containers = workers * candidates)")
     parser.add_argument("--image", default="deepseek-harness-zen:latest")
@@ -493,24 +502,28 @@ def main() -> int:
     parser.add_argument("--force-rerun", action="store_true")
     args = parser.parse_args()
 
-    hy4_creds = resolve_gateway_credentials("hy4", "hy4")
-    hy3_creds = {**hy4_creds, "model": "hy3"}
-    qwen_creds = None
-    qwen_sem = threading.Semaphore(2)
-    if args.qwen_candidate or args.qwen_verifier:
-        qwen_creds = resolve_gateway_credentials("qwen", "qwen4-max")
+    primary_creds = resolve_gateway_credentials(args.primary_family, args.primary_model)
+    qwen_sem = threading.Semaphore(max(1, args.qwen_concurrency))
+    primary_sem = qwen_sem if args.primary_family == "qwen" else None
+
+    if args.primary_family == "qwen":
+        fallback_creds = resolve_gateway_credentials("qwen", "qwen3.7-max")
+        qwen_creds = primary_creds
+    else:
+        fallback_creds = {**primary_creds, "model": "hy3"}
+        qwen_creds = resolve_gateway_credentials("qwen", "qwen4-max") if (args.qwen_candidate or args.qwen_verifier) else None
 
     cand_specs: list[dict[str, Any]] = [
         {
             "label": "A",
-            "creds": hy4_creds,
+            "creds": primary_creds,
             "temp": 0.08,
-            "sem": None,
+            "sem": primary_sem,
             "role_hint": "Methodical Cross-Source Planner: Audit every file, mailbox, database, and web session in [Initial Environment Reconnaissance], pin all reconciled constraints via `pin_fact`, verify visual layouts with `view_image`, and ensure `.xlsx` formula caches and web submissions are persisted.",
         }
     ]
     if args.candidates >= 2:
-        if args.qwen_candidate and qwen_creds is not None:
+        if args.qwen_candidate and qwen_creds is not None and args.primary_family != "qwen":
             cand_specs.append(
                 {
                     "label": "B",
@@ -524,9 +537,9 @@ def main() -> int:
             cand_specs.append(
                 {
                     "label": "B",
-                    "creds": hy4_creds,
-                    "temp": 0.45,
-                    "sem": None,
+                    "creds": primary_creds,
+                    "temp": 0.42,
+                    "sem": primary_sem,
                     "role_hint": "Exploratory Verification Specialist: Cross-check alternative sources (emails, team chats, logs, hidden config files), verify edge cases and multi-item completeness, and visually inspect outputs with `view_image(grid=True)`.",
                 }
             )
@@ -534,15 +547,15 @@ def main() -> int:
         cand_specs.append(
             {
                 "label": "C",
-                "creds": hy4_creds,
-                "temp": 0.75,
-                "sem": None,
+                "creds": fallback_creds if args.primary_family == "qwen" else primary_creds,
+                "temp": 0.65,
+                "sem": primary_sem,
                 "role_hint": "High-Diversity Problem Solver: Prefer clean programmatic UNO/OOXML/API inspection and double-check whether any constraint makes the request genuinely infeasible or requires `ask_user`.",
             }
         )
 
-    verifier_creds = qwen_creds if (args.qwen_verifier and qwen_creds is not None) else hy4_creds
-    verifier_sem = qwen_sem if (args.qwen_verifier and qwen_creds is not None) else None
+    verifier_creds = qwen_creds if (args.qwen_verifier and qwen_creds is not None) else primary_creds
+    verifier_sem = qwen_sem if (args.primary_family == "qwen" or (args.qwen_verifier and qwen_creds is not None)) else None
 
     image_id = resolve_image_id(args.image)
     if args.benchmark == "osworld":
@@ -572,7 +585,7 @@ def main() -> int:
                 catalog=catalog,
                 cand_specs=cand_specs,
                 verifier_creds=verifier_creds,
-                auditor_creds=hy3_creds,
+                auditor_creds=fallback_creds,
                 bmark_dir=bmark_dir,
                 image=args.image,
                 image_id=image_id,

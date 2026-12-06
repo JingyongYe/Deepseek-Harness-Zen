@@ -163,7 +163,7 @@ def build_zen_tools(enable_ask_user: bool) -> list[dict[str, Any]]:
 
 
 def _curl_chat_completions(url: str, api_key: str, raw_bytes: bytes, timeout_s: float) -> dict[str, Any]:
-    capped_t = min(75, int(max(15, timeout_s)))
+    capped_t = min(45, int(max(15, timeout_s)))
     proc = subprocess.run(
         [
             "curl", "-sS", "--max-time", str(capped_t),
@@ -190,6 +190,28 @@ def _curl_chat_completions(url: str, api_key: str, raw_bytes: bytes, timeout_s: 
     return json.loads(body)
 
 
+def _strip_images_from_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    cleaned: list[dict[str, Any]] = []
+    for m in messages:
+        c = m.get("content")
+        if isinstance(c, list):
+            txts = [str(b.get("text") or "") for b in c if isinstance(b, dict) and b.get("type") == "text"]
+            has_img = any(isinstance(b, dict) and b.get("type") == "image_url" for b in c)
+            suffix = "\n[Visual frame omitted for text-only fallback model.]" if has_img else ""
+            cleaned.append({**m, "content": ("\n".join(txts) + suffix).strip() or "(visual check)"})
+        else:
+            cleaned.append(m)
+    return cleaned
+
+
+def _messages_have_images(messages: list[dict[str, Any]]) -> bool:
+    return any(
+        isinstance(m.get("content"), list)
+        and any(isinstance(b, dict) and b.get("type") == "image_url" for b in m["content"])
+        for m in messages
+    )
+
+
 def call_chat_completions(
     creds: dict[str, str],
     messages: list[dict[str, Any]],
@@ -203,8 +225,11 @@ def call_chat_completions(
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     backoff_slept = 0.0
     last_err: Exception | None = None
+    strip_imgs = False
     for attempt in range(15):
-        active_creds = fallback_creds if (fallback_creds and attempt >= 5 and attempt % 2 == 1) else creds
+        use_fallback = bool(fallback_creds and attempt >= 6 and attempt % 2 == 1)
+        active_creds = fallback_creds if use_fallback else creds  # type: ignore[assignment]
+        assert active_creds is not None
         base_url = str(active_creds["base_url"]).rstrip("/")
         url = f"{base_url}/chat/completions"
         headers = {
@@ -212,19 +237,22 @@ def call_chat_completions(
             "Content-Type": "application/json",
             "User-Agent": "Deepseek-Harness-Zen/1.0",
         }
+        # Strip image_url blocks if falling back to a text-only model (e.g. qwen3.7-max) or after a 400 content error
+        eff_messages = messages
+        if strip_imgs or (use_fallback and "qwen3.7" in str(active_creds.get("model", ""))):
+            eff_messages = _strip_images_from_messages(messages)
         payload: dict[str, Any] = {
             "model": active_creds["model"],
-            "messages": messages,
+            "messages": eff_messages,
             "max_tokens": max_tokens,
             "temperature": temperature,
         }
         if tools:
             payload["tools"] = tools
         raw_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        sem = llm_semaphore if active_creds is creds else None
         try:
-            if sem is not None:
-                sem.acquire()
+            if llm_semaphore is not None:
+                llm_semaphore.acquire()
             try:
                 if ".woa.com" not in base_url:
                     return _curl_chat_completions(url, active_creds["api_key"], raw_bytes, timeout_s), backoff_slept
@@ -232,8 +260,8 @@ def call_chat_completions(
                 with opener.open(req, timeout=timeout_s) as resp:
                     return json.loads(resp.read().decode("utf-8")), backoff_slept
             finally:
-                if sem is not None:
-                    sem.release()
+                if llm_semaphore is not None:
+                    llm_semaphore.release()
         except urllib.error.HTTPError as exc:
             err_body = ""
             try:
@@ -242,8 +270,13 @@ def call_chat_completions(
             except Exception:
                 pass
             last_err = RuntimeError(f"HTTP {exc.code}: {err_body}")
+            if exc.code == 400 and _messages_have_images(eff_messages) and not strip_imgs:
+                strip_imgs = True
+                continue
             if exc.code in {408, 409, 429, 500, 502, 503, 504}:
-                wait_s = min(35.0, 2.5 * (1.45 ** min(attempt, 7)) + random.uniform(0.5, 3.5))
+                if "free_quota_exhausted" in err_body and not fallback_creds:
+                    raise last_err
+                wait_s = min(30.0, 2.0 * (1.4 ** min(attempt, 7)) + random.uniform(0.5, 2.5))
                 time.sleep(wait_s)
                 backoff_slept += wait_s
                 continue
@@ -252,7 +285,7 @@ def call_chat_completions(
             raise last_err
         except Exception as exc:
             last_err = exc
-            wait_s = min(25.0, 2.0 * (1.45 ** min(attempt, 6)) + random.uniform(0.5, 2.5))
+            wait_s = min(20.0, 1.8 * (1.4 ** min(attempt, 6)) + random.uniform(0.5, 2.0))
             time.sleep(wait_s)
             backoff_slept += wait_s
     raise RuntimeError(f"LLM gateway failed after 15 attempts: {last_err}")

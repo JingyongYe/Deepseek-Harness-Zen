@@ -406,16 +406,50 @@ def exec_bash_in_container(cname: str, cmd: str, cwd: str, timeout_s: int) -> tu
         return 124, f"(TIMEOUT after {eff_timeout}s; redirect background daemon stdout/stderr to a log file and append `&`)\n{_truncate_output(out + err, 4000)}"
 
 
+def _parse_zen_ctl_args(clean: str) -> list[str]:
+    """Parse a `zen_ctl` command string while preserving JSON object payloads even when unquoted."""
+    m = re.match(r"^(\S+)\s+(\S+)\s+([\s\S]+)$", clean)
+    if m and m.group(1).lower() in {"obs", "observe", "inspect", "stat", "mut", "mutate", "edit"}:
+        verb, target, rest = m.group(1), m.group(2), m.group(3).strip()
+        # Strip outer single quotes if wrapped like '{"action":"click"}'
+        if len(rest) >= 2 and rest[0] == "'" and rest[-1] == "'":
+            candidate = rest[1:-1].strip()
+        else:
+            candidate = rest
+        if candidate.startswith("{"):
+            try:
+                json.loads(candidate)
+                return [verb, target, candidate]
+            except Exception:
+                pass
+    if clean.lower().startswith("tx "):
+        rest = clean[3:].strip()
+        candidate = rest[1:-1].strip() if len(rest) >= 2 and rest[0] == "'" and rest[-1] == "'" else rest
+        if candidate.startswith("{"):
+            try:
+                json.loads(candidate)
+                return ["tx", candidate]
+            except Exception:
+                pass
+    try:
+        return shlex.split(clean)
+    except Exception:
+        return clean.split()
+
+
 def exec_zen_ctl_in_container(cname: str, command_str: str, cwd: str, timeout_s: int) -> tuple[int, str]:
     clean = command_str.strip()
     for prefix in ("zen-ctl ", "zen_ctl ", "os "):
         if clean.startswith(prefix):
             clean = clean[len(prefix):].strip()
-    # Prefer `/opt/zen/bin/zen-ctl` or `/usr/local/bin/zen-ctl`, with graceful fallback
+    argv_tokens = _parse_zen_ctl_args(clean)
+    quoted = " ".join(shlex.quote(tok) for tok in argv_tokens)
+    # Prefer live bind-mounted `/opt/zen-root/zen/bin/zen-ctl` first
     runner_sh = (
-        f"if [ -x /opt/zen/bin/zen-ctl ]; then /opt/zen/bin/zen-ctl {clean}; "
-        f"elif [ -x /usr/local/bin/zen-ctl ]; then /usr/local/bin/zen-ctl {clean}; "
-        f"else /usr/local/bin/os {clean}; fi"
+        f"if [ -x /opt/zen-root/zen/bin/zen-ctl ]; then /opt/zen-root/zen/bin/zen-ctl {quoted}; "
+        f"elif [ -x /opt/zen/bin/zen-ctl ]; then /opt/zen/bin/zen-ctl {quoted}; "
+        f"elif [ -x /usr/local/bin/zen-ctl ]; then /usr/local/bin/zen-ctl {quoted}; "
+        f"else /usr/local/bin/os {quoted}; fi"
     )
     return exec_bash_in_container(cname, runner_sh, cwd, timeout_s)
 
@@ -431,7 +465,6 @@ def exec_view_image_in_container(
     fp = max(1, int(first_page or 1))
     lp = max(fp, min(fp + 2, int(last_page or (fp + 1))))
     guest_dir = f"/tmp/zen-view-{step_idx}"
-    grid_flag = "'--grid'" if grid else ""
     render_py = (
         "import base64, glob, io, json, os, shutil, subprocess, sys\n"
         "from PIL import Image, ImageDraw\n"
@@ -440,8 +473,13 @@ def exec_view_image_in_container(
         f"use_grid = {bool(grid)!r}\n"
         "shutil.rmtree(out_dir, ignore_errors=True)\n"
         "os.makedirs(out_dir, exist_ok=True)\n"
-        "ctl = '/opt/zen/bin/zen-ctl' if os.path.exists('/opt/zen/bin/zen-ctl') else ('/usr/local/bin/zen-ctl' if os.path.exists('/usr/local/bin/zen-ctl') else '/usr/local/bin/os')\n"
+        "for c in ('/opt/zen-root/zen/bin/zen-ctl', '/opt/zen/bin/zen-ctl', '/usr/local/bin/zen-ctl', '/usr/local/bin/os'):\n"
+        "    if os.path.exists(c):\n"
+        "        ctl = c\n"
+        "        break\n"
         f"cmd = [ctl, 'render', target, '--out', out_dir, '--dpi', '150', '--first-page', '{fp}', '--last-page', '{lp}']\n"
+        "if use_grid:\n"
+        "    cmd.append('--grid')\n"
         "r = subprocess.run(cmd, text=True, capture_output=True)\n"
         "if r.returncode != 0:\n"
         "    print(json.dumps({'ok': False, 'error': (r.stderr or r.stdout)[-800:]}))\n"
@@ -638,6 +676,8 @@ def run_zen_agent_in_container(
     pinned_facts: dict[str, str] = {}
     latest_visual_b64: str | None = None
     verification_done = False
+    wall_warned_240 = False
+    wall_warned_95 = False
     last_prompt_tokens = 0
     timed_out = False
     exit_code = 0
@@ -654,11 +694,35 @@ def run_zen_agent_in_container(
 
             prune_old_visual_frames(messages, keep_recent_frames=3)
             messages = compact_history_if_needed(messages, last_prompt_tokens, plan_text, pinned_facts, cname)
+            elapsed_wall = time.monotonic() - t0
             if turn_idx == max_turns - 12 and max_turns >= 35:
                 messages.append(
                     {
                         "role": "user",
                         "content": "[Zen Turn Budget Notice: 12 turns remaining. Finalize outputs, recalculate any `.xlsx` formulas, submit open web forms, and verify target paths now.]",
+                    }
+                )
+            elif turn_idx == max_turns - 3 and max_turns >= 15:
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "[URGENT FINAL COMMIT: Only 3 turns remain! Stop exploratory work immediately, write/export all requested deliverables from `/tmp` to their exact target paths, recalculate modified `.xlsx` formulas via LibreOffice, submit open web forms, and flush `web://active` NOW!]",
+                    }
+                )
+            if not wall_warned_240 and remaining < 240.0 and elapsed_wall > 60.0:
+                wall_warned_240 = True
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": f"[Zen Wall-Clock Notice: {int(remaining)}s remaining. Begin finalizing outputs, saving target files, recalculating `.xlsx` formulas, and submitting open web forms.]",
+                    }
+                )
+            elif not wall_warned_95 and remaining < 95.0 and elapsed_wall > 60.0:
+                wall_warned_95 = True
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": f"[URGENT WALL-CLOCK COMMIT: Only {int(remaining)}s left! Immediately save/export your best complete deliverables to exact target paths and submit/flush web state NOW!]",
                     }
                 )
 

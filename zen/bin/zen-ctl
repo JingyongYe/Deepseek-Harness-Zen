@@ -24,7 +24,7 @@ ZEN_PKG_PARENT = Path(__file__).resolve().parents[2]
 if str(ZEN_PKG_PARENT) not in sys.path:
     sys.path.insert(0, str(ZEN_PKG_PARENT))
 
-from zen.tools import browserd, inspect_ops, tx_ops, user_ask
+from zen.tools import browserd, displayd, inspect_ops, tx_ops, user_ask
 
 
 def _zen_cache_dir() -> Path:
@@ -49,17 +49,35 @@ def _record_working_set(target: str, op_name: str) -> None:
         pass
 
 
+def _safe_parse_json(raw: str | None) -> dict[str, Any]:
+    if not raw or not raw.strip():
+        return {}
+    s = raw.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in {"'", '"'}:
+        inner = s[1:-1].strip()
+        if inner.startswith("{"):
+            s = inner
+    return json.loads(s)
+
+
 def _handle_obs(target: str, query_json: str | None = None) -> dict[str, Any]:
     _record_working_set(target, "obs")
-    params = json.loads(query_json) if query_json else {}
+    try:
+        params = _safe_parse_json(query_json)
+    except Exception:
+        params = {}
     if target.startswith("web://"):
         return browserd.client_call("observe", params)
+    if target.startswith("display://"):
+        return displayd.observe_windows()
     return inspect_ops.inspect_path(target, max_entries=int(params.get("max_entries", 60)), max_chars=int(params.get("max_chars", 4000)))
 
 
 def _handle_mut(target: str, payload_json: str) -> dict[str, Any]:
     _record_working_set(target, "mut")
-    op = json.loads(payload_json) if payload_json.strip() else {}
+    op = _safe_parse_json(payload_json)
+    if target.startswith("display://"):
+        return displayd.act_display(op)
     if target.startswith("web://"):
         kind = str(op.get("op") or "").lower()
         if kind == "open" or ("url" in op and "action" not in op and not kind):
@@ -72,7 +90,10 @@ def _handle_mut(target: str, payload_json: str) -> dict[str, Any]:
             return browserd.client_call("stop", {})
         if kind == "capture":
             return browserd.client_call("capture", {k: v for k, v in op.items() if k != "op"})
-        return browserd.client_call("act", op)
+        act_payload = {k: v for k, v in op.items() if k != "op"}
+        if "action" not in act_payload and kind and kind != "act":
+            act_payload["action"] = kind
+        return browserd.client_call("act", act_payload)
 
     path = Path(target).expanduser().resolve()
     ext = path.suffix.lower()
@@ -156,11 +177,11 @@ def main(argv: list[str] | None = None) -> int:
         elif cmd in {"obs", "observe", "inspect", "stat"}:
             if len(args) < 2:
                 raise ValueError("Usage: zen-ctl obs <target> [query_json]")
-            out = _handle_obs(args[1], args[2] if len(args) >= 3 else None)
+            out = _handle_obs(args[1], " ".join(args[2:]) if len(args) >= 3 else None)
         elif cmd in {"mut", "mutate", "edit"}:
             if len(args) < 3:
                 raise ValueError("Usage: zen-ctl mut <target> '<json>'")
-            out = _handle_mut(args[1], args[2])
+            out = _handle_mut(args[1], " ".join(args[2:]))
         elif cmd == "render":
             if len(args) < 2:
                 raise ValueError("Usage: zen-ctl render <target> --out <dir> [--dpi N] [--first-page F] [--last-page L] [--grid]")

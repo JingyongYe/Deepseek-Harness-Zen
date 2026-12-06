@@ -496,12 +496,14 @@ class BrowserSession:
 
     def act(
         self,
-        action: str,
+        action: str = "",
         selector: str | None = None,
         ref: str | None = None,
         text: str = "",
         tab_index: int | None = None,
         index: int | None = None,
+        tab: int | None = None,
+        **_extra: Any,
     ) -> dict[str, Any]:
         from selenium.common.exceptions import (
             ElementClickInterceptedException,
@@ -513,12 +515,16 @@ class BrowserSession:
         from selenium.webdriver.common.keys import Keys
         from selenium.webdriver.support.ui import Select
 
+        if not action and _extra.get("op"):
+            action = str(_extra["op"])
+        eff_tab = tab_index if tab_index is not None else (index if index is not None else tab)
+
         drv = self._ensure_driver()
         if action == "switch_tab":
             handles = drv.window_handles
-            if tab_index is None or not 0 <= int(tab_index) < len(handles):
-                raise ValueError(f"Invalid tab_index: {tab_index}")
-            drv.switch_to.window(handles[int(tab_index)])
+            if eff_tab is None or not 0 <= int(eff_tab) < len(handles):
+                raise ValueError(f"Invalid tab_index: {eff_tab} (open tabs count={len(handles)}, valid range=0..{max(0, len(handles)-1)})")
+            drv.switch_to.window(handles[int(eff_tab)])
             return self.observe()
         if action == "new_tab":
             drv.switch_to.new_window("tab")

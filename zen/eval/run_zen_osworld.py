@@ -50,6 +50,7 @@ from judges.osworld_v2.judge import WEB_APP_HOSTNAMES, export_actor_paths, run_i
 from scripts.benchmarks.run_benchmark import resolve_gateway_credentials
 
 _SUMMARY_LOCK = threading.Lock()
+_SETUP_AST_LOCK = threading.Lock()
 NODE_DIR = Path("/data/tmp/node-v24")
 DSH_DIR = Path("/data/tmp/dsh-build")
 
@@ -238,7 +239,8 @@ def _spawn_and_run_candidate(
 
     default_workdir = "/home/user"
     if bmark == "osworld_v2":
-        setup_info = setup_v2_task(tid, cname, tmp_ep)
+        with _SETUP_AST_LOCK:
+            setup_info = setup_v2_task(tid, cname, tmp_ep)
         subprocess.run(
             ["docker", "exec", "-u", "0", cname, "/bin/sh", "-c", "chown -R 1000:1000 /home/user /workspace 2>/dev/null || true"],
             check=False, capture_output=True, timeout=30,
@@ -249,7 +251,8 @@ def _spawn_and_run_candidate(
             public_task["has_user_simulator"] = True
         setup_ctx: dict[str, Any] = {"setup_cache_dir": Path(setup_info["cache_dir"]), "setup_info": setup_info}
     else:
-        setup_info = setup_osworld_task_in_container(catalog["tasks"][tid], cname, tmp_ep)
+        with _SETUP_AST_LOCK:
+            setup_info = setup_osworld_task_in_container(catalog["tasks"][tid], cname, tmp_ep)
         public_task = setup_info["public_task"]
         default_workdir = setup_info.get("default_workdir", "/home/user")
         setup_ctx = setup_info
@@ -270,7 +273,10 @@ def _spawn_and_run_candidate(
         llm_semaphore=cand_sem,
         role_hint=role_hint,
     )
-    watch_report = run_pre_exit_watcher(cname, default_workdir=default_workdir)
+    try:
+        watch_report = run_pre_exit_watcher(cname, default_workdir=default_workdir)
+    except Exception as w_exc:
+        watch_report = f"watcher_warn: {w_exc}"
     return {
         "label": label,
         "model_name": cand_creds.get("model", ""),
@@ -329,7 +335,6 @@ def run_task_episode(
             st = str(cached.get("status", ""))
             if st.startswith("blocked_") or (
                 st == "evaluated"
-                and cached.get("exit_code", 0) == 0
                 and cached.get("tool_call_count", 0) > 0
             ):
                 return cached
@@ -421,10 +426,13 @@ def run_task_episode(
                 del cands[lbl]
 
         # Flush browser state inside winner container one final time before Judge snapshot
-        subprocess.run(
-            ["docker", "exec", "-u", "1000", "-e", "HOME=/home/user", winner["cname"], "/usr/local/bin/zen-ctl", "mut", "web://active", '{"op":"flush"}'],
-            capture_output=True, check=False, timeout=35,
-        )
+        try:
+            subprocess.run(
+                ["docker", "exec", "-u", "1000", "-e", "HOME=/home/user", winner["cname"], "/usr/local/bin/zen-ctl", "mut", "web://active", '{"op":"flush"}'],
+                capture_output=True, check=False, timeout=35,
+            )
+        except subprocess.TimeoutExpired:
+            pass
         if (winner["tmp_ep"] / "zen_trajectory.jsonl").is_file():
             shutil.copy2(winner["tmp_ep"] / "zen_trajectory.jsonl", ep_dir / "zen_trajectory.jsonl")
 

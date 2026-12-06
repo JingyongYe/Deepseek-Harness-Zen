@@ -192,6 +192,81 @@ def capture(path: str) -> dict[str, Any]:
     }
 
 
+def observe_windows() -> dict[str, Any]:
+    st = ensure()
+    env = os.environ.copy()
+    env["DISPLAY"] = st["display"]
+    windows: list[dict[str, Any]] = []
+    if shutil.which("wmctrl"):
+        proc = subprocess.run(["wmctrl", "-lG"], env=env, text=True, capture_output=True, check=False, timeout=10)
+        for line in (proc.stdout or "").splitlines():
+            parts = line.split(None, 7)
+            if len(parts) >= 8:
+                windows.append(
+                    {
+                        "win_id": parts[0],
+                        "desktop": parts[1],
+                        "x": int(parts[2]),
+                        "y": int(parts[3]),
+                        "w": int(parts[4]),
+                        "h": int(parts[5]),
+                        "title": parts[7],
+                    }
+                )
+    active_win = ""
+    if shutil.which("xdotool"):
+        ap = subprocess.run(["xdotool", "getactivewindow", "getwindowname"], env=env, text=True, capture_output=True, check=False, timeout=5)
+        active_win = (ap.stdout or "").strip()
+    return {**st, "active_window": active_win, "windows": windows}
+
+
+def act_display(op: dict[str, Any]) -> dict[str, Any]:
+    st = ensure()
+    env = os.environ.copy()
+    env["DISPLAY"] = st["display"]
+    action = str(op.get("action") or op.get("op") or "").lower()
+    if not shutil.which("xdotool"):
+        raise RuntimeError("xdotool is not installed")
+    x = op.get("x")
+    y = op.get("y")
+    if action in {"click", "double_click", "right_click", "move"}:
+        if x is None or y is None:
+            raise ValueError(f"{action} requires integer x and y coordinates")
+        cmd = ["xdotool", "mousemove", "--sync", str(int(x)), str(int(y))]
+        if action == "click":
+            cmd.extend(["click", str(int(op.get("button", 1)))])
+        elif action == "double_click":
+            cmd.extend(["click", "--repeat", "2", "--delay", "80", "1"])
+        elif action == "right_click":
+            cmd.extend(["click", "3"])
+        subprocess.run(cmd, env=env, check=True, timeout=10)
+    elif action == "drag":
+        x2, y2 = op.get("x2", op.get("to_x")), op.get("y2", op.get("to_y"))
+        if None in (x, y, x2, y2):
+            raise ValueError("drag requires x, y, x2, y2")
+        subprocess.run(
+            ["xdotool", "mousemove", "--sync", str(int(x)), str(int(y)), "mousedown", "1", "mousemove", "--sync", str(int(x2)), str(int(y2)), "mouseup", "1"],
+            env=env, check=True, timeout=12,
+        )
+    elif action == "key":
+        keys = str(op.get("key") or op.get("keys") or op.get("text") or "").strip()
+        if not keys:
+            raise ValueError("key requires `key` string (e.g. 'Return', 'ctrl+s')")
+        subprocess.run(["xdotool", "key", "--clearmodifiers", keys], env=env, check=True, timeout=10)
+    elif action == "type":
+        txt = str(op.get("text") or "")
+        subprocess.run(["xdotool", "type", "--clearmodifiers", "--delay", "12", txt], env=env, check=True, timeout=20)
+    elif action in {"focus", "focus_window", "activate"}:
+        title = str(op.get("title") or op.get("win_id") or "").strip()
+        if shutil.which("wmctrl") and title:
+            flag = "-i" if title.startswith("0x") else "-a"
+            subprocess.run(["wmctrl", flag, title] if flag == "-a" else ["wmctrl", "-i", "-a", title], env=env, check=False, timeout=10)
+    else:
+        raise ValueError(f"Unsupported display action: {action!r} (use click, double_click, right_click, move, drag, key, type, focus_window)")
+    time.sleep(0.15)
+    return observe_windows()
+
+
 def stop() -> dict[str, Any]:
     if STATE_FILE.is_file():
         try:

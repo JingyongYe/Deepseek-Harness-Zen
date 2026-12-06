@@ -182,12 +182,15 @@ def _spawn_and_run_candidate(
     cand_sem: Any = None,
 ) -> dict[str, Any]:
     tmp_ep = Path(tempfile.mkdtemp(prefix=f"zen-{bmark[:4]}-{label}-{_safe_slug(tid)[:12]}-", dir=scratch_root))
+    ctmp_dir = tmp_ep / "ctmp"
+    ctmp_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(ctmp_dir, 0o1777)
     cname = re.sub(r"[^a-z0-9.-]+", "-", f"zen-{bmark[:4]}-{label.lower()}-{tid[:12]}-{uuid.uuid4().hex[:5]}".lower()).strip("-")
     user_sim_server: HostUserSimulatorServer | None = None
     user_sim_sock_dir: Path | None = None
 
     add_hosts: list[str] = ["--add-host", "host.docker.internal:host-gateway"]
-    mounts: list[str] = []
+    mounts: list[str] = ["-v", f"{ctmp_dir}:/tmp"]
     if NODE_DIR.is_dir():
         mounts.extend(["-v", f"{NODE_DIR}:/opt/node:ro"])
     if DSH_DIR.is_dir():

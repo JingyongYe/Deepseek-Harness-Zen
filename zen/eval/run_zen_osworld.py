@@ -197,7 +197,11 @@ def _spawn_and_run_candidate(
     if DSH_DIR.is_dir():
         mounts.extend(["-v", f"{DSH_DIR}:/opt/dsh:ro"])
     # Mount live `zen` package so latest Zen toolkit fixes are always active inside container
-    mounts.extend(["-v", f"{ZEN_REPO / 'zen'}:/opt/zen-root/zen:ro"])
+    mounts.extend([
+        "-v", f"{ZEN_REPO / 'zen'}:/opt/zen-root/zen:ro",
+        "-v", f"{ZEN_REPO / 'zen/tools/browserd.py'}:/usr/lib/agentos/daemons/browserd/server.py:ro",
+        "-v", f"{ZEN_REPO / 'zen/bin/zen-ctl'}:/usr/local/bin/zen-ctl:ro",
+    ])
 
     has_user_sim = False
     if bmark == "osworld_v2":

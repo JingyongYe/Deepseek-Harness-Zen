@@ -20,7 +20,7 @@ RADIO = 1 << 15
 PUSHBUTTON = 1 << 16
 COMBO = 1 << 17
 MULTI_SELECT = 1 << 21
-INHERITABLE = ("FT", "Ff", "V", "DV", "Opt", "MaxLen", "Q", "DA")
+INHERITABLE = ("FT", "Ff", "V", "DV", "Opt", "MaxLen", "Q", "DA", "TU")
 
 
 def _plain(value) -> str | None:
@@ -133,6 +133,7 @@ def _describe(view: DocumentView, node: dict, node_ref, kids: list, attributes: 
             if rect is not None:
                 break
     value = _scalar(view, attributes.get("V"))
+    tooltip = _plain(view.resolve(attributes.get("TU")))
     record = {
         "name": name,
         "type": field_type,
@@ -147,6 +148,8 @@ def _describe(view: DocumentView, node: dict, node_ref, kids: list, attributes: 
         "_node": node,
         "_attributes": attributes,
     }
+    if tooltip:
+        record["tooltip"] = tooltip
     if field_type == "text":
         record["multiline"] = bool(flags & MULTILINE)
         maximum = view.resolve(attributes.get("MaxLen"))
@@ -227,6 +230,38 @@ def read_form(path: str | Path, limit: int = 500) -> dict:
         return {"present": False, "field_count": 0, "fields": [], "truncated": False}
     fields, truncated = collect_fields(document, limit=limit)
     public = [{key: value for key, value in field.items() if not key.startswith("_")} for field in fields]
+    if public:
+        try:
+            import fitz  # PyMuPDF
+            fdoc = fitz.open(str(path))
+            page_words_cache: dict[int, tuple[float, list]] = {}
+            for rec in public:
+                pno = rec.get("page")
+                rct = rec.get("rect")
+                if not isinstance(pno, int) or not (1 <= pno <= len(fdoc)) or not isinstance(rct, list) or len(rct) != 4:
+                    continue
+                if pno not in page_words_cache:
+                    pg = fdoc[pno - 1]
+                    page_words_cache[pno] = (float(pg.rect.height), pg.get_text("words"))
+                ph, words = page_words_cache[pno]
+                x0, y0_pdf, x1, y1_pdf = float(rct[0]), float(rct[1]), float(rct[2]), float(rct[3])
+                top_y = ph - max(y0_pdf, y1_pdf)
+                bot_y = ph - min(y0_pdf, y1_pdf)
+                near = []
+                for w in words:
+                    wx0, wy0, wx1, wy1, wtxt = float(w[0]), float(w[1]), float(w[2]), float(w[3]), str(w[4]).strip()
+                    if not wtxt:
+                        continue
+                    if (top_y - 24.0 <= wy1 <= bot_y + 10.0) and (x0 - 150.0 <= wx1 <= x1 + 60.0):
+                        near.append((round(wy0 / 6.0), wx0, wtxt))
+                if near:
+                    near.sort()
+                    lbl = " ".join(x[2] for x in near)[:140].strip()
+                    if lbl:
+                        rec["nearby_label"] = lbl
+            fdoc.close()
+        except Exception:
+            pass
     need_appearances = document.resolve(form.get("NeedAppearances"))
     return {
         "present": True,

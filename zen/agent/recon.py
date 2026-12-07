@@ -72,18 +72,36 @@ if home.is_dir():
 if found_files:
     out.append("Workspace & User Files:\n" + "\n".join(found_files))
 
-# Check pre-seeded web session domains & custom /etc/hosts entries
+# Check pre-seeded web session domains, state_cookie.json, agentos_opened_urls.json & custom /etc/hosts entries
 web_domains = []
-for sess_p in (home / ".config/zen/web_sessions.json", home / ".config/agentos/web_sessions.json"):
+opened_urls_hint = []
+for sess_p in (
+    home / ".config/zen/web_sessions.json",
+    home / ".config/agentos/web_sessions.json",
+    home / ".config/agentos/state_cookie.json",
+):
     if sess_p.is_file():
         try:
             sd = json.loads(sess_p.read_text(errors="replace"))
             if isinstance(sd, dict):
-                web_domains.extend(list(sd.keys())[:20])
+                if isinstance(sd.get("entries"), list):
+                    for ent in sd["entries"][:20]:
+                        if isinstance(ent, dict) and ent.get("source_url"):
+                            web_domains.append(str(ent["source_url"]))
+                else:
+                    web_domains.extend(list(sd.keys())[:20])
             elif isinstance(sd, list):
                 for item in sd[:20]:
                     if isinstance(item, dict) and item.get("url"):
                         web_domains.append(str(item["url"]))
+        except Exception:
+            pass
+for u_p in (home / ".config/zen/opened_urls.json", home / ".config/agentos/agentos_opened_urls.json"):
+    if u_p.is_file():
+        try:
+            ud = json.loads(u_p.read_text(errors="replace"))
+            if isinstance(ud, dict) and isinstance(ud.get("opened_urls"), list):
+                opened_urls_hint.extend(str(x) for x in ud["opened_urls"][:12])
         except Exception:
             pass
 hosts_p = pathlib.Path("/etc/hosts")
@@ -99,8 +117,10 @@ if hosts_p.is_file():
                 custom_hosts.append(h)
     if custom_hosts:
         out.append("Mapped Local/Self-Hosted Web Hosts (/etc/hosts): " + ", ".join(sorted(set(custom_hosts))[:28]))
+if opened_urls_hint:
+    out.append("Pre-Opened Authenticated Browser URLs (`zen-ctl obs web://active`): " + ", ".join(opened_urls_hint[:10]))
 if web_domains:
-    out.append("Authenticated Web Sessions Ready: " + ", ".join(web_domains[:15]))
+    out.append("Authenticated Web Session Cookies Active (`web://active` / `~/.config/agentos/state_cookie.json` — include session cookies if calling HTTP APIs directly): " + ", ".join(dict.fromkeys(web_domains)))
 
 # Check Thunderbird / local mail spools
 tb_dir = home / ".thunderbird"

@@ -75,11 +75,17 @@ if found_files:
 # Check pre-seeded web session domains, state_cookie.json, agentos_opened_urls.json & custom /etc/hosts entries
 web_domains = []
 opened_urls_hint = []
-for sess_p in (
+cookie_candidates = [
     home / ".config/zen/web_sessions.json",
     home / ".config/agentos/web_sessions.json",
     home / ".config/agentos/state_cookie.json",
-):
+]
+for cfg_d in (home / ".config/zen", home / ".config/agentos"):
+    if cfg_d.is_dir():
+        for extra_p in sorted(cfg_d.glob("*.json")):
+            if any(k in extra_p.name for k in ("cookie", "session")) and extra_p not in cookie_candidates:
+                cookie_candidates.append(extra_p)
+for sess_p in cookie_candidates:
     if sess_p.is_file():
         try:
             sd = json.loads(sess_p.read_text(errors="replace"))

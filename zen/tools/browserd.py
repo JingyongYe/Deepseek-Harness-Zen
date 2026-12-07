@@ -244,7 +244,10 @@ class BrowserSession:
         base_args = [
             "--no-sandbox",
             "--disable-dev-shm-usage",
-            "--disable-gpu",
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--enable-webgl",
+            "--ignore-gpu-blocklist",
             "--window-size=1920,1080",
             "--lang=en-US",
             "--disable-blink-features=AutomationControlled",

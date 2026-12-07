@@ -690,9 +690,17 @@ class BrowserSession:
                 except Exception:
                     pass
             except Exception:
-                drv.execute_script("arguments[0].click();", element)
+                drv.execute_script(
+                    "if (typeof arguments[0].click === 'function') { arguments[0].click(); } "
+                    "else { arguments[0].dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); }",
+                    element,
+                )
         elif action == "js_click":
-            drv.execute_script("arguments[0].click();", element)
+            drv.execute_script(
+                "if (typeof arguments[0].click === 'function') { arguments[0].click(); } "
+                "else { arguments[0].dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); }",
+                element,
+            )
         elif action == "dblclick":
             ActionChains(drv).double_click(element).perform()
         elif action == "rightclick":
@@ -943,6 +951,8 @@ def serve_daemon(socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                     req = json.loads(data.decode("utf-8"))
                     cmd = req.get("command")
                     params = req.get("params", {})
+                    if not isinstance(params, dict):
+                        params = {}
                     if cmd == "open":
                         res = session.open(**params)
                     elif cmd in {"observe", "snapshot"}:

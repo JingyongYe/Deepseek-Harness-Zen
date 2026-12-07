@@ -255,7 +255,9 @@ def call_chat_completions(
                 llm_semaphore.acquire()
             try:
                 if ".woa.com" not in base_url:
-                    return _curl_chat_completions(url, active_creds["api_key"], raw_bytes, timeout_s), backoff_slept
+                    res_obj = _curl_chat_completions(url, active_creds["api_key"], raw_bytes, timeout_s)
+                    time.sleep(0.18)
+                    return res_obj, backoff_slept
                 req = urllib.request.Request(url, data=raw_bytes, headers=headers, method="POST")
                 with opener.open(req, timeout=timeout_s) as resp:
                     return json.loads(resp.read().decode("utf-8")), backoff_slept
@@ -375,10 +377,14 @@ def exec_bash_in_container(cname: str, cmd: str, cwd: str, timeout_s: int) -> tu
         "-e", "DISPLAY=:99",
         "-e", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/agentos/dbus.sock",
         "-e", "DEBIAN_FRONTEND=noninteractive",
+        "-e", "PIP_NO_CACHE_DIR=1",
+        "-e", "OMP_NUM_THREADS=2",
+        "-e", "OPENBLAS_NUM_THREADS=2",
+        "-e", "MKL_NUM_THREADS=2",
         "-e", "GIT_TERMINAL_PROMPT=0",
         "-e", "PAGER=cat",
         "-e", "PYTHONUNBUFFERED=1",
-        "-e", "PATH=/opt/zen/bin:/opt/node/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+        "-e", "PATH=/opt/zen-root/zen/bin:/opt/zen/bin:/opt/node/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
     ]
     try:
         proc = subprocess.run(

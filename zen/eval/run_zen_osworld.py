@@ -212,7 +212,8 @@ def _spawn_and_run_candidate(
             mounts.extend(["-v", f"{kicad_jammy}:/opt/kicad-jammy-libs:ro"])
         if kicad_deps.is_dir():
             mounts.extend(["-v", f"{kicad_deps}:/opt/kicad-deps-debs:ro"])
-        v2_meta = load_v2_task_metadata(tid)
+        with _SETUP_AST_LOCK:
+            v2_meta = load_v2_task_metadata(tid)
         if isinstance(v2_meta.get("user_simulator"), dict):
             has_user_sim = True
             user_sim_sock_dir = Path(tempfile.mkdtemp(prefix=f"zensim-{tid}-{label}-", dir=scratch_root))
@@ -413,8 +414,8 @@ def run_task_episode(
             cands=cands,
             verifier_creds=verifier_creds,
             fallback_creds=auditor_creds,
-            max_verifier_turns=16,
-            verifier_timeout_s=480,
+            max_verifier_turns=24,
+            verifier_timeout_s=720,
             verifier_sem=verifier_sem,
         )
         winner = cands[win_lbl]
@@ -511,6 +512,7 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=2100)
     parser.add_argument("--max-turns", type=int, default=220)
     parser.add_argument("--force-rerun", action="store_true")
+    parser.add_argument("--reverse", action="store_true", help="Process target task IDs in reverse order")
     args = parser.parse_args()
 
     primary_creds = resolve_gateway_credentials(args.primary_family, args.primary_model)
@@ -578,6 +580,8 @@ def main() -> int:
 
     valid_set = set(full_order)
     target_ids = [t for t in args.task_ids if t in valid_set] if args.task_ids else list(full_order)
+    if args.reverse:
+        target_ids = list(reversed(target_ids))
     bmark_dir = args.out_dir / args.benchmark
     bmark_dir.mkdir(parents=True, exist_ok=True)
 

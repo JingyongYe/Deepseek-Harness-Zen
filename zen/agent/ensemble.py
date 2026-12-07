@@ -27,10 +27,10 @@ ZEN_VERIFIER_SYSTEM_PROMPT = (
     "Multiple independent Deepseek-Harness-Zen rollouts attempted the same Task Instruction in separate live containers.\n"
     "You have NO access to any benchmark grader—only the live candidate containers.\n"
     "Your mission:\n"
-    "1. Compare each candidate's live Watcher Report, Pinned Facts, final summary, files, databases, and active browser tabs (`inspect_candidate` & `view_candidate_image`).\n"
-    "2. Long-horizon tasks often have 15–30 fine-grained requirements: Candidate A may satisfy 95% of requirements while Candidate B noticed an extra email, constraint, formula cache, or formatting detail!\n"
-    "3. Pick the strongest candidate container AND, if it has any missing/imperfect detail (e.g., an uncached `.xlsx` formula, a subtle OOXML run attribute, an unsubmitted web form, an un-flushed browser setting, or an item Candidate B caught), **repair and verify it directly inside that candidate container** via `inspect_candidate` + `view_candidate_image` BEFORE calling `select_winner`!\n"
-    "4. Always ensure browser state is flushed (`zen-ctl mut web://active '{\"op\":\"flush\"}'`) after any web repair, then call `select_winner(candidate=..., rationale='...')`."
+    "1. **Decompose Every Requirement & Cross-Candidate Discovery**: Combine insights from ALL candidates' `Pinned Facts`, `Final Agent Note`, and `Live Watcher Report` (for example, if Candidate B discovered a late-arriving email, chat amendment, or edge-case constraint that Candidate A missed).\n"
+    "2. **Inspect Live Deliverables & Visual Layout**: Use `inspect_candidate` and `view_candidate_image` to check exact output file paths, non-empty file sizes, `.xlsx` cached formula evaluations (`openpyxl load_workbook(..., data_only=True)` must have zero `None` formula cells—recalculate via LibreOffice if needed), OOXML style/layout preservation, PDF AcroForm/text fidelity, SQLite/config commits, and active web app submissions.\n"
+    "3. **Synthesize & Surgically Repair**: Pick the strongest live container AND fix any remaining 1%–15% gap directly inside that container (including completing final export/save if a candidate hit its turn limit with work staged in `/tmp`, grafting a sub-fix discovered by another candidate, closing GUI apps cleanly so config files flush, and running `zen-ctl mut web://active '{\"op\":\"flush\"}'` after web actions).\n"
+    "4. Re-verify your repair, then call `select_winner(candidate=..., rationale='...')`."
 )
 
 
@@ -91,8 +91,8 @@ def select_and_repair_best_candidate(
     cands: dict[str, dict[str, Any]],
     verifier_creds: dict[str, str],
     fallback_creds: dict[str, str] | None = None,
-    max_verifier_turns: int = 16,
-    verifier_timeout_s: int = 480,
+    max_verifier_turns: int = 24,
+    verifier_timeout_s: int = 720,
     verifier_sem: Any = None,
 ) -> tuple[str, str]:
     labels = sorted(cands.keys())
@@ -123,6 +123,7 @@ def select_and_repair_best_candidate(
         {"role": "user", "content": "\n\n".join(blocks)},
     ]
     tools = _build_verifier_tools(labels)
+    inspect_only_tools = [t for t in tools if (t.get("function") or {}).get("name") != "select_winner"]
     select_only_tools = [t for t in tools if (t.get("function") or {}).get("name") == "select_winner"]
     deadline = time.monotonic() + float(verifier_timeout_s)
     vis_counter = 0
@@ -133,6 +134,7 @@ def select_and_repair_best_candidate(
             break
         prune_old_visual_frames(msgs, keep_recent_frames=3)
         force_final = (v_turn == max_verifier_turns - 1) or (rem <= 45.0)
+        require_deep_inspect = (v_turn < 3) and (rem > 150.0) and not force_final
         if force_final:
             msgs.append(
                 {
@@ -140,11 +142,12 @@ def select_and_repair_best_candidate(
                     "content": "[Verifier Final Turn: Inspection budget reached. Call `select_winner` immediately now.]",
                 }
             )
+        active_v_tools = select_only_tools if force_final else (inspect_only_tools if require_deep_inspect else tools)
         try:
             resp, slp = call_chat_completions(
                 creds=verifier_creds,
                 messages=msgs,
-                tools=select_only_tools if force_final else tools,
+                tools=active_v_tools,
                 max_tokens=10240,
                 temperature=0.05,
                 timeout_s=min(100.0, max(25.0, rem)),

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Transparent headless profile isolation wrapper for Deepseek-Harness-Zen.
+# Prevents `libreoffice --headless` batch conversions/formula recalculations from
+# deadlocking for 90s when an interactive `soffice.bin` holds `~/.config/libreoffice/4/.lock`.
+set -e
+REAL_LO="/usr/bin/libreoffice"
+has_headless=0
+has_env_prof=0
+for arg in "$@"; do
+  case "$arg" in
+    --headless|--invisible) has_headless=1 ;;
+    -env:UserInstallation=*) has_env_prof=1 ;;
+  esac
+done
+
+if [ "$has_headless" -eq 1 ] && [ "$has_env_prof" -eq 0 ]; then
+  TMP_PROF="/tmp/zen-lo-prof-$$-$RANDOM"
+  mkdir -p "$TMP_PROF"
+  cleanup() { rm -rf "$TMP_PROF" 2>/dev/null || true; }
+  trap cleanup EXIT
+  "$REAL_LO" "-env:UserInstallation=file://${TMP_PROF}" "$@"
+else
+  exec "$REAL_LO" "$@"
+fi

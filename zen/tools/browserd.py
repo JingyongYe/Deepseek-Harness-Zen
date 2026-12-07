@@ -192,6 +192,21 @@ class BrowserSession:
         self._visited_chrome_ui: bool = False
         self._profile_baselines: dict[Path, tuple[float, dict[str, Any]]] = {}
         self._closed_tabs: list[str] = []
+        self._last_ref_meta: dict[str, dict[str, Any]] = {}
+        self._last_alert_text: str | None = None
+
+    def _drain_pending_alert(self, drv, accept: bool = True) -> str | None:
+        try:
+            al = drv.switch_to.alert
+            txt = str(al.text or "")
+            if accept:
+                al.accept()
+            else:
+                al.dismiss()
+            self._last_alert_text = txt
+            return txt
+        except Exception:
+            return None
 
     def _ensure_driver(self):
         if self.driver is not None:
@@ -410,10 +425,11 @@ class BrowserSession:
                 pass
         return self.observe()
 
-    def observe(self, offset: int = 0, limit: int = 120) -> dict[str, Any]:
+    def observe(self, offset: int = 0, limit: int = 120, **_extra: Any) -> dict[str, Any]:
         if offset < 0 or not 1 <= limit <= 500:
             raise ValueError("Invalid pagination")
         drv = self._ensure_driver()
+        alert_txt = self._drain_pending_alert(drv, accept=True)
         if str(drv.current_url or "").startswith("chrome://"):
             self._visited_chrome_ui = True
         obs_data = drv.execute_script(
@@ -476,12 +492,15 @@ class BrowserSession:
             """
         )
         elements = obs_data.get("elements", [])
+        self._last_ref_meta = {
+            str(el["ref"]): el for el in elements if isinstance(el, dict) and el.get("ref")
+        }
         handles = drv.window_handles
         active = drv.current_window_handle
         tabs = [{"index": idx, "handle": h, "active": h == active} for idx, h in enumerate(handles)]
         raw_state = json.dumps({"url": drv.current_url, "title": drv.title, "elements": elements}, sort_keys=True)
         revision = hashlib.sha256(raw_state.encode()).hexdigest()
-        return {
+        out_payload: dict[str, Any] = {
             "url": drv.current_url,
             "title": drv.title,
             "state_revision": revision,
@@ -493,6 +512,10 @@ class BrowserSession:
             "total": len(elements),
             "next_offset": offset + limit if offset + limit < len(elements) else None,
         }
+        if alert_txt or self._last_alert_text:
+            out_payload["alert_handled"] = alert_txt or self._last_alert_text
+            self._last_alert_text = None
+        return out_payload
 
     def act(
         self,
@@ -517,9 +540,23 @@ class BrowserSession:
 
         if not action and _extra.get("op"):
             action = str(_extra["op"])
+        if not text:
+            for alias_k in ("value", "script", "code", "key", "keys", "url", "path"):
+                if _extra.get(alias_k) is not None:
+                    text = str(_extra[alias_k])
+                    break
+        if not ref and _extra.get("target_ref"):
+            ref = str(_extra["target_ref"])
         eff_tab = tab_index if tab_index is not None else (index if index is not None else tab)
 
         drv = self._ensure_driver()
+        if action in {"accept_alert", "dismiss_alert", "dialog"}:
+            acc = (action != "dismiss_alert") and bool(_extra.get("accept", True))
+            handled = self._drain_pending_alert(drv, accept=acc)
+            obs = self.observe()
+            obs["dialog_handled"] = handled
+            return obs
+        self._drain_pending_alert(drv, accept=True)
         if action == "switch_tab":
             handles = drv.window_handles
             if eff_tab is None or not 0 <= int(eff_tab) < len(handles):
@@ -661,8 +698,37 @@ class BrowserSession:
                 elements = []
         if not elements:
             elements = drv.find_elements(By.CSS_SELECTOR, css)
+        if not elements and ref and ref in self._last_ref_meta:
+            meta = self._last_ref_meta[ref]
+            try:
+                recovered = drv.execute_script(
+                    r"""
+                    const m = arguments[0];
+                    if (m.id) {
+                      const byId = document.getElementById(m.id);
+                      if (byId) return byId;
+                    }
+                    const cands = Array.from(document.querySelectorAll(m.tag || '*'));
+                    for (const el of cands) {
+                      const r = el.getClientRects();
+                      if (!r || !r.length) continue;
+                      const nm = el.getAttribute('aria-label') || el.getAttribute('name') || el.getAttribute('title') || '';
+                      const ph = el.placeholder || '';
+                      const tx = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 400);
+                      if ((m.name && nm === m.name) || (m.placeholder && ph === m.placeholder) || (m.text && tx === m.text) || (m.href && el.href === m.href)) {
+                        return el;
+                      }
+                    }
+                    return null;
+                    """,
+                    meta,
+                )
+                if recovered is not None:
+                    elements = [recovered]
+            except Exception:
+                pass
         if not elements:
-            raise ValueError(f"selector {css!r} matched 0 elements")
+            raise ValueError(f"selector {css!r} matched 0 elements (call observe again if DOM updated)")
         if index is not None:
             if not -len(elements) <= int(index) < len(elements):
                 raise ValueError(f"index {index} out of range for {len(elements)} matched elements")

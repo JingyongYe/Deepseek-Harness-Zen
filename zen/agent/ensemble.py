@@ -120,11 +120,12 @@ def select_and_repair_best_candidate(
             "\nPerform an independent fresh-context contract audit of Candidate `A` using `inspect_candidate` and `view_candidate_image`: "
             "re-check every explicit & implicit requirement across the Task Instruction, local files, emails, team chats (including any late-arriving messages), "
             "and active web tabs; verify exact output paths, column names, rounding, cached `.xlsx` formulas (`data_only=True`), PDF fields, and submitted web state "
-            "(or verify genuine infeasibility via `zen-ctl infeasible`); surgically fix any remaining 0.5%–15% gap directly inside `A`, then call `select_winner(candidate='A', ...)`."
+            "(note: domain/document discrepancies such as funding shortfalls or policy mismatches are normal audit/form workflows to complete, NOT benchmark infeasibility—if `infeasible.json` was mistakenly written on a completable task, remove `/home/user/.cache/zen/infeasible.json /tmp/zen_infeasible.json /os/infeasible.json` and complete the workflow); "
+            "surgically fix any remaining 0.5%–15% gap directly inside `A`, then call `select_winner(candidate='A', ...)`."
         )
     else:
         blocks.append(
-            "\nCompare the live candidates using `inspect_candidate` and `view_candidate_image`, perform any needed micro-repair inside the strongest container so 100% of requirements pass, and call `select_winner`."
+            "\nCompare the live candidates using `inspect_candidate` and `view_candidate_image` (if one candidate mistakenly declared `infeasible` over a normal domain/funding/policy discrepancy while another completed the form/workflow, prefer the candidate that completed the workflow or clear `infeasible.json`), perform any needed micro-repair inside the strongest container so 100% of requirements pass, and call `select_winner`."
         )
 
     msgs: list[dict[str, Any]] = [

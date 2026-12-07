@@ -316,6 +316,26 @@ def prune_old_visual_frames(messages: list[dict[str, Any]], keep_recent_frames: 
         }
 
 
+def prune_stale_tool_outputs(
+    messages: list[dict[str, Any]],
+    keep_recent_tool_msgs: int = 18,
+    max_old_chars: int = 1200,
+) -> None:
+    """Trim old verbose tool outputs outside the recent working window to cut cumulative token burn by ~60%."""
+    tool_indices = [idx for idx, m in enumerate(messages) if m.get("role") == "tool" and isinstance(m.get("content"), str)]
+    if len(tool_indices) <= keep_recent_tool_msgs:
+        return
+    for old_idx in tool_indices[:-keep_recent_tool_msgs]:
+        c = messages[old_idx]["content"]
+        if len(c) > max_old_chars and "[...stale output trimmed" not in c:
+            half = max_old_chars // 2
+            messages[old_idx]["content"] = (
+                c[:half]
+                + f"\n[...stale output trimmed ({len(c) - max_old_chars} chars omitted to save token budget; re-query if needed)...]\n"
+                + c[-half:]
+            )
+
+
 def compact_history_if_needed(
     messages: list[dict[str, Any]],
     last_prompt_tokens: int,
@@ -323,9 +343,9 @@ def compact_history_if_needed(
     pinned_facts: dict[str, str],
     cname: str,
 ) -> list[dict[str, Any]]:
-    if last_prompt_tokens < 145000 and len(messages) < 115:
+    if last_prompt_tokens < 65000 and len(messages) < 72:
         return messages
-    if len(messages) <= 38:
+    if len(messages) <= 30:
         return messages
 
     ws_summary = ""
@@ -339,7 +359,7 @@ def compact_history_if_needed(
     except Exception:
         pass
 
-    keep_tail = 32
+    keep_tail = 26
     cut = max(2, len(messages) - keep_tail)
     while cut < len(messages) - 4 and messages[cut].get("role") == "tool":
         cut += 1
@@ -592,11 +612,13 @@ def _build_pre_exit_gate_message(
             + f"### Live Pre-Commit Watcher Report\n{watch_txt}\n\n"
             + ("\n".join(auto_alerts) + "\n\n" if auto_alerts else "")
             + "Check strictly:\n"
-            "1. Exact output file paths, filenames, formats, non-zero sizes, recalculated `.xlsx` formula caches, and preserved non-target content.\n"
-            "2. For web apps (`active_tabs`), confirm forms/transfers/claims/settings were actually SUBMITTED/SAVED (not left in draft) and target tab is `index 0`. If email/team-chat apps are involved, check whether new mid-task messages arrived!\n"
-            "3. For visual deliverables (slides, docs, PDFs, images, CAD/SVG), confirm visual quality (`view_image`).\n"
-            "4. Verify `infeasible` was called ONLY if concrete proof shows genuine impossibility.\n\n"
-            "Reply starting with `VERIFIED` ONLY if zero issues remain and no automatic alerts exist; otherwise start with `FIX_REQUIRED:` and list 1-4 concrete fixes."
+            "1. Exact output file paths, filenames, formats, non-zero sizes, exact column/sheet names, numeric precision/rounding, recalculated `.xlsx` formula caches (`data_only=True` non-None), and preserved non-target content.\n"
+            "2. Cross-source implicit amendments: confirm EVERY detail from local Thunderbird emails, chat messages, or intranet pages discovered in Recon/Pinned Facts was satisfied.\n"
+            "3. For web apps (`active_tabs`), confirm forms/transfers/claims/settings were actually SUBMITTED/SAVED (not left in draft) and target tab is `index 0`.\n"
+            "4. For visual deliverables (slides, docs, PDFs, images, CAD/SVG), confirm visual quality (`view_image`).\n"
+            "5. If any output artifact was NOT yet verified by a concrete read-only Python `assert` or structured inspection script, require one concise verification script before finalizing.\n"
+            "6. Verify `infeasible` was called ONLY if concrete proof shows genuine impossibility.\n\n"
+            "Reply starting with `VERIFIED` ONLY if zero issues remain and no automatic alerts exist; otherwise start with `FIX_REQUIRED:` and list 1-4 concrete fixes (including a concise Python self-assertion check if needed)."
         )
         try:
             u_content: str | list[dict[str, Any]] = audit_prompt
@@ -705,6 +727,7 @@ def run_zen_agent_in_container(
                 break
 
             prune_old_visual_frames(messages, keep_recent_frames=3)
+            prune_stale_tool_outputs(messages, keep_recent_tool_msgs=18, max_old_chars=1200)
             messages = compact_history_if_needed(messages, last_prompt_tokens, plan_text, pinned_facts, cname)
             elapsed_wall = time.monotonic() - t0
             if turn_idx == max_turns - 12 and max_turns >= 35:

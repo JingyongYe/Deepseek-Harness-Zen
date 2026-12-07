@@ -500,12 +500,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", required=True, choices=["osworld_v2", "osworld"])
     parser.add_argument("--task-ids", nargs="*", default=None)
-    parser.add_argument("--primary-family", default="hy4", choices=["hy4", "qwen"])
-    parser.add_argument("--primary-model", default="hy4")
-    parser.add_argument("--qwen-concurrency", type=int, default=6, help="Max concurrent HTTP requests to Qwen gateway")
+    parser.add_argument("--primary-family", default="hy4", choices=["hy4"])
+    parser.add_argument("--primary-model", default="hy4", choices=["hy4", "hy3"])
     parser.add_argument("--candidates", type=int, default=2, choices=[1, 2, 3])
-    parser.add_argument("--qwen-candidate", action="store_true", help="Use qwen4-max as Candidate B alongside primary Candidate A")
-    parser.add_argument("--qwen-verifier", action="store_true", help="Use qwen4-max as Senior Multimodal Verifier")
+    parser.add_argument("--hy3-candidate", action="store_true", help="Pair hy3 alongside hy4 using the shared TokenLink API key")
     parser.add_argument("--workers", type=int, default=5, help="Parallel task episodes (total containers = workers * candidates)")
     parser.add_argument("--image", default="deepseek-harness-zen:latest")
     parser.add_argument("--out-dir", type=Path, required=True)
@@ -515,35 +513,31 @@ def main() -> int:
     parser.add_argument("--reverse", action="store_true", help="Process target task IDs in reverse order")
     args = parser.parse_args()
 
-    primary_creds = resolve_gateway_credentials(args.primary_family, args.primary_model)
-    qwen_sem = threading.Semaphore(max(1, args.qwen_concurrency))
-    primary_sem = qwen_sem if args.primary_family == "qwen" else None
-
-    if args.primary_family == "qwen":
-        fallback_creds = resolve_gateway_credentials("qwen", "qwen3.7-max")
-        qwen_creds = primary_creds
-    else:
-        fallback_creds = {**primary_creds, "model": "hy3"}
-        qwen_creds = resolve_gateway_credentials("qwen", "qwen4-max") if (args.qwen_candidate or args.qwen_verifier) else None
+    # Always resolve via `hy4` TokenLink credentials so `hy3` shares the exact same TokenLink API key & base_url
+    tokenlink_base = resolve_gateway_credentials("hy4", "hy4")
+    primary_creds = {**tokenlink_base, "family": "hy4", "model": args.primary_model}
+    alt_model = "hy3" if args.primary_model == "hy4" else "hy4"
+    fallback_creds = {**tokenlink_base, "family": "hy4", "model": alt_model}
+    hy3_creds = {**tokenlink_base, "family": "hy4", "model": "hy3"}
 
     cand_specs: list[dict[str, Any]] = [
         {
             "label": "A",
             "creds": primary_creds,
             "temp": 0.08,
-            "sem": primary_sem,
+            "sem": None,
             "role_hint": "Methodical Cross-Source Planner: Audit every file, mailbox, database, and web session in [Initial Environment Reconnaissance], pin all reconciled constraints via `pin_fact`, verify visual layouts with `view_image`, and ensure `.xlsx` formula caches and web submissions are persisted.",
         }
     ]
     if args.candidates >= 2:
-        if args.qwen_candidate and qwen_creds is not None and args.primary_family != "qwen":
+        if args.hy3_candidate and args.primary_model == "hy4":
             cand_specs.append(
                 {
                     "label": "B",
-                    "creds": qwen_creds,
+                    "creds": hy3_creds,
                     "temp": 0.15,
-                    "sem": qwen_sem,
-                    "role_hint": "Independent Multimodal & Structural Precision Specialist: Verify OOXML formatting inheritance, AcroForm PDF fields, SQL/API payloads, and mid-task incoming emails/messages.",
+                    "sem": None,
+                    "role_hint": "Independent HY3 Multimodal & Structural Precision Specialist: Verify OOXML formatting inheritance, AcroForm PDF fields, SQL/API payloads, and mid-task incoming emails/messages.",
                 }
             )
         else:
@@ -552,7 +546,7 @@ def main() -> int:
                     "label": "B",
                     "creds": primary_creds,
                     "temp": 0.42,
-                    "sem": primary_sem,
+                    "sem": None,
                     "role_hint": "Exploratory Verification Specialist: Cross-check alternative sources (emails, team chats, logs, hidden config files), verify edge cases and multi-item completeness, and visually inspect outputs with `view_image(grid=True)`.",
                 }
             )
@@ -560,15 +554,15 @@ def main() -> int:
         cand_specs.append(
             {
                 "label": "C",
-                "creds": fallback_creds if args.primary_family == "qwen" else primary_creds,
+                "creds": hy3_creds if args.primary_model == "hy4" and not args.hy3_candidate else primary_creds,
                 "temp": 0.65,
-                "sem": primary_sem,
+                "sem": None,
                 "role_hint": "High-Diversity Problem Solver: Prefer clean programmatic UNO/OOXML/API inspection and double-check whether any constraint makes the request genuinely infeasible or requires `ask_user`.",
             }
         )
 
-    verifier_creds = qwen_creds if (args.qwen_verifier and qwen_creds is not None) else primary_creds
-    verifier_sem = qwen_sem if (args.primary_family == "qwen" or (args.qwen_verifier and qwen_creds is not None)) else None
+    verifier_creds = primary_creds
+    verifier_sem = None
 
     image_id = resolve_image_id(args.image)
     if args.benchmark == "osworld":

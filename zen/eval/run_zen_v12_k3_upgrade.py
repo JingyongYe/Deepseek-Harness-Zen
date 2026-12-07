@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""100% Judge-Blind K=3 Cross-Model Deep-Verifier Upgrade Runner (v1.2).
+"""100% Judge-Blind K=3 HY4+HY3 Cross-Model Deep-Verifier Upgrade Runner (v1.2).
 
-Upgrades episodes from an existing OSWorld 2.0 run into a standalone `K=3` Cross-Model
-(`HY4` Methodical + `Qwen4-Max` Multimodal + `HY4` Exploratory) cohort verified by the
-Mandatory 3-Turn Deep Live-Container Verifier (`zen/agent/ensemble.py`).
+Upgrades episodes from an existing OSWorld 2.0 run into a standalone `K=3` TokenLink
+(`HY4` Methodical + `HY3` Specialist + `HY4` Exploratory, sharing the HY4 API key) cohort
+verified by the Mandatory 3-Turn Deep Live-Container Verifier (`zen/agent/ensemble.py`).
 
 Strict Blindness Guarantee (`AGENTS.md`):
   - Selection inspects ONLY Actor-internal rollout telemetry (`tool_error_count`,
@@ -51,7 +51,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--max-turns", type=int, default=360)
     ap.add_argument("--timeout", type=int, default=3000)
-    ap.add_argument("--qwen-concurrency", type=int, default=2)
+    ap.add_argument("--primary-model", default="hy4", choices=["hy4", "hy3"])
     ap.add_argument("--reverse", action="store_true")
     ap.add_argument("--task-ids", nargs="*", default=None)
     ap.add_argument("--dry-run", action="store_true")
@@ -109,9 +109,8 @@ def main() -> int:
         "--benchmark", "osworld_v2",
         "--task-ids", *target_tids,
         "--primary-family", "hy4",
-        "--primary-model", "hy4",
-        "--qwen-candidate",
-        "--qwen-concurrency", str(args.qwen_concurrency),
+        "--primary-model", args.primary_model,
+        "--hy3-candidate",
         "--candidates", "3",
         "--workers", str(args.workers),
         "--max-turns", str(args.max_turns),

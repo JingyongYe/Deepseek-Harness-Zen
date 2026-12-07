@@ -88,9 +88,9 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=3300)
     ap.add_argument("--candidates", type=int, default=2)
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--primary-family", default="hy4")
-    ap.add_argument("--primary-model", default="hy4")
-    ap.add_argument("--qwen-concurrency", type=int, default=2)
+    ap.add_argument("--primary-family", default="hy4", choices=["hy4"])
+    ap.add_argument("--primary-model", default="hy4", choices=["hy4", "hy3"])
+    ap.add_argument("--hy3-candidate", action="store_true")
     ap.add_argument("--task-ids", nargs="*", default=None, help="Optional subset of escalated task IDs to run now")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -157,15 +157,16 @@ def main() -> int:
         str(ZEN_REPO / "zen/eval/run_zen_osworld.py"),
         "--benchmark", args.benchmark,
         "--task-ids", *escalated_tids,
-        "--primary-family", args.primary_family,
+        "--primary-family", "hy4",
         "--primary-model", args.primary_model,
-        "--qwen-concurrency", str(args.qwen_concurrency),
         "--candidates", str(args.candidates),
         "--workers", str(args.workers),
         "--max-turns", str(args.max_turns),
         "--timeout", str(args.timeout),
         "--out-dir", str(Path(args.out_dir).resolve()),
     ]
+    if args.hy3_candidate:
+        cmd.append("--hy3-candidate")
     return subprocess.call(cmd)
 
 

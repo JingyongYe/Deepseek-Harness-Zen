@@ -231,6 +231,8 @@ def call_chat_completions(
         active_creds = fallback_creds if use_fallback else creds  # type: ignore[assignment]
         assert active_creds is not None
         base_url = str(active_creds["base_url"]).rstrip("/")
+        if "sui-xiang.net" in base_url:
+            raise RuntimeError("sui-xiang.net API is permanently disabled per user instruction; use hy4 or hy3 via TokenLink.")
         url = f"{base_url}/chat/completions"
         headers = {
             "Authorization": f"Bearer {active_creds['api_key']}",
@@ -276,7 +278,11 @@ def call_chat_completions(
                 strip_imgs = True
                 continue
             if exc.code in {408, 409, 429, 500, 502, 503, 504}:
-                if "free_quota_exhausted" in err_body and not fallback_creds:
+                if "free_quota_exhausted" in err_body:
+                    if fallback_creds and not use_fallback and fallback_creds.get("model") != active_creds.get("model"):
+                        # Try the alternate TokenLink model (e.g. hy3 <-> hy4) once before aborting
+                        attempt = max(attempt, 6)
+                        continue
                     raise last_err
                 wait_s = min(30.0, 2.0 * (1.4 ** min(attempt, 7)) + random.uniform(0.5, 2.5))
                 time.sleep(wait_s)

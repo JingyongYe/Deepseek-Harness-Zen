@@ -241,6 +241,31 @@ class BrowserSession:
 
         options = webdriver.ChromeOptions()
         options.page_load_strategy = "eager"
+        # Dynamically collect local intranet `.test` / `.local` HTTP origins so Chromium grants standard
+        # secure-context APIs (Web Notifications, Clipboard, ServiceWorker, siteDetails dropdowns)
+        insecure_origins: set[str] = set()
+        try:
+            hosts_txt = Path("/etc/hosts").read_text(encoding="utf-8", errors="ignore")
+            for hline in hosts_txt.splitlines():
+                hline = hline.split("#", 1)[0].strip()
+                if not hline:
+                    continue
+                for tok in hline.split()[1:]:
+                    if tok.endswith((".test", ".local", ".internal")) and tok != "host.docker.internal":
+                        insecure_origins.add(f"http://{tok}:3000")
+                        insecure_origins.add(f"http://{tok}")
+        except Exception:
+            pass
+        try:
+            opened_f = Path.home() / ".config" / "agentos" / "agentos_opened_urls.json"
+            if opened_f.is_file():
+                for u in (json.loads(opened_f.read_text(encoding="utf-8")).get("opened_urls") or []):
+                    sp = urlsplit(str(u))
+                    if sp.scheme == "http" and sp.netloc:
+                        insecure_origins.add(f"http://{sp.netloc}")
+        except Exception:
+            pass
+
         base_args = [
             "--no-sandbox",
             "--disable-dev-shm-usage",
@@ -260,6 +285,8 @@ class BrowserSession:
             "--no-first-run",
             "--no-default-browser-check",
         ]
+        if insecure_origins:
+            base_args.append("--unsafely-treat-insecure-origin-as-secure=" + ",".join(sorted(insecure_origins)[:40]))
         if not has_x99:
             base_args.insert(0, "--headless=new")
         for arg in base_args:
@@ -551,8 +578,22 @@ class BrowserSession:
         if not ref and _extra.get("target_ref"):
             ref = str(_extra["target_ref"])
         eff_tab = tab_index if tab_index is not None else (index if index is not None else tab)
+        if eff_tab is None:
+            for tk in ("tab_id", "target"):
+                if _extra.get(tk) is not None:
+                    eff_tab = _extra.get(tk)
+                    break
 
         drv = self._ensure_driver()
+        if action in {"grant_permissions", "grant_permission"}:
+            origin = str(_extra.get("origin") or text or "").strip()
+            perms = _extra.get("permissions") or ["notifications", "clipboardReadWrite", "clipboardSanitizedWrite"]
+            params_p: dict[str, Any] = {"permissions": list(perms)}
+            if origin:
+                sp = urlsplit(origin)
+                params_p["origin"] = f"{sp.scheme}://{sp.netloc}" if sp.scheme and sp.netloc else origin
+            drv.execute_cdp_cmd("Browser.grantPermissions", params_p)
+            return self.observe()
         if action in {"accept_alert", "dismiss_alert", "dialog"}:
             acc = (action != "dismiss_alert") and bool(_extra.get("accept", True))
             handled = self._drain_pending_alert(drv, accept=acc)
@@ -562,9 +603,32 @@ class BrowserSession:
         self._drain_pending_alert(drv, accept=True)
         if action == "switch_tab":
             handles = drv.window_handles
-            if eff_tab is None or not 0 <= int(eff_tab) < len(handles):
-                raise ValueError(f"Invalid tab_index: {eff_tab} (open tabs count={len(handles)}, valid range=0..{max(0, len(handles)-1)})")
-            drv.switch_to.window(handles[int(eff_tab)])
+            resolved_idx: int | None = None
+            cand_raw = eff_tab if eff_tab is not None else text
+            if cand_raw is not None:
+                s_raw = str(cand_raw).strip()
+                if s_raw.lstrip("-").isdigit():
+                    idx_v = int(s_raw)
+                    if idx_v < 0:
+                        idx_v = len(handles) + idx_v
+                    if 0 <= idx_v < len(handles):
+                        resolved_idx = idx_v
+                elif s_raw:
+                    cur_h = drv.current_window_handle
+                    needle = s_raw.lower()
+                    for hi, hnd in enumerate(handles):
+                        try:
+                            drv.switch_to.window(hnd)
+                            if needle in str(drv.current_url or "").lower() or needle in str(drv.title or "").lower():
+                                resolved_idx = hi
+                                break
+                        except Exception:
+                            continue
+                    if resolved_idx is None and cur_h in handles:
+                        drv.switch_to.window(cur_h)
+            if resolved_idx is None:
+                raise ValueError(f"Invalid tab_index: {cand_raw} (open tabs count={len(handles)}, valid range=0..{max(0, len(handles)-1)})")
+            drv.switch_to.window(handles[resolved_idx])
             return self.observe()
         if action == "new_tab":
             drv.switch_to.new_window("tab")

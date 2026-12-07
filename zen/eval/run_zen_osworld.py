@@ -201,6 +201,7 @@ def _spawn_and_run_candidate(
         "-v", f"{ZEN_REPO / 'zen'}:/opt/zen-root/zen:ro",
         "-v", f"{ZEN_REPO / 'zen/tools/browserd.py'}:/usr/lib/agentos/daemons/browserd/server.py:ro",
         "-v", f"{ZEN_REPO / 'zen/bin/zen-ctl'}:/usr/local/bin/zen-ctl:ro",
+        "-v", f"{ZEN_REPO / 'zen/bin/zen-ctl'}:/usr/local/bin/zen_ctl:ro",
     ])
 
     has_user_sim = False
@@ -381,9 +382,23 @@ def run_task_episode(
     t_ep0 = time.monotonic()
     cands: dict[str, dict[str, Any]] = {}
 
+    # Prevent K>=2 parallel containers from clobbering shared self-hosted web backends (:3000);
+    # run 1 isolated primary rollout + fresh-context ZenGuard deep contract audit & micro-repair instead!
+    eff_cand_specs = list(cand_specs)
+    single_web_audit = False
+    if bmark == "osworld_v2" and len(eff_cand_specs) > 1:
+        try:
+            with _SETUP_AST_LOCK:
+                _m_web = load_v2_task_metadata(tid)
+            if bool(_m_web.get("requires_self_hosted_web")):
+                eff_cand_specs = eff_cand_specs[:1]
+                single_web_audit = True
+        except Exception:
+            pass
+
     try:
-        if len(cand_specs) == 1:
-            sp = cand_specs[0]
+        if len(eff_cand_specs) == 1:
+            sp = eff_cand_specs[0]
             cands[sp["label"]] = _spawn_and_run_candidate(
                 bmark=bmark, tid=tid, catalog=catalog, label=sp["label"],
                 cand_creds=sp["creds"], auditor_creds=auditor_creds, temp=sp["temp"],
@@ -391,7 +406,7 @@ def run_task_episode(
                 max_turns=max_turns, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp.get("sem"),
             )
         else:
-            with ThreadPoolExecutor(max_workers=len(cand_specs)) as cpool:
+            with ThreadPoolExecutor(max_workers=len(eff_cand_specs)) as cpool:
                 cfuts = {
                     cpool.submit(
                         _spawn_and_run_candidate,
@@ -400,7 +415,7 @@ def run_task_episode(
                         role_hint=sp["role_hint"], image_id=image_id, timeout_s=timeout_s,
                         max_turns=max_turns, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp.get("sem"),
                     ): sp["label"]
-                    for sp in cand_specs
+                    for sp in eff_cand_specs
                 }
                 for cf in as_completed(cfuts):
                     lbl = cfuts[cf]
@@ -418,9 +433,10 @@ def run_task_episode(
             cands=cands,
             verifier_creds=verifier_creds,
             fallback_creds=auditor_creds,
-            max_verifier_turns=24,
-            verifier_timeout_s=720,
+            max_verifier_turns=18 if single_web_audit else 24,
+            verifier_timeout_s=540 if single_web_audit else 720,
             verifier_sem=verifier_sem,
+            verify_single=single_web_audit,
         )
         winner = cands[win_lbl]
 
@@ -444,9 +460,24 @@ def run_task_episode(
         if bmark == "osworld_v2":
             snap_final = winner["tmp_ep"] / "snap_final"
             export_actor_paths(winner["cname"], snap_final)
+            # Faithfully connect Actor infeasibility / FAIL signal to upstream OSWorld 2.0 `env.action_history[-1] == "FAIL"`
+            inf_marker = (
+                (snap_final / "home/user/.cache/zen/infeasible.json").is_file()
+                or (snap_final / "tmp/zen_infeasible.json").is_file()
+                or (snap_final / "os/infeasible.json").is_file()
+            )
+            ft_clean = str(winner["agent_res"].get("final_text") or "").strip()
+            is_inf = bool(
+                inf_marker
+                or winner["agent_res"].get("infeasible_declared")
+                or re.match(r"^FAIL\b", ft_clean)
+            )
+            winner["agent_res"]["infeasible_declared"] = is_inf
+            v2_action_history = ["FAIL"] if is_inf else []
             jres = run_isolated_v2_judge(
                 tid,
                 snap_final,
+                action_history=v2_action_history,
                 image=image_id,
                 setup_cache_dir=winner["setup_ctx"]["setup_cache_dir"],
                 llm_config=cand_specs[0]["creds"],

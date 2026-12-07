@@ -94,9 +94,10 @@ def select_and_repair_best_candidate(
     max_verifier_turns: int = 24,
     verifier_timeout_s: int = 720,
     verifier_sem: Any = None,
+    verify_single: bool = False,
 ) -> tuple[str, str]:
     labels = sorted(cands.keys())
-    if len(labels) == 1:
+    if len(labels) == 1 and not verify_single:
         return labels[0], "single_candidate"
 
     any_cand = cands[labels[0]]
@@ -114,9 +115,17 @@ def select_and_repair_best_candidate(
             f"- Final Agent Note:\n{str(ar.get('final_text') or '(none)')[:1000]}\n"
             f"- Live Watcher Report:\n```json\n{json.dumps(watch, ensure_ascii=False, indent=2)[:2400]}\n```"
         )
-    blocks.append(
-        "\nCompare the live candidates using `inspect_candidate` and `view_candidate_image`, perform any needed micro-repair inside the strongest container so 100% of requirements pass, and call `select_winner`."
-    )
+    if len(labels) == 1:
+        blocks.append(
+            "\nPerform an independent fresh-context contract audit of Candidate `A` using `inspect_candidate` and `view_candidate_image`: "
+            "re-check every explicit & implicit requirement across the Task Instruction, local files, emails, team chats (including any late-arriving messages), "
+            "and active web tabs; verify exact output paths, column names, rounding, cached `.xlsx` formulas (`data_only=True`), PDF fields, and submitted web state "
+            "(or verify genuine infeasibility via `zen-ctl infeasible`); surgically fix any remaining 0.5%–15% gap directly inside `A`, then call `select_winner(candidate='A', ...)`."
+        )
+    else:
+        blocks.append(
+            "\nCompare the live candidates using `inspect_candidate` and `view_candidate_image`, perform any needed micro-repair inside the strongest container so 100% of requirements pass, and call `select_winner`."
+        )
 
     msgs: list[dict[str, Any]] = [
         {"role": "system", "content": ZEN_VERIFIER_SYSTEM_PROMPT},
@@ -199,7 +208,7 @@ def select_and_repair_best_candidate(
                 _, out_s = exec_bash_in_container(target_c["cname"], cmd, target_c.get("default_workdir", "/home/user"), 75)
                 if "rm " in cmd and "infeasible" in cmd:
                     target_c["agent_res"]["infeasible_declared"] = False
-                if re.search(r"\b(?:zen-ctl|os)\s+infeasible\b", cmd):
+                if re.search(r"\b(?:zen-ctl|zen_ctl|os)\s+infeasible\b", cmd):
                     target_c["agent_res"]["infeasible_declared"] = True
                 msgs.append({"role": "tool", "tool_call_id": tc_id, "content": out_s})
             elif fn == "view_candidate_image":

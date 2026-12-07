@@ -165,19 +165,16 @@ def _build_public_prompt(public_task: dict[str, Any], has_user_sim: bool) -> str
     return "\n\n".join(parts)
 
 
-def _spawn_and_run_candidate(
+def _setup_candidate_container(
     *,
     bmark: str,
     tid: str,
     catalog: dict[str, Any],
     label: str,
     cand_creds: dict[str, str],
-    auditor_creds: dict[str, str] | None,
     temp: float,
     role_hint: str,
     image_id: str,
-    timeout_s: int,
-    max_turns: int,
     scratch_root: Path,
     ep_dir: Path,
     cand_sem: Any = None,
@@ -264,39 +261,53 @@ def _spawn_and_run_candidate(
         setup_ctx = setup_info
 
     prompt_text = _build_public_prompt(public_task, has_user_sim)
-    agent_res = run_zen_agent_in_container(
-        cname=cname,
-        prompt_text=prompt_text,
-        creds=cand_creds,
-        task_out=tmp_ep,
-        timeout_s=timeout_s,
-        default_workdir=default_workdir,
-        max_turns=max_turns,
-        enable_ask_user=has_user_sim,
-        enable_phase0_recon=True,
-        auditor_creds=auditor_creds,
-        temperature=temp,
-        llm_semaphore=cand_sem,
-        role_hint=role_hint,
-    )
-    try:
-        watch_report = run_pre_exit_watcher(cname, default_workdir=default_workdir)
-    except Exception as w_exc:
-        watch_report = f"watcher_warn: {w_exc}"
     return {
         "label": label,
+        "cand_creds": cand_creds,
         "model_name": cand_creds.get("model", ""),
         "temperature": temp,
+        "role_hint": role_hint,
+        "cand_sem": cand_sem,
+        "has_user_sim": has_user_sim,
         "cname": cname,
         "tmp_ep": tmp_ep,
         "setup_ctx": setup_ctx,
         "default_workdir": default_workdir,
         "prompt_text": prompt_text,
-        "agent_res": agent_res,
-        "watch_report": watch_report,
         "user_sim_server": user_sim_server,
         "user_sim_sock_dir": user_sim_sock_dir,
     }
+
+
+def _execute_candidate_rollout(
+    c_state: dict[str, Any],
+    *,
+    auditor_creds: dict[str, str] | None,
+    timeout_s: int,
+    max_turns: int,
+) -> dict[str, Any]:
+    agent_res = run_zen_agent_in_container(
+        cname=c_state["cname"],
+        prompt_text=c_state["prompt_text"],
+        creds=c_state["cand_creds"],
+        task_out=c_state["tmp_ep"],
+        timeout_s=timeout_s,
+        default_workdir=c_state["default_workdir"],
+        max_turns=max_turns,
+        enable_ask_user=bool(c_state["has_user_sim"]),
+        enable_phase0_recon=True,
+        auditor_creds=auditor_creds,
+        temperature=c_state["temperature"],
+        llm_semaphore=c_state.get("cand_sem"),
+        role_hint=c_state["role_hint"],
+    )
+    try:
+        watch_report = run_pre_exit_watcher(c_state["cname"], default_workdir=c_state["default_workdir"])
+    except Exception as w_exc:
+        watch_report = f"watcher_warn: {w_exc}"
+    c_state["agent_res"] = agent_res
+    c_state["watch_report"] = watch_report
+    return c_state
 
 
 def _cleanup_candidate(c: dict[str, Any]) -> None:
@@ -381,41 +392,62 @@ def run_task_episode(
     scratch_root.mkdir(parents=True, exist_ok=True)
     t_ep0 = time.monotonic()
     cands: dict[str, dict[str, Any]] = {}
-
-    # Prevent K>=2 parallel containers from clobbering shared self-hosted web backends (:3000);
-    # run 1 isolated primary rollout + fresh-context ZenGuard deep contract audit & micro-repair instead!
-    eff_cand_specs = list(cand_specs)
+    staged_cands: dict[str, dict[str, Any]] = {}
     single_web_audit = False
-    if bmark == "osworld_v2" and len(eff_cand_specs) > 1:
-        try:
-            with _SETUP_AST_LOCK:
-                _m_web = load_v2_task_metadata(tid)
-            if bool(_m_web.get("requires_self_hosted_web")):
-                eff_cand_specs = eff_cand_specs[:1]
-                single_web_audit = True
-        except Exception:
-            pass
 
     try:
-        if len(eff_cand_specs) == 1:
-            sp = eff_cand_specs[0]
-            cands[sp["label"]] = _spawn_and_run_candidate(
-                bmark=bmark, tid=tid, catalog=catalog, label=sp["label"],
-                cand_creds=sp["creds"], auditor_creds=auditor_creds, temp=sp["temp"],
-                role_hint=sp["role_hint"], image_id=image_id, timeout_s=timeout_s,
-                max_turns=max_turns, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp.get("sem"),
+        # Setup Candidate A first so we can inspect runtime `opened_urls` from `setup_v2_task`
+        # and deterministically detect ANY shared host `.osworld.test` / `host.docker.internal` backend
+        # (including tasks like T024 that open `.osworld.test` without `prepare_stateful_website_urls`).
+        sp0 = cand_specs[0]
+        c0 = _setup_candidate_container(
+            bmark=bmark, tid=tid, catalog=catalog, label=sp0["label"],
+            cand_creds=sp0["creds"], temp=sp0["temp"], role_hint=sp0["role_hint"],
+            image_id=image_id, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp0.get("sem"),
+        )
+        staged_cands[sp0["label"]] = c0
+
+        if bmark == "osworld_v2" and len(cand_specs) > 1:
+            s_info0 = (c0.get("setup_ctx") or {}).get("setup_info") or {}
+            opened0 = s_info0.get("opened_urls") or []
+            has_shared_host_web = any(
+                (".osworld.test" in str(u)) or ("host.docker.internal" in str(u)) or any(h in str(u) for h in WEB_APP_HOSTNAMES)
+                for u in opened0
+            )
+            try:
+                with _SETUP_AST_LOCK:
+                    _m_web = load_v2_task_metadata(tid)
+                if bool(_m_web.get("requires_self_hosted_web")):
+                    has_shared_host_web = True
+            except Exception:
+                pass
+            if has_shared_host_web:
+                single_web_audit = True
+
+        if len(cand_specs) == 1 or single_web_audit:
+            cands[sp0["label"]] = _execute_candidate_rollout(
+                c0, auditor_creds=auditor_creds, timeout_s=timeout_s, max_turns=max_turns
             )
         else:
-            with ThreadPoolExecutor(max_workers=len(eff_cand_specs)) as cpool:
+            for sp in cand_specs[1:]:
+                try:
+                    staged_cands[sp["label"]] = _setup_candidate_container(
+                        bmark=bmark, tid=tid, catalog=catalog, label=sp["label"],
+                        cand_creds=sp["creds"], temp=sp["temp"], role_hint=sp["role_hint"],
+                        image_id=image_id, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp.get("sem"),
+                    )
+                except Exception as s_exc:
+                    print(f"[WARN] {bmark}:{tid} candidate {sp['label']} setup failed: {s_exc}", flush=True)
+            with ThreadPoolExecutor(max_workers=len(staged_cands)) as cpool:
                 cfuts = {
                     cpool.submit(
-                        _spawn_and_run_candidate,
-                        bmark=bmark, tid=tid, catalog=catalog, label=sp["label"],
-                        cand_creds=sp["creds"], auditor_creds=auditor_creds, temp=sp["temp"],
-                        role_hint=sp["role_hint"], image_id=image_id, timeout_s=timeout_s,
-                        max_turns=max_turns, scratch_root=scratch_root, ep_dir=ep_dir, cand_sem=sp.get("sem"),
-                    ): sp["label"]
-                    for sp in eff_cand_specs
+                        _execute_candidate_rollout,
+                        st_c,
+                        auditor_creds=auditor_creds,
+                        timeout_s=timeout_s,
+                        max_turns=max_turns,
+                    ): lbl
+                    for lbl, st_c in staged_cands.items()
                 }
                 for cf in as_completed(cfuts):
                     lbl = cfuts[cf]
@@ -433,10 +465,10 @@ def run_task_episode(
             cands=cands,
             verifier_creds=verifier_creds,
             fallback_creds=auditor_creds,
-            max_verifier_turns=18 if single_web_audit else 24,
-            verifier_timeout_s=540 if single_web_audit else 720,
+            max_verifier_turns=22 if single_web_audit else 26,
+            verifier_timeout_s=900 if single_web_audit else 1080,
             verifier_sem=verifier_sem,
-            verify_single=single_web_audit,
+            verify_single=single_web_audit or (len(cands) == 1),
         )
         winner = cands[win_lbl]
 
@@ -527,7 +559,13 @@ def run_task_episode(
         rec_file.write_text(json.dumps(err_rec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return err_rec
     finally:
-        for c in list(cands.values()):
+        seen_cnames: set[str] = set()
+        for c in list(cands.values()) + list(staged_cands.values()):
+            cn = str(c.get("cname") or "")
+            if cn and cn in seen_cnames:
+                continue
+            if cn:
+                seen_cnames.add(cn)
             _cleanup_candidate(c)
 
 

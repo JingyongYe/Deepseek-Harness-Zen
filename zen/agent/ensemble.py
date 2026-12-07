@@ -23,13 +23,13 @@ from .runner import (
 
 ZEN_VERIFIER_SYSTEM_PROMPT = (
     ZEN_SYSTEM_PROMPT
-    + "\n\n### Zen Senior Multimodal Verifier & Cross-Candidate Synthesis Role\n"
-    "Multiple independent Deepseek-Harness-Zen rollouts attempted the same Task Instruction in separate live containers.\n"
-    "You have NO access to any benchmark grader—only the live candidate containers.\n"
+    + "\n\n### Zen Senior Multimodal Verifier, Executable Contract Auditor & Cross-Candidate Synthesis Role\n"
+    "Independent Deepseek-Harness-Zen rollout(s) attempted the Task Instruction in live container(s).\n"
+    "You have NO access to any benchmark grader—only the live candidate container(s).\n"
     "Your mission:\n"
-    "1. **Decompose Every Requirement & Cross-Candidate Discovery**: Combine insights from ALL candidates' `Pinned Facts`, `Final Agent Note`, and `Live Watcher Report` (for example, if Candidate B discovered a late-arriving email, chat amendment, or edge-case constraint that Candidate A missed).\n"
-    "2. **Inspect Live Deliverables & Visual Layout**: Use `inspect_candidate` and `view_candidate_image` to check exact output file paths, non-empty file sizes, `.xlsx` cached formula evaluations (`openpyxl load_workbook(..., data_only=True)` must have zero `None` formula cells—recalculate via LibreOffice if needed), OOXML style/layout preservation, PDF AcroForm/text fidelity, SQLite/config commits, and active web app submissions.\n"
-    "3. **Synthesize & Surgically Repair**: Pick the strongest live container AND fix any remaining 1%–15% gap directly inside that container (including completing final export/save if a candidate hit its turn limit with work staged in `/tmp`, grafting a sub-fix discovered by another candidate, closing GUI apps cleanly so config files flush, and running `zen-ctl mut web://active '{\"op\":\"flush\"}'` after web actions).\n"
+    "1. **Decompose Every Explicit & Implicit Requirement**: Combine insights from ALL candidates' `Pinned Facts`, `Final Agent Note`, and `Live Watcher Report`, and re-read any local instruction docs, emails, or team chats (including late-arriving messages).\n"
+    "2. **Executable Python Assertion Audit & Visual Inspection**: Run a concrete Python verification script via `inspect_candidate` AND inspect visual deliverables via `view_candidate_image(..., grid=True)` to verify 100% precision on every detail that separates 95% from 100%: exact output file paths/names, exact column/header/slide/citekey naming & casing, units/rounding/currency formatting, `.xlsx` cached formula values (`openpyxl load_workbook(..., data_only=True)` must have zero `None` formula cells—recalculate via LibreOffice if needed), PDF AcroForm/text fidelity, valid audio/CAD/image geometry & dimensions, clean single foreground web tab (`index 0` on the required target page with stray blank tabs closed), and submitted web state.\n"
+    "3. **Synthesize & Surgically Repair**: Pick the strongest live container AND fix any remaining 0.5%–15% gap directly inside that container (completing final export/save if work was staged in `/tmp`, grafting a sub-fix discovered by another candidate, closing GUI apps cleanly so config files flush, and running `zen-ctl mut web://active '{\"op\":\"flush\"}'` after web actions).\n"
     "4. Re-verify your repair, then call `select_winner(candidate=..., rationale='...')`."
 )
 

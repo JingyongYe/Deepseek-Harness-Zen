@@ -338,6 +338,8 @@ class BrowserSession:
             pass
 
         self._visited_chrome_ui = False
+        time.sleep(0.2)
+        self._snapshot_profile_baselines(merge_existing=True)
 
         # Expose both 9222 and 1337 when available inside container network namespace
         other_port = self.relay_port if cdp_port == self.preferred_port else self.preferred_port
@@ -386,17 +388,108 @@ class BrowserSession:
             "tab_count": len(handles),
         }
 
-    def _snapshot_profile_baselines(self) -> None:
-        self._profile_baselines = {}
+    @staticmethod
+    def _filter_profile_json_for_external_diff(rel: str, data: dict[str, Any]) -> dict[str, Any]:
+        """Extract only user-configurable preferences/bookmarks so Chromium's own runtime telemetry never triggers a browser restart."""
+        if not isinstance(data, dict):
+            return {}
+        if rel == "Default/Bookmarks":
+            return {"roots": data.get("roots")} if "roots" in data else {}
+        if rel == "Local State":
+            b = data.get("browser")
+            if isinstance(b, dict) and "enabled_labs_experiments" in b:
+                return {"browser": {"enabled_labs_experiments": b.get("enabled_labs_experiments")}}
+            return {}
+        if rel == "Default/Preferences":
+            out: dict[str, Any] = {}
+            direct_keys = (
+                "bookmark_bar",
+                "enable_do_not_track",
+                "homepage",
+                "homepage_is_newtabpage",
+                "default_search_provider",
+                "default_search_provider_data",
+                "search",
+                "download",
+                "safebrowsing",
+                "autofill",
+                "credentials_enable_service",
+                "intl",
+                "webkit",
+                "custom_handlers",
+                "settings",
+                "accessibility",
+                "delete_browsing_history",
+                "saving_browser_history_disabled",
+            )
+            for k in direct_keys:
+                if k in data:
+                    out[k] = data[k]
+            b = data.get("browser")
+            if isinstance(b, dict):
+                b_sub = {k: b[k] for k in ("show_home_button", "check_default_browser", "clear_data") if k in b}
+                if b_sub:
+                    out["browser"] = b_sub
+            sess = data.get("session")
+            if isinstance(sess, dict):
+                s_sub = {k: sess[k] for k in ("restore_on_startup", "startup_urls") if k in sess}
+                if s_sub:
+                    out["session"] = s_sub
+            ps = data.get("privacy_sandbox")
+            if isinstance(ps, dict):
+                ps_sub = {k: ps[k] for k in ("apis_enabled", "apis_enabled_v2", "m1") if k in ps}
+                if ps_sub:
+                    out["privacy_sandbox"] = ps_sub
+            prof = data.get("profile")
+            if isinstance(prof, dict):
+                p_sub: dict[str, Any] = {}
+                for pk in (
+                    "default_content_setting_values",
+                    "cookie_controls_mode",
+                    "block_third_party_cookies",
+                    "password_manager_enabled",
+                ):
+                    if pk in prof:
+                        p_sub[pk] = prof[pk]
+                cs = prof.get("content_settings")
+                if isinstance(cs, dict) and isinstance(cs.get("exceptions"), dict):
+                    exc = cs["exceptions"]
+                    allowed_exc = (
+                        "notifications",
+                        "geolocation",
+                        "media_stream_camera",
+                        "media_stream_mic",
+                        "cookies",
+                        "javascript",
+                        "popups",
+                        "images",
+                        "automatic_downloads",
+                        "clipboard",
+                        "sound",
+                    )
+                    exc_sub = {ek: exc[ek] for ek in allowed_exc if ek in exc}
+                    if exc_sub:
+                        p_sub["content_settings"] = {"exceptions": exc_sub}
+                if p_sub:
+                    out["profile"] = p_sub
+            return out
+        return {}
+
+    def _snapshot_profile_baselines(self, merge_existing: bool = False) -> None:
+        if not merge_existing:
+            self._profile_baselines = {}
         if not self.user_data_dir:
             return
         for rel in ("Default/Preferences", "Default/Bookmarks", "Local State"):
             p = self.user_data_dir / rel
+            if merge_existing and p in self._profile_baselines:
+                continue
             if p.is_file():
                 try:
-                    data = json.loads(p.read_text(encoding="utf-8"))
-                    if isinstance(data, dict):
-                        self._profile_baselines[p] = (p.stat().st_mtime, data)
+                    raw = json.loads(p.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        filtered = self._filter_profile_json_for_external_diff(rel, raw)
+                        self._profile_baselines[p] = (p.stat().st_mtime, filtered)
                 except Exception:
                     pass
 
@@ -410,17 +503,22 @@ class BrowserSession:
                 continue
             try:
                 cur_mtime = p.stat().st_mtime
-                cur_data = json.loads(p.read_text(encoding="utf-8"))
-                if not isinstance(cur_data, dict):
+                raw_cur = json.loads(p.read_text(encoding="utf-8"))
+                if not isinstance(raw_cur, dict):
                     continue
+                cur_data = self._filter_profile_json_for_external_diff(rel, raw_cur)
                 if p in self._profile_baselines:
                     base_mtime, base_data = self._profile_baselines[p]
                     if cur_mtime > base_mtime + 0.05 and cur_data != base_data:
                         diff = _deep_diff_dict(base_data, cur_data)
                         if isinstance(diff, dict) and diff:
-                            patches[p] = diff
+                            patches[p] = raw_cur if rel == "Default/Bookmarks" else diff
+                elif rel == "Default/Bookmarks" and cur_data:
+                    # External script created Default/Bookmarks while Chromium was open
+                    patches[p] = raw_cur
                 else:
-                    patches[p] = cur_data
+                    # Chromium lazily materialized Preferences / Local State after launch; record baseline without restarting
+                    self._profile_baselines[p] = (cur_mtime, cur_data)
             except Exception:
                 pass
         return patches
@@ -453,6 +551,7 @@ class BrowserSession:
                 drv.execute_script("window.stop();")
             except Exception:
                 pass
+        self._snapshot_profile_baselines(merge_existing=True)
         return self.observe()
 
     def observe(self, offset: int = 0, limit: int = 120, **_extra: Any) -> dict[str, Any]:
@@ -593,6 +692,8 @@ class BrowserSession:
                 sp = urlsplit(origin)
                 params_p["origin"] = f"{sp.scheme}://{sp.netloc}" if sp.scheme and sp.netloc else origin
             drv.execute_cdp_cmd("Browser.grantPermissions", params_p)
+            time.sleep(0.1)
+            self._snapshot_profile_baselines(merge_existing=False)
             return self.observe()
         if action in {"accept_alert", "dismiss_alert", "dialog"}:
             acc = (action != "dismiss_alert") and bool(_extra.get("accept", True))
@@ -978,7 +1079,7 @@ class BrowserSession:
             return {"status": "inactive"}
         ext_patches = self._capture_external_profile_patches()
         if ext_patches:
-            saved_urls: list[str] = []
+            saved_tabs: list[tuple[str, dict[str, str], dict[str, str]]] = []
             active_idx = 0
             try:
                 all_cookies = self.driver.execute_cdp_cmd("Network.getAllCookies", {}).get("cookies", [])
@@ -989,11 +1090,26 @@ class BrowserSession:
                 handles = list(self.driver.window_handles)
                 for idx, h in enumerate(handles):
                     self.driver.switch_to.window(h)
-                    saved_urls.append(str(self.driver.current_url or "about:blank"))
+                    u_cur = str(self.driver.current_url or "about:blank")
+                    ls_cur: dict[str, str] = {}
+                    ss_cur: dict[str, str] = {}
+                    if u_cur.startswith(("http://", "https://")):
+                        try:
+                            st_pair = self.driver.execute_script(
+                                "const ls={}, ss={};"
+                                "try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);ls[k]=localStorage.getItem(k);}}catch(_){}"
+                                "try{for(let i=0;i<sessionStorage.length;i++){const k=sessionStorage.key(i);ss[k]=sessionStorage.getItem(k);}}catch(_){}"
+                                "return {ls, ss};"
+                            ) or {}
+                            ls_cur = st_pair.get("ls") or {}
+                            ss_cur = st_pair.get("ss") or {}
+                        except Exception:
+                            pass
+                    saved_tabs.append((u_cur, ls_cur, ss_cur))
                     if h == cur_h:
                         active_idx = idx
             except Exception:
-                saved_urls = ["about:blank"]
+                saved_tabs = [("about:blank", {}, {})]
             self.close()  # quits Chromium and merges ext_patches onto disk
             drv = self._ensure_driver()
             drv.set_page_load_timeout(12)
@@ -1002,12 +1118,22 @@ class BrowserSession:
                     drv.execute_cdp_cmd("Network.setCookies", {"cookies": all_cookies})
                 except Exception:
                     pass
-            for idx, u in enumerate(saved_urls[:6]):
+            for idx, (u, ls_cur, ss_cur) in enumerate(saved_tabs[:6]):
                 try:
                     if idx > 0:
                         drv.switch_to.new_window("tab")
                     if u and u != "about:blank":
                         drv.get(u)
+                        if (ls_cur or ss_cur) and u.startswith(("http://", "https://")):
+                            drv.execute_script(
+                                "const ls=arguments[0]||{}, ss=arguments[1]||{};"
+                                "try{for(const [k,v] of Object.entries(ls)){localStorage.setItem(k, String(v));}}catch(_){}"
+                                "try{for(const [k,v] of Object.entries(ss)){sessionStorage.setItem(k, String(v));}}catch(_){}",
+                                ls_cur,
+                                ss_cur,
+                            )
+                            if ss_cur:
+                                drv.get(u)
                 except Exception:
                     pass
             drv.set_page_load_timeout(28)

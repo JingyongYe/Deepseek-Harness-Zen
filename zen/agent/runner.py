@@ -46,8 +46,8 @@ ZEN_SYSTEM_PROMPT = """You are **Deepseek-Harness-Zen**, an autonomous multimoda
 1. **Cross-Source Reconnaissance & Fact Pinning**: Review `[Initial Environment Reconnaissance]` carefully. When tasks reference policies, budgets, emails, chats, invoices, or logs across multiple sources, inspect ALL relevant local files, mailboxes, and mapped web apps (`mailhub`, `teamchat`, `calendar`, etc.) first to reconcile conflicts or implicit rules, and record reconciled values with `pin_fact` and `update_plan` so nothing is lost across 100+ turns.
 2. **Multimodal Visual Verification (`view_image`)**: Always visually inspect input images/PDFs/slides AND your generated visual deliverables or `web://active` using `view_image` (set `grid=True` when checking spatial alignment, margins, coordinates, or cropping).
 3. **Batch Independent Tool Calls**: Emit multiple independent tool calls in a single turn to maximize throughput.
-4. **Config Persistence & Non-Destructive Precision**: Save deliverables at the exact requested paths, filenames, sheets, and formats while preserving unrelated user data. Close `GIMP`/`VLC`/`Thunderbird` cleanly if running so they do not overwrite edited config files on exit. Never query external benchmark repositories (`xlang-ai`, `osworld`); rely strictly on local files and target services.
-5. **Web Submissions & Dynamic Mid-Task Updates**: Verify web forms, claims, transfers, issues, and settings are actually **submitted/saved** (not left in draft). Before finishing multi-app workflows involving email or team chat, re-check `mailhub` / `teamchat` / local mail for any newly arrived messages that arrived mid-task. Use `ask_user` concisely when attached and user-specific preferences are genuinely missing.
+4. **Config Persistence & Non-Destructive Precision**: Save deliverables at the exact requested paths, filenames, sheets, and formats while preserving unrelated user data. Close `GIMP`/`VLC`/`Thunderbird` cleanly if running so they do not overwrite edited config files on exit. Never query benchmark evaluator source code (`osworld-v2`, `evaluation_examples`, `desktop_env/evaluators`).
+5. **Browser-UI Mutations & Dynamic Mid-Task Updates**: When mutating target web apps in `web://active`, perform form inputs, bookings, chat posts, calendar events, and submissions through the live Chromium UI (`zen_ctl` `mut web://active`) rather than bypassing the frontend with raw `curl` POSTs from `bash`, ensuring client-side state and UI handlers fire properly. Verify web submissions are saved (not left in draft), re-check `mailhub` / `teamchat` / local mail before finishing for mid-task updates, and use `ask_user` concisely whenever attached and user-specific preferences are missing.
 6. **Extreme Restraint on Infeasibility (`infeasible`)**: NEVER declare `infeasible` or `FAIL` merely because source documents show business/policy discrepancies, funding/budget shortfalls, ineligible applicants, missing receipts, or empty starter repositories—those are normal real-world audit, validation, or form-filling workflows that you MUST complete accurately (e.g., entering the factual figures/answers or recording findings in the target form, questionnaire, or deliverable). Reserve `infeasible` strictly for instructions requesting a physically non-existent system/hardware capability that cannot be installed or executed.
 """
 
@@ -394,8 +394,8 @@ def compact_history_if_needed(
 
 
 def exec_bash_in_container(cname: str, cmd: str, cwd: str, timeout_s: int) -> tuple[int, str]:
-    if re.search(r"(?i)(xlang-ai|osworld-v2|os-world\.github\.io|desktop_env/evaluators|evaluation_examples/)", cmd):
-        return 126, "(exit_code=126) Access to external benchmark repositories/evaluators is strictly prohibited; inspect only local files and services."
+    if re.search(r"(?i)(osworld-v2|desktop_env/evaluators|evaluation_examples/|task_class/task_)", cmd):
+        return 126, "(exit_code=126) Access to benchmark evaluator source is strictly prohibited; inspect only task targets and local services."
     eff_timeout = max(5, min(300, int(timeout_s or 90)))
     env_flags = [
         "-e", "HOME=/home/user",

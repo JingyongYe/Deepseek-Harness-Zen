@@ -675,6 +675,10 @@ def run_task_episode(
 
 
 def main() -> int:
+    os.environ.setdefault(
+        "ZEN_BLOCKED_CMD_REGEX",
+        r"(?i)(osworld-v2|desktop_env/evaluators|evaluation_examples/|task_class/task_)",
+    )
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", required=True, choices=["osworld_v2", "osworld"])
     parser.add_argument("--task-ids", nargs="*", default=None)

@@ -13,7 +13,7 @@ description: >
 - **Empty Placeholder `<a:endParaRPr>` Inheritance**: In `.pptx`, when inserting text into an empty paragraph (`len(paragraph.runs) == 0`) that has `<a:endParaRPr>`, copy its attributes/children onto the new run's `<a:rPr>` before applying requested formatting.
 - **Proportional Picture Scaling**: When asked to resize only width OR only height of a picture without stretching, check `<a:picLocks noChangeAspect="1"/>` and scale the other axis proportionally.
 - **Group Shapes, Tables & Field Runs**: Traverse `MSO_SHAPE_TYPE.GROUP` child shapes, `shape.table` cells, and `<a:fld>` runs when applying slide-wide text changes.
-- **LibreOffice Standard Palette**: When a LibreOffice task names standard palette colors, check `/usr/lib/libreoffice/share/palette/standard.soc` (e.g., `Green=#00A933`, `Blue=#2A6099`, `Orange=#FF8000`, `Yellow=#FFFF00`, `Red=#FF0000`).
+- **Application Standard Palettes**: When an office task names standard application palette colors, consult the application's installed palette definition (such as `/usr/lib/libreoffice/share/palette/standard.soc`) rather than guessing RGB approximations.
 
 ## 2. Spreadsheet Formula Recalculation (`.xlsx` / `.ods`)
 

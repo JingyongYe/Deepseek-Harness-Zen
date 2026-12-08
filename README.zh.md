@@ -2,27 +2,22 @@
 
 [English](README.md) | [2026 主流基准最新 SOTA 基线库](docs/sota-baselines-2026.json)
 
-**Deepseek-Harness-Zen** 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 深度优化构建的**长视界多模态智能体与自带无头工具/执行环境套件**。项目完全聚焦于**智能体架构、附带领域工具链与无 GUI 容器执行环境的协同优化**：通过将高并发多模态/推理模型（**HY4**、本地或云端 **Qwen** 系列模型）与持久化无头浏览器、OOXML/LibreOffice UNO 精确文档引擎、交互式 PDF 表单引擎、零回合跨源侦察、抗压缩事实钉固、动态消息监测以及多候选实时容器验证微修机制深度融合，在保持公认评测基准任务、环境、未修改验证器与官方指标完全一致的前提下，逼近并超越前沿商业大模型 + GUI 视觉智能体（尤其是在长程复杂基准 **OSWorld 2.0** 与 **OSWorld-Verified** 上）。
+**Deepseek-Harness-Zen（`DSH-Zen v1.0.0`）** 是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 构建的通用 **Zen 符号语言智能体适应框架** 全栈实现。针对现有“以人为中心”的计算机任务环境（视觉像素交互、扁平二进制文档封装、交互式阻塞会话、无界输出流与不可逆副作用）对智能体符号推理能力的结构性限制，**Zen** 通过五大通用运行时模块——**`ZenFS`**、**`ZenPager`**、**`ZenWorkspace`**、**`ZenExecutor`** 与 **`ZenGuard`**——对任务环境进行符号化投射与契约化守卫，使 **HY4**、**HY3** 及本地/云端 **Qwen** 系列模型能够高效、稳健地完成跨应用办公、Web 交互、文档/PDF 处理、数据分析与软件工程长程任务。
 
 ---
 
-## 核心特性
+## Zen 五大通用架构模块
 
-1. **Cordis 插件体系 + 长视界多模态执行引擎（`packages/zen/zen-tools` + `zen/agent/`）**：
-   - 完整继承 `deepseek-harness` 插件化底座，新增 `@deepseek-ai/dsh-zen-tools` 插件与 `zen` 高视界多模态代理运行器。
-   - 原生支持 **HY4** 与 **Qwen**（`qwen4-max` 及本地 vLLM / SGLang OpenAI 兼容接口），支持单回合批量并发工具调用与 145k 词元滚动上下文压缩。
-2. **零回合自动环境与跨源服务侦察（Phase-0 Auto-Recon）**：
-   - 在首轮推理前自动扫描工作区目录、本地邮箱、`/etc/hosts` 自托管 Web 应用与已认证浏览器会话，解决隐式状态推断与多源冲突消解难题。
-3. **抗上下文压缩的约束与实体钉固（`pin_fact` + `update_plan`）**：
-   - 将跨源核实的数值、账号规则与多条目进度清单持久钉固于上下文头部，在 180+ 轮超长任务中零遗忘。
-4. **自带无 GUI 领域工具链（`zen-ctl` & `zen/tools/`）**：
-   - **持久化 Chromium 会话（`browserd`）**：支持 CDP `:9222`/`:1337`、穿透 `chrome://` Shadow-DOM 与同源 `<iframe>`、`eager` 加载容错、外部 `Preferences`/`Bookmarks` 增量同步及关闭标签恢复。
-   - **高精度 Office / LibreOffice UNO / PDF 表单工具**：遵循 ECMA-376 样式继承规范，自动调用无头 LibreOffice Calc 刷新 `.xlsx` 公式缓存，原生填充 PDF `AcroForm` 交互式表单控件。
-   - **带坐标标尺的多模态视觉校验（`view_image --grid`）**：支持网页、虚拟显示 `:99`、幻灯片、文档、表格、PDF、SVG 的高 DPI 渲染及非侵入式 10% 像素坐标网格叠加。
-   - **外部工作区无痕快照（`zen-ctl tx`）与无头 VS Code CLI（`code`）**：不向待测工程注入 `.git` 即可秒级保存与回滚目录状态。
-5. **提交前动态环境监测器与多候选实时容器交叉验证微修（`zen/agent/ensemble.py`）**：
-   - 提交前自动核查 `.xlsx` 未缓存公式、空文件、未退出桌面应用的配置锁、网页表单提交状态及任务中途新到达的邮件/群聊消息。
-   - 支持并行运行多个独立候选容器，由多模态高级验证器（Senior Multimodal Verifier）在不接触任何评测器（100% Judge-Blind）的前提下横向比对实时容器状态并进行微修定稿。
+1. **`ZenFS` —— 结构化文档、办公套件、交互式 PDF 与数据库符号投射（`zen/tools/capabilities/`）**：
+   - 原生结构化检视与无损编辑 `.docx`、`.xlsx`、`.pptx`、`.ods`/`.odt`/`.odp`、PDF `AcroForm` 交互式表单控件、`.ics`/`.eml`/`mbox` 及 SQLite/CSV；遵循 ECMA-376 样式继承规范，并通过隔离配置目录自动调用无头 LibreOffice Calc 刷新 `.xlsx` 公式缓存。
+2. **`ZenPager` —— 有界分页观测与抗压缩长程记忆锚定（`zen/tools/pager.py`, `zen/agent/runner.py`）**：
+   - 支持输出流分页摘要、历史工具输出滑动裁剪、65k 词元主动上下文折叠，以及跨源关键约束（`pin_fact`）与计划清单（`update_plan`）在 200+ 步长程执行中的原样重注入与步数/时间双轴落盘预警。
+3. **`ZenWorkspace` —— 工作区外部无痕快照与桌面持久化协同（`zen/tools/tx_ops.py`, `zen/agent/recon.py`）**：
+   - 提供零 `.git` 污染的内容寻址快照与原子回滚（`zen-ctl tx`）、零回合环境自动侦察，以及对持有内存态配置或 SQLite `-wal` 锁的桌面应用（`GIMP`、`VLC`、`Thunderbird`、`Zotero`）的安全落盘检查。
+4. **`ZenExecutor` —— 非阻塞持久化浏览器与按需多模态视觉校验（`zen/tools/browserd.py`, `displayd.py`）**：
+   - 持久化 Chromium 会话（`web://active`，CDP `:9222`/`:1337`）支持穿透 `chrome://` Shadow-DOM 与同源 `<iframe>`、免重启完整保留 `sessionStorage`/`localStorage` 与单页应用（SPA）内存态 DOM、软件 `WebGL 2.0` 及 JS 弹窗自动排空，并配合 `view_image --grid` 按需进行高 DPI 双标尺视觉校验。
+5. **`ZenGuard` —— 提交前动态守卫、可执行契约审计与多候选交叉合成（`zen/agent/ensemble.py`）**：
+   - 提交前自动核验 `.xlsx` 公式缓存、OOXML 归档完整性、SQLite WAL 检查点、前台标签页状态与 `ask_user` 权威澄清指令，支持单容器独立上下文复核（`zen run --verify`）及 `K` 路跨模型候选容器实时对比与微修合成。
 
 ---
 
@@ -35,8 +30,8 @@ docker build -t deepseek-harness-zen:latest -f docker/Dockerfile .
 # 2. 启动隔离执行容器
 docker run -d --name zen-sandbox --shm-size 1g deepseek-harness-zen:latest sleep infinity
 
-# 3. 使用 HY4 或 Qwen 模型运行 Deepseek-Harness-Zen
+# 3. 使用 HY4 / HY3 / Qwen 模型运行 Deepseek-Harness-Zen（可选开启 --verify 独立契约终审）
 export ZEN_BASE_URL="https://tokenlink.woa.com/openapi/v1"
 export ZEN_API_KEY="<your-api-key>"
-./zen/bin/zen run --container zen-sandbox --model hy4 -p "检查 /workspace 下的数据表并生成汇总报告 /workspace/summary.xlsx"
+./zen/bin/zen run --container zen-sandbox --model hy4 --verify -p "检查 /workspace 下的数据表并生成汇总报告 /workspace/summary.xlsx"
 ```

@@ -2,27 +2,22 @@
 
 [中文文档](README.zh.md) | [2026 SOTA Benchmark Baselines](docs/sota-baselines-2026.json)
 
-**Deepseek-Harness-Zen** is a high-horizon multimodal autonomous agent and bundled headless tool-execution environment built on top of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Instead of relying on fragile pixel-by-pixel GUI mouse-click loops, **Deepseek-Harness-Zen** pairs open/accessible reasoning & multimodal models (**HY4**, **Qwen**) with rich headless domain toolkits, cross-source reconnaissance, persistent fact pinning, dynamic environment monitoring, and multi-candidate live verification to match or surpass frontier proprietary LLM + GUI Computer-Use Agents across desktop, web, office, spreadsheet, and software engineering benchmarks.
+**Deepseek-Harness-Zen (`DSH-Zen v1.0.0`)** implements the **Zen Agent Adaptation Framework** on top of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Existing computer task environments (visual rendering, flat opaque document containers, interactive desktop prompts, and unbounded terminal streams) are designed around human perception rather than foundation-model symbolic execution. **Zen** bridges this structural mismatch through five general-purpose runtime modules—**`ZenFS`**, **`ZenPager`**, **`ZenWorkspace`**, **`ZenExecutor`**, and **`ZenGuard`**—enabling open/accessible reasoning & multimodal models (**HY4**, **HY3**, **Qwen**) to execute complex desktop, web, office, PDF, database, and software engineering workflows reliably via symbolic language and on-demand visual verification.
 
 ---
 
-## Core Capabilities
+## Zen Architecture (Five General-Purpose Modules)
 
-1. **Cordis Plugin Architecture + High-Horizon Multimodal Agent (`zen` & `@deepseek-ai/dsh-zen-tools`)**:
-   - Full Cordis plugin monorepo (`packages/*`, `apps/dsh`, `packages/zen/zen-tools`) plus the high-horizon Python multimodal agent engine (`zen/agent/`).
-   - Native OpenAI-compatible gateway support for **HY4** and **Qwen** (`qwen4-max` / local vLLM or SGLang Qwen endpoints) with batched parallel tool execution and rolling 145k-token context compaction.
-2. **Phase-0 Environment Reconnaissance (`zen/agent/recon.py`)**:
-   - Automatically indexes workspace files, user directories, local mailboxes, `/etc/hosts` self-hosted web apps, and active browser sessions before Turn 1 so implicit constraints and cross-source facts are surfaced immediately.
-3. **Compaction-Proof Fact & Plan Pinning (`pin_fact` + `update_plan`)**:
-   - Preserves reconciled cross-source constraints, account IDs, and multi-item checklists verbatim across 180+ turn rollouts.
-4. **Bundled Headless Execution Toolkits (`zen-ctl` & `zen/tools/`)**:
-   - **Persistent Browser (`zen/tools/browserd.py`)**: Persistent Chromium session with CDP `:9222`/`:1337`, Shadow-DOM (`chrome://settings`, `bookmarks`, `extensions`, `history`, `password-manager`) & same-origin `<iframe>` piercing, `eager` load recovery, profile JSON diff-merge (`Preferences`/`Bookmarks`), and `reopen_closed_tab`.
-   - **Structured Office, LibreOffice UNO & Interactive PDF (`zen/tools/capabilities/`)**: Atomic `.docx`/`.xlsx`/`.pptx` inspection & editing, ECMA-376 `<a:endParaRPr>` inheritance, LibreOffice `python3-uno` & headless Calc formula cache recalculation, and interactive PDF `AcroForm` widget population.
-   - **Multimodal Visual Inspection (`view_image --grid`)**: High-DPI PNG rendering of `web://active`, `display://active`, slides, documents, spreadsheets, PDFs, SVGs, and images with an optional non-destructive 10% + pixel coordinate ruler grid.
-   - **External Workspace Snapshots & Headless Desktop Bridges**: Content-addressed workspace checkpoints/rollback (`zen-ctl tx`, zero `.git` pollution), headless VS Code CLI (`code`), PIM (`.ics`/`.eml`/`mbox`), SQLite/CSV SQL, and virtual X11 `:99` (`Xvfb` + `openbox` + `dconf`).
-5. **Pre-Commit Dynamic Watcher & Multi-Candidate Live Verification (`zen/agent/ensemble.py`)**:
-   - Audits `.xlsx` formula caches, OOXML integrity, dirty desktop app configs, submitted web forms, and mid-task email/chat arrivals before completion.
-   - Runs `K` independent candidate containers in parallel and uses a **Senior Multimodal Verifier** to inspect live containers side-by-side and perform surgical micro-repairs before finalizing.
+1. **`ZenFS` — Structured Document, Office, PDF & Database Projection (`zen/tools/capabilities/`, `inspect_ops.py`)**:
+   - Bounded structural inspection and high-fidelity mutation for `.docx`, `.xlsx`, `.pptx`, `.ods`/`.odt`/`.odp`, interactive `AcroForm` `.pdf` widgets, `.ics`/`.eml`/`mbox`, SQLite/CSV, and config files—preserving ECMA-376 theme inheritance and automatically populating `.xlsx` formula caches via isolated headless LibreOffice recalculation.
+2. **`ZenPager` — Bounded Observation & Compaction-Proof Long-Horizon Memory (`zen/tools/pager.py`, `zen/agent/runner.py`)**:
+   - Progressive output paging, sliding stale-tool-output pruning, 65k-token context compaction, and verbatim re-injection of pinned cross-source constraints (`pin_fact`) and checklists (`update_plan`) across 200+ turn workflows, coupled with dual-axis (step & wall-clock) commit warnings.
+3. **`ZenWorkspace` — External Content-Addressed Snapshots & Desktop Persistence Hygiene (`zen/tools/tx_ops.py`, `zen/agent/recon.py`)**:
+   - Out-of-tree workspace checkpoints and atomic rollback (`zen-ctl tx`, zero `.git` pollution), Phase-0 environment reconnaissance, and clean lifecycle coordination for desktop apps holding in-memory config or SQLite `-wal` state (`GIMP`, `VLC`, `Thunderbird`, `Zotero`).
+4. **`ZenExecutor` — Non-Interactive Persistent Browser & Headless Display (`zen/tools/browserd.py`, `displayd.py`)**:
+   - Persistent Chromium session (`web://active`, CDP `:9222`/`:1337`) with Shadow-DOM & same-origin `<iframe>` piercing, `window.sessionStorage`/`localStorage` & live SPA DOM preservation across flushes, software `WebGL 2.0`, automatic JS dialog draining, and on-demand high-DPI visual rendering (`view_image --grid`).
+5. **`ZenGuard` — Pre-Commit Watcher, Executable Contract Audit & Multi-Candidate Synthesis (`zen/agent/ensemble.py`)**:
+   - Pre-commit verification of `.xlsx` formula caches, OOXML archive integrity, SQLite WAL checkpoints, foreground browser state, and authoritative `ask_user` clarifications, with optional `K`-candidate cross-model live-container comparison and surgical micro-repair (`zen run --verify`).
 
 ---
 
@@ -35,10 +30,10 @@ docker build -t deepseek-harness-zen:latest -f docker/Dockerfile .
 # 2. Launch an isolated headless execution container
 docker run -d --name zen-sandbox --shm-size 1g deepseek-harness-zen:latest sleep infinity
 
-# 3. Run Deepseek-Harness-Zen against the container (with HY4 or Qwen endpoint)
+# 3. Run Deepseek-Harness-Zen against the container (with optional fresh-context ZenGuard audit)
 export ZEN_BASE_URL="https://tokenlink.woa.com/openapi/v1"
 export ZEN_API_KEY="<your-api-key>"
-./zen/bin/zen run --container zen-sandbox --model hy4 -p "Inspect /workspace and summarize all quarterly spreadsheets into /workspace/summary.xlsx"
+./zen/bin/zen run --container zen-sandbox --model hy4 --verify -p "Inspect /workspace and summarize all quarterly spreadsheets into /workspace/summary.xlsx"
 ```
 
 ### Using with `dsh` Headless Profile

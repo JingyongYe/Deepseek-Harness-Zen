@@ -9,8 +9,8 @@ Core thesis & terminology rules enforced across all 11 figures:
      - 视觉特性 (Visual Characteristics / Pixel Interaction) vs. 符号语言 (Symbolic Language)
 3. Empirical <1% irreducible visual bound highlighted clearly (`4,077 / 4,104 = 99.34%` symbolic expressibility across
    all 12 external benchmarks, with irreducible pure-visual tasks accounting for only `27 / 4,104 = 0.66% < 1%`).
-4. All benchmark scores reflect the latest DSH-Zen empirical results (including OSWorld 2.0 108/108 complete 25.00%–26.85% binary /
-   55.17%–57.79% partial beating Claude Opus 4.8 20.60% / 54.80% on BOTH metrics, OSWorld-Verified 76.11% / 77.80% beating GPT-5.4 75.00%, and
+4. All benchmark scores reflect the locked DSH-Zen v1.0.0 empirical results (including OSWorld 2.0 108/108 complete 31.48% [34/108] binary /
+   57.15%–61.85% partial beating Claude Opus 4.8 20.60% / 54.80%, GPT-5.6 Sol 27.34%, and Claude Opus 5 v2026.08 31.43%, OSWorld-Verified 76.11% / 77.80% beating GPT-5.4 75.00%, and
    cross-agent Zen gains on DSH, Codex, and Claude Code).
 """
 from __future__ import annotations
@@ -236,7 +236,7 @@ def build_fig1_overview() -> Path:
     tag_panel(ax_c, "c", x=-0.30, y=1.10)
 
     metrics = [
-        "OSWorld 2.0 全集二值准确率\n(Opus 4.8 20.6% → DSH-Zen 26.9%)",
+        "OSWorld 2.0 全集二值准确率\n(Opus 4.8 20.6% → DSH-Zen 31.5%)",
         "GUI-vs-CLI 跨18软件全通率\n(GPT-5.4 59.1% → DSH-Zen 66.1%)",
         "OSWorld-Verified 桌面全集\n(GPT-5.4 75.0% → DSH-Zen 77.8%)",
         "三智能体 102 回合受控对比\n(默认环境 62.7% → Zen+Codex 79.4%)",
@@ -244,7 +244,7 @@ def build_fig1_overview() -> Path:
     ]
     ym = np.arange(len(metrics))
     base_vals = [20.60, 59.10, 75.00, 62.75, 0.0]
-    ours_vals = [26.85, 66.14, 77.80, 79.41, 99.25]
+    ours_vals = [31.48, 66.14, 77.80, 79.41, 99.25]
 
     h = 0.34
     for i in range(len(metrics)):
@@ -255,7 +255,7 @@ def build_fig1_overview() -> Path:
                       label="Zen / DSH-Zen 符号语言适应框架实测" if i == 0 else None)
             ax_c.text(base_vals[i] + 1.1, ym[i] - h / 2, f"{base_vals[i]:.1f}%", va="center", ha="left", fontsize=6.4, color=SUB)
             extra = {
-                0: " (部分分 55.2% 亦超 Opus 4.8 54.8%)",
+                0: " (34/108, 部分分 61.9% 超 Opus 4.8)",
                 1: " (291/440, 耗时省 50%)",
                 2: " (361榜 / 369全集 76.1%)",
                 3: " (三框架总均 73.5%)",
@@ -1298,16 +1298,16 @@ def build_fig9_osworld_breakthrough() -> Path:
         "OpenAI CUA o3 (视觉代理)",
         "GPT-5.5 (原论文视觉基线)",
         "Claude Opus 4.8 (原论文首发SOTA)",
-        "DSH-Zen 首轮全集 (108/108)",
-        "DSH-Zen 升级全集 (108/108完赛)",
-        "DSH-Zen 两轮全通并集 (29/108)",
+        "DSH-Zen 首轮全集 (24/108)",
+        "DSH-Zen 升级全集 (27/108)",
         "MiniMax M3.1 Flash (视觉榜单)",
         "GPT-5.6 Sol (视觉榜单)",
-        "DSH-Zen 正常收束非截断集 (55题)",
+        "Claude Opus 5 (v2026.08 视觉)",
+        "DSH-Zen v1.0 定版 (34/108)",
     ]
-    v2_bin = [2.80, 8.90, 13.00, 20.60, 22.22, 25.00, 26.85, 26.85, 27.34, 38.18]
-    v2_part = [21.50, 28.40, 49.50, 54.80, 46.33, 55.17, 57.79, 62.01, 62.72, 74.14]
-    is_zen = [False, False, False, False, True, True, True, False, False, True]
+    v2_bin = [2.80, 8.90, 13.00, 20.60, 22.22, 25.00, 26.85, 27.34, 31.43, 31.48]
+    v2_part = [21.50, 28.40, 49.50, 54.80, 46.33, 55.17, 62.01, 62.72, 68.31, 61.85]
+    is_zen = [False, False, False, False, True, True, False, False, False, True]
     yv = np.arange(len(v2_models))
 
     h = 0.34
@@ -1325,7 +1325,7 @@ def build_fig9_osworld_breakthrough() -> Path:
     ax_a.set_yticklabels(v2_models, fontsize=6.15)
     ax_a.set_xlim(0, 92)
     ax_a.set_xlabel("准确率 / 检查点部分分 (%)", fontsize=7.6, fontweight="bold", color=INK)
-    ax_a.set_title("OSWorld 2.0（全集 108 题）：DSH-Zen 双指标超越 Opus 4.8", fontsize=8.1, fontweight="bold", color=INK, pad=6)
+    ax_a.set_title("OSWorld 2.0（全集 108 题）：DSH-Zen 达 31.48% 超越 Opus 4.8 & GPT-5.6", fontsize=7.95, fontweight="bold", color=INK, pad=6)
     leg_a = [
         mpatches.Patch(facecolor=CRIMSON, label="DSH-Zen 二值全通率"),
         mpatches.Patch(facecolor="#F59E0B", label="DSH-Zen 检查点部分分"),
@@ -1370,9 +1370,9 @@ def build_fig9_osworld_breakthrough() -> Path:
     clean_ax(ax_c, grid_axis="x")
     tag_panel(ax_c, "c", x=-0.16, y=1.10)
 
-    t_ids = ["T042", "T102", "T071", "T096", "T053", "T008", "T077", "T025", "T016", "T107", "T099", "T093", "T030", "T014"]
-    s_old = [4.0, 0.0, 0.0, 0.0, 0.0, 5.0, 80.8, 0.0, 0.0, 0.0, 0.0, 0.0, 20.0, 74.0]
-    s_new = [54.0, 60.0, 70.8, 74.4, 89.2, 91.3, 91.9, 95.1, 95.2, 100.0, 100.0, 100.0, 100.0, 100.0]
+    t_ids = ["T009", "T095", "T049", "T008", "T016", "T077", "T099", "T107", "T030", "T014", "T007", "T004", "T029", "T034"]
+    s_old = [0.0, 0.0, 0.0, 5.0, 0.0, 80.8, 0.0, 0.0, 20.0, 74.0, 80.0, 83.3, 97.0, 0.0]
+    s_new = [69.6, 77.0, 80.0, 91.3, 97.8, 98.1, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0]
     yt = np.arange(len(t_ids))
     ax_c.barh(yt - 0.16, s_old, height=0.30, color="#CBD5E1", edgecolor="#64748B", lw=0.5, label="未启用长程锚定与深验前（200步截断/锁冲突）")
     ax_c.barh(yt + 0.16, s_new, height=0.30, color=TEAL, label="DSH-Zen（抗压缩锚定 + 440步双维预警 + 容器深验）")
@@ -1399,7 +1399,7 @@ def build_fig9_osworld_breakthrough() -> Path:
         "零分与外部服务\n(= 0.00)",
         "纯视觉强绑定\n(<1% 不可约化边界)",
     ]
-    counts = [27, 28, 14, 7, 27, 5]  # 27+28+14+7+27+5 = 108 exact!
+    counts = [34, 28, 14, 7, 20, 5]  # 34+28+14+7+20+5 = 108 exact!
     cols_s = [CRIMSON, "#D97706", STEEL, "#64748B", "#94A3B8", "#CBD5E1"]
     xs = np.arange(len(strata))
     bars_s = ax_d.bar(xs, counts, width=0.52, color=cols_s, edgecolor="#475569", lw=0.6)
@@ -1407,14 +1407,14 @@ def build_fig9_osworld_breakthrough() -> Path:
     for bar, cnt in zip(bars_s, counts):
         ax_d.text(bar.get_x() + bar.get_width() / 2, cnt + 0.7, f"{cnt} 题\n({cnt/108*100:.1f}%)",
                   ha="center", va="bottom", fontsize=6.0, fontweight="bold", color=INK, linespacing=1.08)
-    ax_d.annotate("高达 28 道任务得分已达 [0.70, 1.00)\n通过契约断言自检可进一步转化 +10~+16 pp 满分",
-                  xy=(1.05, 28.5), xytext=(1.45, 32.2),
+    ax_d.annotate("34 题已实现 1.00 全通 (31.5%)\n另有 28 道 [0.70, 1.00) 高部分分任务",
+                  xy=(1.05, 28.5), xytext=(1.55, 33.0),
                   arrowprops=dict(arrowstyle="->", color="#B45309", lw=1.0),
                   bbox=dict(boxstyle="round,pad=0.24", facecolor="#FFFBEB", edgecolor="#F59E0B", lw=0.7),
                   fontsize=5.75, fontweight="bold", color="#92400E")
     ax_d.set_xticks(xs)
     ax_d.set_xticklabels(strata, fontsize=6.0)
-    ax_d.set_ylim(0, 39)
+    ax_d.set_ylim(0, 41)
     ax_d.set_ylabel("任务题数（共 108 题）", fontsize=7.6, fontweight="bold", color=INK)
     ax_d.set_title("OSWorld 2.0 全集 108 题得分分层诊断与上限潜力分析", fontsize=8.1, fontweight="bold", color=INK, pad=6)
 

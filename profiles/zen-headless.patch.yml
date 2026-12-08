@@ -24,6 +24,10 @@
             name: hy4
             contextWindow: 262144
             maxTokens: 16384
+          - id: hy3
+            name: hy3
+            contextWindow: 262144
+            maxTokens: 16384
           - id: qwen4-max
             name: qwen4-max
             contextWindow: 262144

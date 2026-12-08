@@ -47,9 +47,11 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--container", required=True, help="Target headless Docker container name")
         p.add_argument("-p", "--prompt", required=True, help="Task instruction")
         p.add_argument("--model", default=os.environ.get("ZEN_MODEL", "hy4"))
+        p.add_argument("--verifier-model", default=os.environ.get("ZEN_VERIFIER_MODEL", ""), help="Optional verifier model for ZenGuard contract audit")
+        p.add_argument("--verify", action="store_true", help="Run fresh-context ZenGuard contract audit and micro-repair before finalizing")
         p.add_argument("--base-url", default=os.environ.get("ZEN_BASE_URL", "https://tokenlink.woa.com/openapi/v1"))
         p.add_argument("--api-key", default=os.environ.get("ZEN_API_KEY", ""))
-        p.add_argument("--max-turns", type=int, default=160)
+        p.add_argument("--max-turns", type=int, default=220)
         p.add_argument("--timeout", type=int, default=1800)
         p.add_argument("--workdir", default="/home/user")
         p.add_argument("--out", default="./zen-run-out")
@@ -57,17 +59,40 @@ def main(argv: list[str] | None = None) -> int:
         if not ns.api_key:
             print("Error: Set ZEN_API_KEY or pass --api-key", file=sys.stderr)
             return 2
+        from zen.agent.ensemble import select_and_repair_best_candidate
+        from zen.agent.recon import run_pre_exit_watcher
         from zen.agent.runner import run_zen_agent_in_container
 
+        creds = {"model": ns.model, "base_url": ns.base_url, "api_key": ns.api_key}
         res = run_zen_agent_in_container(
             cname=ns.container,
             prompt_text=ns.prompt,
-            creds={"model": ns.model, "base_url": ns.base_url, "api_key": ns.api_key},
+            creds=creds,
             task_out=Path(ns.out),
             timeout_s=ns.timeout,
             default_workdir=ns.workdir,
             max_turns=ns.max_turns,
         )
+        if ns.verify:
+            v_creds = {**creds, "model": ns.verifier_model or ns.model}
+            watch = run_pre_exit_watcher(ns.container, default_workdir=ns.workdir)
+            _, rationale = select_and_repair_best_candidate(
+                cands={
+                    "A": {
+                        "cname": ns.container,
+                        "prompt_text": ns.prompt,
+                        "agent_res": res,
+                        "watch_report": watch,
+                        "model_name": ns.model,
+                        "temperature": 0.1,
+                        "default_workdir": ns.workdir,
+                    }
+                },
+                verifier_creds=v_creds,
+                fallback_creds=creds,
+                verify_single=True,
+            )
+            res["zenguard_rationale"] = rationale
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return int(res.get("exit_code") or 0)
 

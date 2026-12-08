@@ -107,12 +107,20 @@ def select_and_repair_best_candidate(
         c = cands[lbl]
         ar = c["agent_res"]
         watch = c.get("watch_report") or run_pre_exit_watcher(c["cname"], default_workdir=c.get("default_workdir", "/home/user"))
+        usim_block = ""
+        if c.get("has_user_sim"):
+            hp = c.get("user_sim_hist_path")
+            if hp and hasattr(hp, "is_file") and hp.is_file():
+                usim_block = f"- User Clarification Q&A Transcript:\n```jsonl\n{hp.read_text(encoding='utf-8', errors='replace')[:1600]}\n```\n"
+            else:
+                usim_block = "- User Clarification Q&A Transcript: `(none asked yet — you may run zen-ctl user-ask \"<question>\" via inspect_candidate if any user preference/clarification is missing)`\n"
         blocks.append(
             f"#### Candidate `{lbl}` (`model={c.get('model_name','')}`, `temp={c.get('temperature')}`, "
             f"`timed_out={ar.get('timed_out')}`, `turns={ar.get('turns')}`, `tool_errors={ar.get('tool_error_count')}`, "
             f"`infeasible_declared={ar.get('infeasible_declared')}`)\n"
             f"- Pinned Facts: `{json.dumps(ar.get('pinned_facts') or {}, ensure_ascii=False)[:800]}`\n"
-            f"- Final Agent Note:\n{str(ar.get('final_text') or '(none)')[:1000]}\n"
+            + usim_block
+            + f"- Final Agent Note:\n{str(ar.get('final_text') or '(none)')[:1000]}\n"
             f"- Live Watcher Report:\n```json\n{json.dumps(watch, ensure_ascii=False, indent=2)[:2400]}\n```"
         )
     if len(labels) == 1:

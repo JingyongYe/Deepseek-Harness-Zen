@@ -12,6 +12,7 @@ Key guarantees:
 from __future__ import annotations
 
 import argparse
+import ast
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import datetime
 import json
@@ -36,11 +37,12 @@ for p in (ZEN_REPO, BENCH_REPO, BENCH_REPO / "src"):
 
 from zen.agent.ensemble import select_and_repair_best_candidate
 from zen.agent.recon import run_pre_exit_watcher
-from zen.agent.runner import run_zen_agent_in_container
+from zen.agent.runner import call_chat_completions, run_zen_agent_in_container
 
 from adapters.osworld.adapter import load_osworld_369_catalog, setup_osworld_task_in_container
 from adapters.osworld_v2.adapter import (
     GUI_BOUND_TASKS as V2_GUI_BOUND_TASKS,
+    V2_TASKS_DIR,
     load_v2_task_metadata,
     setup_task_in_container as setup_v2_task,
 )
@@ -161,8 +163,102 @@ def _build_public_prompt(public_task: dict[str, Any], has_user_sim: bool) -> str
         urls = public_task["start_url"] if isinstance(public_task["start_url"], list) else [public_task["start_url"]]
         parts.append("### Initial Browser Tabs (Already Open in `web://active` with Session Cookies)\n" + "\n".join(f"- {u}" for u in urls))
     if has_user_sim or public_task.get("has_user_simulator"):
-        parts.append("### Interactive User Channel\n`ask_user` is attached for missing user-specific details.")
+        parts.append(
+            "### Interactive User Channel (Active)\n"
+            "The `ask_user` tool is connected to a live simulated user who holds private user preferences, clarifications, or missing facts/decisions not present in local files. "
+            "Whenever you encounter missing user preferences, ambiguous course/category eligibility rules, document discrepancies/shortfalls, or open choices, call `ask_user` concisely to ask the user directly rather than guessing."
+        )
     return "\n\n".join(parts)
+
+
+def _extract_v2_user_simulator_cfg(tid: str, v2_meta: dict[str, Any]) -> dict[str, Any] | None:
+    if isinstance(v2_meta.get("user_simulator"), dict):
+        return dict(v2_meta["user_simulator"])
+    task_p = V2_TASKS_DIR / f"task_{tid}.py"
+    if not task_p.is_file():
+        return None
+    try:
+        tree = ast.parse(task_p.read_text(encoding="utf-8"))
+        env: dict[str, Any] = {}
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                try:
+                    env[node.targets[0].id] = ast.literal_eval(node.value)
+                except Exception:
+                    pass
+        cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name.startswith("Task")), None)
+        if cls is None:
+            return None
+        for node in cls.body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                try:
+                    env[node.targets[0].id] = ast.literal_eval(node.value)
+                except Exception:
+                    pass
+        for node in cls.body:
+            if (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id == "user_simulator"
+                and isinstance(node.value, ast.Dict)
+            ):
+                out: dict[str, Any] = {}
+                for k_node, v_node in zip(node.value.keys, node.value.values):
+                    if isinstance(k_node, ast.Constant):
+                        if isinstance(v_node, ast.Constant):
+                            out[str(k_node.value)] = v_node.value
+                        elif isinstance(v_node, ast.Name) and v_node.id in env:
+                            out[str(k_node.value)] = env[v_node.id]
+                if out:
+                    return out
+    except Exception:
+        return None
+    return None
+
+
+def _make_stateful_user_sim_responder() -> Any:
+    conv_msgs: list[dict[str, Any]] = []
+    lock = threading.Lock()
+
+    def _responder(question: str, sim_cfg: dict[str, Any], instruction: str, creds: dict[str, str]) -> str:
+        knowledge = str(sim_cfg.get("knowledge", ""))
+        persona = str(sim_cfg.get("persona") or "")
+        sys_prompt = (
+            "You are a user interacting with a computer agent that is performing a task on your behalf.\n"
+            "The agent may ask you questions to get information it needs.\n"
+            + (f"\nPersona: {persona}\n" if persona else "")
+            + (f"\nYour instruction to agent: {instruction}\n" if instruction else "")
+            + f"\nYour known information:\n{knowledge}\n\n"
+            "Rules:\n"
+            "- Answer the agent's question based ONLY on your known information above.\n"
+            "- If the agent asks for information NOT in your known information, say you don't know or don't have it.\n"
+            "- Do NOT hallucinate or make up information that is not listed above.\n"
+            "- Keep responses concise and natural — one or two sentences at most.\n"
+            "- Do not repeat the exact known information format. Use natural language."
+        )
+        with lock:
+            if not conv_msgs:
+                conv_msgs.append({"role": "system", "content": sys_prompt})
+            conv_msgs.append({"role": "user", "content": question})
+            req_msgs = list(conv_msgs)
+        resp, _ = call_chat_completions(
+            creds=creds,
+            messages=req_msgs,
+            tools=[],
+            max_tokens=8192,
+            temperature=0.0,
+            timeout_s=120.0,
+        )
+        msg = ((resp.get("choices") or [{}])[0].get("message") or {})
+        ans = str(msg.get("content") or "").strip()
+        if not ans:
+            ans = str(msg.get("reasoning_content") or "").strip()[-400:]
+        with lock:
+            conv_msgs.append({"role": "assistant", "content": ans})
+        return ans
+
+    return _responder
 
 
 def _setup_candidate_container(
@@ -216,16 +312,21 @@ def _setup_candidate_container(
             mounts.extend(["-v", f"{kicad_deps}:/opt/kicad-deps-debs:ro"])
         with _SETUP_AST_LOCK:
             v2_meta = load_v2_task_metadata(tid)
-        if isinstance(v2_meta.get("user_simulator"), dict):
+            usim_cfg = _extract_v2_user_simulator_cfg(tid, v2_meta)
+        user_sim_hist_path: Path | None = None
+        if isinstance(usim_cfg, dict):
             has_user_sim = True
             user_sim_sock_dir = Path(tempfile.mkdtemp(prefix=f"zensim-{tid}-{label}-", dir=scratch_root))
             sock_path = user_sim_sock_dir / "user_ask.sock"
+            user_sim_hist_path = ep_dir / f"user_sim_{label}.jsonl"
+            user_sim_hist_path.unlink(missing_ok=True)
             user_sim_server = HostUserSimulatorServer(
                 socket_path=sock_path,
-                sim_cfg=v2_meta["user_simulator"],
+                sim_cfg=usim_cfg,
                 instruction=str(v2_meta.get("instruction") or ""),
                 creds=cand_creds,
-                history_path=ep_dir / f"user_sim_{label}.jsonl",
+                history_path=user_sim_hist_path,
+                llm_responder=_make_stateful_user_sim_responder(),
             )
             user_sim_server.start()
             mounts.extend(["-v", f"{sock_path}:/run/agentos/user_ask.sock"])
@@ -276,6 +377,7 @@ def _setup_candidate_container(
         "prompt_text": prompt_text,
         "user_sim_server": user_sim_server,
         "user_sim_sock_dir": user_sim_sock_dir,
+        "user_sim_hist_path": user_sim_hist_path if bmark == "osworld_v2" else None,
     }
 
 
@@ -314,7 +416,10 @@ def _cleanup_candidate(c: dict[str, Any]) -> None:
     us = c.get("user_sim_server")
     if us is not None:
         try:
-            us.stop()
+            if hasattr(us, "close"):
+                us.close()
+            else:
+                us.stop()
         except Exception:
             pass
     usd = c.get("user_sim_sock_dir")

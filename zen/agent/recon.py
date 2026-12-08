@@ -208,10 +208,10 @@ for fp in candidates[:50]:
             except Exception:
                 pass
 
-# 2. Running desktop apps that overwrite configs on exit
+# 2. Running desktop apps that overwrite configs/SQLite DBs on exit
 try:
     ps_out = subprocess.run(["ps", "-eo", "comm"], text=True, capture_output=True, timeout=4).stdout
-    for app in ("gimp", "gimp-2.10", "vlc", "thunderbird"):
+    for app in ("gimp", "gimp-2.10", "vlc", "thunderbird", "zotero", "zotero-bin"):
         if app in ps_out.splitlines():
             report["running_gui_config_apps"].append(app)
 except Exception:

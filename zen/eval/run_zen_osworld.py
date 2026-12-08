@@ -570,8 +570,8 @@ def run_task_episode(
             cands=cands,
             verifier_creds=verifier_creds,
             fallback_creds=auditor_creds,
-            max_verifier_turns=22 if single_web_audit else 26,
-            verifier_timeout_s=900 if single_web_audit else 1080,
+            max_verifier_turns=22 if single_web_audit else (30 if len(cands) >= 3 else 26),
+            verifier_timeout_s=900 if single_web_audit else (1200 if len(cands) >= 3 else 1080),
             verifier_sem=verifier_sem,
             verify_single=single_web_audit or (len(cands) == 1),
         )
@@ -733,9 +733,9 @@ def main() -> int:
             {
                 "label": "C",
                 "creds": hy3_creds if args.primary_model == "hy4" and not args.hy3_candidate else primary_creds,
-                "temp": 0.65,
+                "temp": 0.45,
                 "sem": None,
-                "role_hint": "High-Diversity Problem Solver: Prefer clean programmatic UNO/OOXML/API inspection and double-check whether any constraint makes the request genuinely infeasible or requires `ask_user`.",
+                "role_hint": "Executable Contract & Edge-Case Specialist: Cross-check every implicit detail (exact output paths/filenames, date/filter boundaries, column headers, rounding/units, BibTeX/SQLite WAL consistency, AcroForm field tooltips, foreground browser tab index 0, and ask_user document discrepancies) using Python assertion scripts and view_image(grid=True).",
             }
         )
 

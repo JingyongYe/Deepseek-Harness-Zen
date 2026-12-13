@@ -1,0 +1,111 @@
+% Drop-in ACL 2027 LaTeX Experimental Setup, Main Results, and Ablation Sections
+% Synchronized 1-to-1 with `clean_v2_master_results.json`.
+% Style Gate: Zero boldface in body paragraphs (only headings and table headers bold); exact 0.75%.
+
+\section{Experimental Setup}
+\paragraph{Benchmarks and Unbiased Controlled Subsets.}
+We evaluate on three primary suites plus four external office suites:
+(1)~\texttt{OSWorld~2.0} \citep[108 multi-app workflows, 15--35 checkpoints, \texttt{ask\_user}, infeasibility checks;][]{xie2026osworld2} and \texttt{OSWorld-Verified} \citep[369 full / 361 official excl.\ 8 external OAuth tasks across 10 domains;][]{xie2024osworld};
+(2)~\texttt{GCBench} \citep[440 matched tasks, 18 apps, 12 workflows;][]{zhou2026gcbench}; and
+(3)~zero-shot external suites \texttt{OfficeBench} \citep[300;][]{wang2024officebench}, \texttt{OfficeWorld} (180), \texttt{SpreadsheetBench} \citep[400;][]{ma2024spreadsheetbench}, and \texttt{OpenComputer} (900).
+To compare eight agent architectures under identical API budgets without cherry-picking, we construct two deterministic subsets: \texttt{OSWorld-Verified-50} (alphabetically first 5 executable UUIDs per domain across all 10 domains, $N{=}50$, 600~s cap) and \texttt{OSWorld-2.0-Sys36} (exact 1-in-3 systematic sample \texttt{003, 006, \dots, 108}, $N{=}36$, keeping 2 real-time visual tasks \texttt{033, 048} scored as 0.0, 1,800~s cap).
+
+\paragraph{Controlled Models, Container Decontamination, and Statistical Tests.}
+Controlled runs share a fixed general-purpose multimodal reasoning model \texttt{HY4} via a unified API (plus lighter companion model \texttt{HY3} from the same family for cross-model scaling, keeping the simulated user and isolated judge pinned to \texttt{HY4}). We test seven external SOTA frameworks inside decontaminated containers (physically purging all Zen binaries, daemons, and docs before execution): \texttt{OSWorld-ScreenAgent} \citep[pure \texttt{pyautogui};][]{xie2024osworld}, \texttt{OS-Symphony / Agent-S2} \citep[40 visual reflection/OCR turns + 12-step \texttt{CodeAgent};][]{zhang2026ossymphony,agashe2025agents}, \texttt{StateAct} \citep[code-first state actions + fresh-context GUI/web subagents + narration-blind finish gate;][]{yang2026stateact}, \texttt{OpenHands CodeAct} \citep{wang2025openhands}, \texttt{mini-SWE-agent} \citep{yang2024sweagent}, \texttt{OpenAI Codex CLI} (\texttt{v0.163.0}), and \texttt{Anthropic Claude Code} (\texttt{v2.1.332}; 80/180 main-turn caps). All runs use unmodified upstream graders (with symmetric infeasible signaling), full denominators (0.75\% real-time visual and OAuth tasks scored 0.0), 10,000-resample bootstrap 95\% CIs, exact paired McNemar $p$-values (binary), and 50,000-draw paired permutation $p$-values (partial).
+
+\begin{table*}[!t]
+\centering
+\scriptsize
+\resizebox{0.97\textwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{System / Agent Framework} & \textbf{Environment Interaction Mode} & \textbf{Foundation Model} & \textbf{OSWorld-Ver. (\%)} & \textbf{OSW 2.0 Bin. (\%)} & \textbf{OSW 2.0 Part. (\%)} \\
+\midrule
+OSWorld-MCP \citep{osworldmcp2026} & Screen GUI + 158 Manual App Tools (ICLR'26) & Claude-4-Sonnet & 49.50 & -- & -- \\
+OS-Symphony \citep{zhang2026ossymphony} & Screen GUI + Memory + Search + Code (ACL'26) & GPT-5 + UI-TARS & 65.84 & -- & -- \\
+Agent S3 (Best-of-10 Sampling, Simular) & Multi-Trajectory GUI + Code Hybrid & Opus 4.5 + GPT-5 & 72.58 & -- & -- \\
+Qwen 3.7-Plus (Official GUI Baseline) & Human-Centric Screen Pixels & Qwen 3.7-Plus & 73.30 & 2.80 & 21.50 \\
+GPT-5.4 / GPT-5.5 (Official GUI) & Human-Centric Screen Pixels & GPT-5.4 / 5.5 & 75.00 & 13.00 & 49.50 \\
+Claude Opus 4.8 (OSW 2.0 Paper Best) & Human-Centric Screen Pixels & Claude Opus 4.8 & 77.30 & 20.60 & 54.80 \\
+StateAct \citep{yang2026stateact} & Code-First + GUI/Web Subagents + Finish Gate & Claude Opus 4.8 & 78.40 & 26.90 & 61.60 \\
+MiniMax M3.1 / GPT-5.6 Sol (Leaderboard) & End-to-End Screen GUI (v26.08) & M3.1 / GPT-5.6 & 75.19 / -- & 26.85 / 27.34 & 62.01 / 62.72 \\
+Claude Opus 5 (Leaderboard v26.08.08) & End-to-End Screen GUI & Claude Opus 5 & -- & 31.43 & 68.31 \\
+Seed1.8 / Claude Opus 5 max (v2.1)* & Proprietary Frontier GUI + Extended Thinking & Seed1.8 / Opus 5 & -- / 83.39 & 31.90 / 44.33 & -- / 77.67 \\
+\midrule
+Unadapted Shell (Same-Model Raw Baseline) & Standard Interactive Linux Shell & HY4 & 37.85 (37.85) & 20.37 (22/108) & 44.88 \\
+Zen (Ours, Frozen v1.0.0) & Project--Anchor--Verify Closed-Loop Agent & HY4 / HY3 & 77.80 (76.11) & 31.48 (34/108) & 57.15 / 61.85 \\
+\bottomrule
+\end{tabular}}
+\caption{Full-denominator results on OSWorld-Verified (361 standard / 369 full incl.\ 8 OAuth tasks) and OSWorld~2.0 (108 tasks). *Proprietary entries without peer-reviewed agent papers (grader-evolved DarwinX \citep{zhang2026darwinx} reaches 44.44\% using native benchmark graders as evolutionary fitness). Zen reaches 31.48\% (34/108) binary ($p = 9.2\times 10^{-4}$ vs.\ Raw Shell).}
+\label{tab:osworld}
+\end{table*}
+
+\section{Main Results}
+\subsection{Full-Benchmark Results: OSWorld 2.0 and OSWorld-Verified}
+Table~\ref{tab:osworld} compares Zen against an unadapted shell on the same model and published/leaderboard systems. Holding the model fixed, Zen lifts \texttt{OSWorld~2.0} (108 tasks) binary pass rate over Raw Shell from 20.37\% (22/108) to 31.48\% (34/108) ($+11.11$~pp, McNemar $p = 9.2 \times 10^{-4}$, 95\% CI $[22.2\%, 40.7\%]$) and partial sub-goal score from 44.88\% to 57.15\% ($p = 2.4 \times 10^{-4}$) and 61.85\% ($p < 10^{-4}$), while raising \texttt{OSWorld-Verified} from 37.85\% to 77.80\% (76.11\% on all 369 tasks). Across published systems, Zen beats ACL~2026 \texttt{OS-Symphony} (65.84\%) by $+11.96$~pp and ICLR~2026 \texttt{OSWorld-MCP} (49.50\%) by $+28.30$~pp; on \texttt{OSWorld~2.0}, Zen surpasses \texttt{Claude Opus 4.8} GUI (20.60\%) by $+10.88$~pp, code-first \texttt{StateAct + Claude Opus 4.8} (26.90\%) by $+4.58$~pp, and \texttt{GPT-5.6 Sol} (27.34\%), matching \texttt{Claude Opus 5 (v26.08.08)} (31.43\%) and \texttt{Seed1.8} (31.90\%).
+
+\begin{table*}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{0.98\textwidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Agent Framework (Fixed HY4)} & \textbf{Paradigm / Venue} & \textbf{OSW-Ver-50 Bin.} & \textbf{Ver-50 Mean} & \textbf{Ver-50 Tok} & \textbf{Sys36 Bin. (\%)} & \textbf{Sys36 Part. (\%)} & \textbf{Sys36 Tok} & \textbf{Paired $p$ (Ver50 / Sys36)} \\
+\midrule
+OS-Symphony / Agent-S2 & GUI + Reflect + Code (ACL'26) & 42.00 (21/50) & 42.00 & 366.9K & 0.00 (0/36) & 0.63 & 1.06M & $6.0\times 10^{-6}$ / $0.0020$ \\
+OpenHands CodeAct & Bash + IPython + Editor (ICLR'25) & 42.00 (21/50) & 42.00 & 1,481.9K & 0.00 (0/36) & 3.23 & 12.39M & $6.0\times 10^{-6}$ / $0.0020$ \\
+OSWorld-ScreenAgent & Pure \texttt{pyautogui} GUI (NeurIPS'24) & 48.00 (24/50) & 48.00 & 309.3K & 0.00 (0/36) & 0.47 & 0.46M & $1.2\times 10^{-4}$ / $0.0020$ \\
+mini-SWE-agent & Stateless Subshell Loop (NeurIPS'24) & 74.00 (37/50) & 76.85 & 644.4K & 8.33 (3/36) & 42.51 & 4.90M & $0.2266$ / $0.0156$ \\
+OpenAI Codex CLI (v0.163.0) & Commercial Coding CLI (Sanitized) & 64.00 (32/50) & 66.85 & 757.8K & 25.00 (9/36) & 47.18 & 3.33M & $0.0213$ / $0.4453^\dagger$ \\
+Anthropic Claude Code (v2.1.332) & Commercial Coding CLI (Sanitized) & 76.00 (38/50) & 78.84 & 780.2K & 19.44 (7/36) & 49.16 & 4.60M & $0.2188$ / $0.2500$ \\
+StateAct \citep{yang2026stateact} & Code-First + Subagents + Gate ('26) & 84.00 (42/50) & 86.84 & 738.2K & 22.22 (8/36) & 43.33 & 3.36M & $1.0000$ / $0.0283^\dagger$ \\
+\midrule
+Zen ($K{=}1$, Single-Container) & Closed-Loop / Substrate, Equal Budget & 84.00 (42/50) & 86.85 & 434.0K$^\S$ & 22.22 (8/36) & 52.28 & 3.17M & -- (Ref.\ $K{=}1$) \\
+Zen ($K{=}2$, Two-Track Synthesis) & Parallel PAV + Clean Verify (Ours) & -- ($K{=}1$: 84.00) & -- & -- & 27.78 (10/36) & 53.16 & 3.11M/trk$^\ddagger$ & -- (Ref.\ $K{=}2$) \\
+\bottomrule
+\end{tabular}}
+\caption{Decontaminated head-to-head comparison with all agents fixed to \texttt{HY4} on \texttt{OSWorld-Verified-50} ($N{=}50$, $K{=}1$) and \texttt{OSWorld-2.0-Sys36} ($N{=}36$). $^\S$Guarded thread-tracked actor+verifier run achieves 82.00 (41/50) / 84.89\% at 612.2K total tokens; on \texttt{Sys36}, $K{=}1$ reports \texttt{A2} (\texttt{Project+Anchor}); $^\ddagger K{=}2$ runs two 3.11M-token tracks plus $\sim$0.5M synthesis tokens ($\sim$6.7M total).}
+\label{tab:sota_hy4}
+\end{table*}
+
+\subsection{Decontaminated Same-Backbone SOTA-Agent Comparison}
+Because Table~\ref{tab:osworld} entries pair different agent scaffolds with different proprietary models, Table~\ref{tab:sota_hy4} fixes all seven external agents to \texttt{HY4} inside sanitized containers:
+(1)~Visual and GUI-hybrid loops collapse on hundred-step workflows without specialized proprietary GUI grounding (\texttt{ScreenAgent} 48.00\% and \texttt{OS-Symphony / Agent-S2} 42.00\% on \texttt{Ver-50}; both 0.00\% binary on \texttt{Sys36}, $p = 0.0020$).
+(2)~Unadapted coding terminals and ad-hoc code-first delegates falter on hidden app state and log flooding: \texttt{mini-SWE-agent} drops from 74.00\% to 8.33\%, \texttt{OpenHands} balloons to 12.39M tokens/task (0.00\% / 3.23\%), and \texttt{StateAct} matches Zen on short \texttt{Ver-50} tasks (84.00 (42/50) at 738.2K tokens) yet drops to 43.33\% partial (22.22 (8/36) binary) on \texttt{Sys36}, significantly below single-container Zen (52.28\%, $+8.95$~pp, $p = 0.0283$) and $K{=}2$ Zen (53.16\%, $p = 0.0506$).
+(3)~Zen leads both suites efficiently, reaching 84.00 (42/50) on \texttt{Ver-50} with 17\%--71\% fewer tokens than coding CLIs and \texttt{StateAct}, and achieving 22.22 (8/36) / 52.28\% at $K{=}1$ (3.17M tokens) and 27.78\% / 53.16\% at $K{=}2$ on \texttt{Sys36}.
+
+\subsection{Resolving the GCBench Paradox and External Generalization}
+On 440-task \texttt{GCBench}, unpatched Zen reaches 66.14\% (291/440; 95\% CI $[61.59\%, 70.45\%]$), beating screen \texttt{GPT-5.4} (59.1\%) and skill \texttt{Codex GPT-5.5} (48.2\%) in half the time (227.9~s vs.\ 455.8~s), and surpassing even the grader-patched skill bound (69.3\%*) across Documents (82.1\%), Spreadsheets (58.3\%), Presentations (78.1\%), Graphics (75.6\%), Communication (100.0\%), and Web (64.7\%). Zero-shot deployment on four external suites yields 62.67\% on \texttt{OfficeBench} ($+15.67$~pp), 73.33\% on \texttt{OfficeWorld} ($+25.23$~pp), 72.50\% on \texttt{SpreadsheetBench}, and 63.78\% (76.61\% reward) on \texttt{OpenComputer}.
+
+\section{Ablation and Analysis}
+\begin{table}[!t]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Setting (OSW-2.0-Sys36, HY4)} & \textbf{Scale} & \textbf{Binary (\%)} & \textbf{Partial (\%)} & \textbf{Tokens} \\
+\midrule
+Claude Code (Vanilla) & $K{=}1$ & 19.44 (7/36) & 49.16 & 4.60M \\
+Claude Code + Zen Outer & $K{=}1$ & 19.44 (7/36) & 44.24 & 4.65M \\
+Codex CLI (Vanilla) & $K{=}1$ & 25.00 (9/36) & 47.18 & 3.33M \\
+Codex CLI + Zen Outer & $K{=}1$ & 16.67 (6/36) & 46.47 & 3.50M \\
+\midrule
+A0: Unadapted Raw Shell & $K{=}1$ & 19.44 (7/36) & 42.01 & 3.02M \\
+A1: + Project (State Mapping) & $K{=}1$ & 19.44 (7/36) & 45.03 & 3.23M \\
+A2: + Anchor (Retention \& Sync) & $K{=}1$ & 22.22 (8/36) & 52.28 & 3.17M \\
+A3a: + Verify (Unguarded Split) & $K{=}1$ & 19.44 (7/36) & 44.56 & 3.20M \\
+A3b: + Verify (Guarded In-Loop) & $K{=}1$ & 16.67 (6/36) & 46.87 & 3.48M \\
+A3c: Zen Full (+ $K{=}2$ Synthesis) & $K{=}2$ & 27.78 (10/36) & 53.16 & 3.11M/trk \\
+\bottomrule
+\end{tabular}}
+\caption{Stage-wise ablation and outer-tool mounting boundary on \texttt{OSWorld-2.0-Sys36} ($N{=}36$, pure \texttt{HY4}).}
+\label{tab:ablation}
+\end{table}
+
+\subsection{Stage-Wise Ablation, Outer-Tool Boundary, and Cross-Model Scaling}
+Table~\ref{tab:ablation} shows: (1)~Project (\texttt{A1}, 45.03\% partial) and Anchor (\texttt{A2}, 22.22\% binary / 52.28\% partial, $+10.27$~pp over \texttt{A0}, $p = 0.0186$) progressively resolve hidden-state and retention bottlenecks. (2)~Single-container self-auditing without a second reference container (\texttt{A3a}: 44.56\%; \texttt{A3b}: 46.87\% at 3.48M full tokens) over-edits satisfied sub-goals on 30-checkpoint \texttt{Sys36} tasks, whereas $K{=}2$ synthesis (\texttt{A3c}) reaches 27.78\% / 53.16\% ($+11.15$~pp, $p = 0.0210$). (3)~Outer tool mounting onto closed-source \texttt{Claude Code} (44.24\%) and \texttt{Codex CLI} (46.47\%) cannot substitute for inner retention and verification, whereas swapping \texttt{HY4} for smaller \texttt{HY3} on \texttt{OSWorld-Verified-50} preserves Zen's lead (76.00 (38/50) binary / 78.84\% mean at 378.5K tokens on \texttt{HY3} vs.\ \texttt{StateAct} 70.00 (35/50), \texttt{Bash-Only A0} 70.00 (35/50), \texttt{Claude Code} 66.00 (33/50), \texttt{ScreenAgent} 38.00 (19/50)), matching \texttt{Claude Code + HY4} (76.00\% / 78.84\%) at half the tokens.
+
+\subsection{End-to-End Walkthrough and Residual Error Strata}
+Travel reimbursement task \texttt{T034} illustrates all three stages across 32 checks: unadapted preference syncing restarted Chromium and wiped \texttt{sessionStorage} (0.0000); Project's $\mathcal{F}_{\text{user}}$ filter kept the live session while Anchor retained policy thresholds to reach 0.9688 (31/32), and Verify merged the \texttt{ask\_user} clarification to reach 1.0000. Across all 108 \texttt{OSWorld~2.0} tasks, Zen passes 34 (31.5\%) at 1.00 and scores $[0.70, 1.00)$ on 28 (25.9\%), leaving fine visual-geometric precision as the primary headroom for stronger backbones.

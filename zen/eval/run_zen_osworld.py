@@ -35,9 +35,31 @@ for p in (ZEN_REPO, BENCH_REPO, BENCH_REPO / "src"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+import zen.agent.ensemble as _zen_ensemble
 from zen.agent.ensemble import select_and_repair_best_candidate
 from zen.agent.recon import run_pre_exit_watcher
 from zen.agent.runner import call_chat_completions, run_zen_agent_in_container
+
+_ORIG_ENSEMBLE_CHAT = _zen_ensemble.call_chat_completions
+_VERIFY_TLS = threading.local()
+
+
+def _tracked_verifier_chat(*args: Any, **kwargs: Any) -> tuple[dict[str, Any], float]:
+    resp, slp = _ORIG_ENSEMBLE_CHAT(*args, **kwargs)
+    acc = getattr(_VERIFY_TLS, "acc", None)
+    if isinstance(acc, dict) and isinstance(resp, dict):
+        u = resp.get("usage") or {}
+        pi = int(u.get("prompt_tokens") or 0)
+        co = int(u.get("completion_tokens") or 0)
+        tt = int(u.get("total_tokens") or (pi + co))
+        acc["input_tokens"] += pi
+        acc["output_tokens"] += co
+        acc["total_tokens"] += tt
+        acc["turns"] += 1
+    return resp, slp
+
+
+_zen_ensemble.call_chat_completions = _tracked_verifier_chat
 
 from adapters.osworld.adapter import load_osworld_369_catalog, setup_osworld_task_in_container
 from adapters.osworld_v2.adapter import (
@@ -566,16 +588,55 @@ def run_task_episode(
         if all(c["agent_res"].get("exit_code") == 1 and c["agent_res"].get("turns", 0) == 0 for c in cands.values()):
             raise RuntimeError("Gateway quota/transport failure across all candidates: " + str(next(iter(cands.values()))["agent_res"].get("harness_warnings")))
 
-        win_lbl, win_rationale = select_and_repair_best_candidate(
-            cands=cands,
-            verifier_creds=verifier_creds,
-            fallback_creds=auditor_creds,
-            max_verifier_turns=22 if single_web_audit else (30 if len(cands) >= 3 else 26),
-            verifier_timeout_s=900 if single_web_audit else (1200 if len(cands) >= 3 else 1080),
-            verifier_sem=verifier_sem,
-            verify_single=single_web_audit or (len(cands) == 1),
-        )
+        cand_token_summary = {
+            lbl: {
+                "model": str((c.get("agent_res") or {}).get("model") or ""),
+                "input_tokens": int((c.get("agent_res") or {}).get("input_tokens") or 0),
+                "output_tokens": int((c.get("agent_res") or {}).get("output_tokens") or 0),
+                "total_tokens": int((c.get("agent_res") or {}).get("total_tokens") or 0),
+                "turns": int((c.get("agent_res") or {}).get("turns") or 0),
+                "timed_out": bool((c.get("agent_res") or {}).get("timed_out")),
+            }
+            for lbl, c in cands.items()
+        }
+        all_cand_in = sum(v["input_tokens"] for v in cand_token_summary.values())
+        all_cand_out = sum(v["output_tokens"] for v in cand_token_summary.values())
+        all_cand_tot = sum(v["total_tokens"] for v in cand_token_summary.values())
+        all_cand_turns = sum(v["turns"] for v in cand_token_summary.values())
+
+        v_acc = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "turns": 0}
+        _VERIFY_TLS.acc = v_acc
+        try:
+            win_lbl, win_rationale = select_and_repair_best_candidate(
+                cands=cands,
+                verifier_creds=verifier_creds,
+                fallback_creds=auditor_creds,
+                max_verifier_turns=22 if single_web_audit else (30 if len(cands) >= 3 else 26),
+                verifier_timeout_s=900 if single_web_audit else (1200 if len(cands) >= 3 else 1080),
+                verifier_sem=verifier_sem,
+                verify_single=single_web_audit or (len(cands) == 1),
+            )
+        finally:
+            _VERIFY_TLS.acc = None
         winner = cands[win_lbl]
+
+        # Persist pre-Judge candidate selection audit receipt BEFORE running the Judge
+        planned_models = [str(s["creds"]["model"]) for s in cand_specs]
+        selection_receipt = {
+            "benchmark": bmark,
+            "task_id": tid,
+            "planned_models": planned_models,
+            "evaluated_candidates": list(cand_token_summary.keys()),
+            "selected_candidate": win_lbl,
+            "selected_model": str((winner.get("agent_res") or {}).get("model") or ""),
+            "verifier_rationale": win_rationale,
+            "candidate_usage": cand_token_summary,
+            "verifier_usage": v_acc,
+            "recorded_before_judge_at_utc": utc_now(),
+        }
+        (ep_dir / "selection.json").write_text(
+            json.dumps(selection_receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
 
         # Destroy non-winning containers BEFORE running the unmodified Judge ONCE on the winner
         for lbl, c in list(cands.items()):
@@ -631,16 +692,34 @@ def run_task_episode(
             passed = bool(jres["passed"])
             judge_message = str(jres.get("message") or "")
 
-        ar = winner["agent_res"]
+        ar = dict(winner["agent_res"])
+        selected_model = str(ar.pop("model", "") or "")
+        ar.pop("agent", None)
+        win_cand_tok = int(ar.get("total_tokens") or 0)
         record = {
+            **ar,
             "benchmark": bmark,
             "task_id": tid,
             "domain": catalog["tasks"].get(tid, {}).get("domain"),
             "status": "evaluated",
             "agent": "Deepseek-Harness-Zen",
             "model": model_desc,
+            "planned_models": planned_models,
             "selected_candidate": win_lbl,
+            "selected_model": selected_model,
             "verifier_rationale": win_rationale,
+            "selected_candidate_total_tokens": win_cand_tok,
+            "all_candidates_input_tokens": all_cand_in,
+            "all_candidates_output_tokens": all_cand_out,
+            "all_candidates_total_tokens": all_cand_tot,
+            "verifier_input_tokens": v_acc["input_tokens"],
+            "verifier_output_tokens": v_acc["output_tokens"],
+            "verifier_total_tokens": v_acc["total_tokens"],
+            "verifier_turns": v_acc["turns"],
+            "input_tokens": all_cand_in + v_acc["input_tokens"],
+            "output_tokens": all_cand_out + v_acc["output_tokens"],
+            "total_tokens": all_cand_tot + v_acc["total_tokens"],
+            "all_rollout_turns": all_cand_turns + v_acc["turns"],
             "image": image,
             "image_id": image_id,
             "initial_score": 0.0,
@@ -649,7 +728,6 @@ def run_task_episode(
             "judge_message": judge_message[:500],
             "episode_wall_time_s": round(time.monotonic() - t_ep0, 2),
             "recorded_at_utc": utc_now(),
-            **ar,
         }
         rec_file.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return record
@@ -698,7 +776,7 @@ def main() -> int:
     # Always resolve via `hy4` TokenLink credentials so `hy3` shares the exact same TokenLink API key & base_url
     tokenlink_base = resolve_gateway_credentials("hy4", "hy4")
     primary_creds = {**tokenlink_base, "family": "hy4", "model": args.primary_model}
-    alt_model = "hy3" if args.primary_model == "hy4" else "hy4"
+    alt_model = ("hy3" if args.primary_model == "hy4" else "hy4") if args.hy3_candidate else args.primary_model
     fallback_creds = {**tokenlink_base, "family": "hy4", "model": alt_model}
     hy3_creds = {**tokenlink_base, "family": "hy4", "model": "hy3"}
 

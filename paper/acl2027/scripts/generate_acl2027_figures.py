@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.patches as mpatches
@@ -20,7 +21,12 @@ from matplotlib.patches import FancyBboxPatch
 import matplotlib.pyplot as plt
 import numpy as np
 
-CONF_DIR = Path(__file__).resolve().parents[1]
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from paper_verified_metrics import load_all_paper_metrics
+
+CONF_DIR = SCRIPT_DIR.parent
 REPO_ROOT = CONF_DIR.parent
 FIG_ZH_DIR = CONF_DIR / "figures"
 FIG_EN_DIR = CONF_DIR / "acl2027-latex/figures"
@@ -112,12 +118,12 @@ def build_fig1_teaser(lang: str = "zh") -> Path:
                   "• 专用技能包装局限：仅覆盖 37.6% 状态且随软件数线性膨胀",
                   fc="#FEF2F2", ec="#FCA5A5", tc="#991B1B", title_fs=7.45, body_fs=6.2)
         _draw_box(ax_a, 0.01, 0.06, 0.43, 0.39,
-                  "12 个公开基准 3,599 道任务的符号语言可转换性",
-                  "• 可转化为符号语言操作：99.25% (3,572 / 3,599)\n"
-                  "  (核心状态均存于文档结构、表格公式、表单、DB与DOM)\n"
+                  "12 个公开基准 3,599 道任务的目标状态符号可寻址性",
+                  "• 目标状态可符号化寻址：99.25% (3,572 / 3,599)\n"
+                  "  (去重 3,185 题占 99.15%：文档、表格公式、表单、DB与DOM)\n"
                   "• 必须依赖连续实时画面：0.75% (27 / 3,599)\n"
                   "  (27 题：实时三维连续操控与纯画布交互小游戏)",
-                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.6, body_fs=6.4)
+                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.35, body_fs=6.25)
         ax_a.annotate("", xy=(0.53, 0.52), xytext=(0.45, 0.52),
                       arrowprops=dict(arrowstyle="-|>,head_width=0.35,head_length=0.45", lw=1.8, color=CRIMSON))
         ax_a.text(0.49, 0.57, "Zen\n闭环", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color=CRIMSON)
@@ -144,12 +150,12 @@ def build_fig1_teaser(lang: str = "zh") -> Path:
                   "• Static Per-App Wrappers: Cover only 37.6% of states",
                   fc="#FEF2F2", ec="#FCA5A5", tc="#991B1B", title_fs=7.35, body_fs=6.2)
         _draw_box(ax_a, 0.01, 0.06, 0.43, 0.39,
-                  "Symbolic Reducibility Audit (3,599 Public Tasks)",
-                  "• Symbolically Reducible: 99.25% (3,572 / 3,599)\n"
-                  "  (Document structures, formulas, forms, DBs, live DOM)\n"
+                  "Target-State Addressability (3,599 Public Tasks)",
+                  "• Symbolically Addressable: 99.25% (3,572 / 3,599)\n"
+                  "  (99.15% deduplicated: docs, formulas, forms, DBs, DOM)\n"
                   "• Continuous Real-Time Visual: 0.75% (27 / 3,599)\n"
                   "  (27 tasks: real-time 3D control & canvas games)",
-                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.45, body_fs=6.3)
+                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.3, body_fs=6.2)
         ax_a.annotate("", xy=(0.53, 0.52), xytext=(0.45, 0.52),
                       arrowprops=dict(arrowstyle="-|>,head_width=0.35,head_length=0.45", lw=1.8, color=CRIMSON))
         ax_a.text(0.49, 0.57, "Zen\nLoop", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color=CRIMSON)
@@ -166,34 +172,54 @@ def build_fig1_teaser(lang: str = "zh") -> Path:
                   "  Artifact anomaly check + clean-context symbolic check",
                   fc="#F0FDF4", ec="#86EFAC", tc=TEAL, lw=1.3, title_fs=7.3, body_fs=6.15)
 
+    pm = load_all_paper_metrics()
+    v2_full = pm["osworld_v2_full"]
+    osw_full = pm["osworld_verified_full"]
+    s36_arms = pm["clean_v2"]["osworld_v2_sys36"]["arms"]
+
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="x")
     if lang == "zh":
-        ax_b.set_title("b  核心计算机任务基准对比（隔离原版评测器）", loc="left", fontsize=9.2, fontweight="bold", color=INK, pad=8)
+        ax_b.set_title("b  核心计算机任务基准单轮盲测对比（隔离原版评测器）", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=8)
         cats = [
-            "OSWorld 2.0 二值全通\n(108题长程工作流)",
-            "OSWorld 2.0 部分得分\n(细粒度检查点均分)",
+            "OSWorld 2.0 二值全通\n(全集108题单轮纯HY4)",
+            "OSW-2.0-Sys36 部分分\n(等距36题同基座HY4)",
             "GCBench / GUI-vs-CLI\n(440题跨18款桌面软件)",
             "OSWorld-Verified\n(官方361题测试集)",
         ]
         b1_lbl = "未适配终端 / 预置技能 / ACL'26 框架"
-        b2_lbl = "代表性屏幕视觉基线 (Opus 4.8 / GPT-5.4)"
-        z_lbl = "Zen（本文方法）"
+        b2_lbl = "代表性视觉或同基座SOTA (Opus 4.8 / StateAct / GPT-5.4)"
+        z_lbl = "Zen（本文单轮盲测）"
     else:
-        ax_b.set_title("b  Main Benchmark Results (Isolated Official Judges)", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=8)
+        ax_b.set_title("b  Single-Pass Benchmark Results (Isolated Official Judges)", loc="left", fontsize=8.85, fontweight="bold", color=INK, pad=8)
         cats = [
-            "OSWorld 2.0 Binary\n(108 Long-Horizon Tasks)",
-            "OSWorld 2.0 Partial\n(Checkpoint Score)",
+            "OSWorld 2.0 Binary\n(108 Tasks, Pure HY4)",
+            "OSW-2.0-Sys36 Partial\n(36 Tasks, Fixed HY4)",
             "GCBench / GUI-vs-CLI\n(440 Matched Tasks)",
             "OSWorld-Verified\n(Official 361-Task Split)",
         ]
         b1_lbl = "Raw Shell / Skill CLI / ACL'26 Framework"
-        b2_lbl = "Representative Screen GUI (Opus 4.8 / GPT-5.4)"
-        z_lbl = "Zen (Ours)"
+        b2_lbl = "Screen GUI or Same-Model SOTA (Opus 4.8 / StateAct / GPT-5.4)"
+        z_lbl = "Zen (Ours, Single-Pass)"
 
-    v_b1 = [20.37, 44.88, 48.20, 65.84]
-    v_b2 = [20.60, 54.80, 59.10, 75.00]
-    v_zn = [31.48, 61.85, 66.14, 77.80]
+    v_b1 = [
+        float(v2_full["raw_dsh"]["binary_pct"]),
+        float(s36_arms["raw_shell_hy4"]["mean_pct"]),
+        48.20,
+        65.84,
+    ]
+    v_b2 = [
+        20.60,
+        float(s36_arms["stateact_hy4"]["mean_pct"]),
+        59.10,
+        75.00,
+    ]
+    v_zn = [
+        float(v2_full["zen_k2_hy4"]["binary_pct"]),
+        float(s36_arms["zen_k2_hy4"]["mean_pct"]),
+        66.14,
+        float(osw_full["zen_361_pct"]),
+    ]
     y = np.arange(len(cats))
     h = 0.24
 
@@ -243,21 +269,21 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
         _draw_box(ax, 0.50, 0.16, 0.23, 0.72,
                   "环节二：Anchor 长程条件保持",
                   "抗压缩信息分离与无污染状态恢复\n"
-                  "• 关键条件独立保存 K_t，对话压缩时原样保留\n"
-                  "• 单次 12K 分页上限 + 18 步外陈旧输出裁剪\n"
-                  "  (300 步长任务减少约 60% 词元消耗)\n"
+                  "• 关键条件独立保存 K_t，65K/72轮压缩时原样保留\n"
+                  "• 单次 12K 首尾截断 + 18 步外陈旧工具输出裁剪\n"
+                  "  (保留最近 26 条消息与最多 40 步动作摘要)\n"
                   "• 工作目录外文件快照回滚 (不残留 .git)\n"
                   "• 后台进程关闭与 SQLite WAL 检查点合并",
-                  fc="#FFFBEB", ec="#FBBF24", tc="#92400E", lw=1.2, title_fs=7.5, body_fs=6.25)
+                  fc="#FFFBEB", ec="#FBBF24", tc="#92400E", lw=1.2, title_fs=7.5, body_fs=6.15)
         _draw_box(ax, 0.765, 0.16, 0.225, 0.72,
                   "环节三：Verify 提交前校验",
                   "不接触评测程序的两步结果核查\n"
                   "• 基础结构检查 W(s_T)：\n"
                   "  检查空文件、未求值公式缓存与未关闭进程\n"
                   "• 独立上下文任务条件核查：\n"
-                  "  前 3 轮先进入容器运行 Python assert 检查脚本\n"
+                  "  K>=2前3轮门禁 / K=1退出审计，运行 assert 检查\n"
                   "  合并 ask_user 用户答复并局部修补遗漏项",
-                  fc="#F0FDF4", ec="#34D399", tc=TEAL, lw=1.2, title_fs=7.5, body_fs=6.25)
+                  fc="#F0FDF4", ec="#34D399", tc=TEAL, lw=1.2, title_fs=7.5, body_fs=6.15)
     else:
         ax.set_title("Zen Closed-Loop Symbolic Environment Adaptation (Project — Anchor — Verify)",
                      fontsize=9.3, fontweight="bold", color=INK, pad=6)
@@ -282,20 +308,20 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
                   "2. Anchor (State Retention)",
                   "Context Separation & Clean Snapshots\n"
                   "• Persistent constraint store K_t preserved\n"
-                  "  verbatim across dialogue summarization\n"
-                  "• 12K paged output cap + 18-step pruning (-60%)\n"
+                  "  verbatim across 65K/72-msg digest compaction\n"
+                  "• 12K head/tail cap + 18-step tool pruning\n"
                   "• Out-of-workspace file snapshots (no .git)\n"
                   "• Process shutdown & SQLite WAL checkpoint",
-                  fc="#FFFBEB", ec="#FBBF24", tc="#92400E", lw=1.2, title_fs=7.4, body_fs=6.1)
+                  fc="#FFFBEB", ec="#FBBF24", tc="#92400E", lw=1.2, title_fs=7.4, body_fs=6.05)
         _draw_box(ax, 0.765, 0.16, 0.225, 0.72,
                   "3. Verify (Pre-Submission)",
                   "Judge-Blind Two-Step Verification\n"
                   "• Structural Integrity Check W(s_T):\n"
                   "  Catches 0B files, None formula caches, locks\n"
                   "• Independent-Context Requirement Check:\n"
-                  "  3-turn inspection first; runs Python assert\n"
-                  "  checks & merges ask_user clarifications",
-                  fc="#F0FDF4", ec="#34D399", tc=TEAL, lw=1.2, title_fs=7.4, body_fs=6.1)
+                  "  3-turn gate (K>=2) / exit audit (K=1);\n"
+                  "  runs Python assert & merges ask_user replies",
+                  fc="#F0FDF4", ec="#34D399", tc=TEAL, lw=1.2, title_fs=7.4, body_fs=6.05)
 
     for x0, x1 in [(0.20, 0.235), (0.465, 0.50), (0.73, 0.765)]:
         ax.annotate("", xy=(x1, 0.52), xytext=(x0, 0.52),
@@ -321,38 +347,47 @@ def build_fig3_main_results(lang: str = "zh") -> Path:
     ax_a = fig.add_subplot(gs[0, 0])
     _clean_ax(ax_a, grid_axis="x")
 
+    pm = load_all_paper_metrics()
+    v2_f = pm["osworld_v2_full"]
+    raw_b = float(v2_f["raw_dsh"]["binary_pct"])
+    raw_p = float(v2_f["raw_dsh"]["mean_pct"])
+    zk1_b = float(v2_f["zen_k1_hy4"]["binary_pct"])
+    zk1_p = float(v2_f["zen_k1_hy4"]["mean_pct"])
+    zk2_b = float(v2_f["zen_k2_hy4"]["binary_pct"])
+    zk2_p = float(v2_f["zen_k2_hy4"]["mean_pct"])
+
     if lang == "zh":
-        ax_a.set_title("a  OSWorld 2.0（全集 108 题）主指标与榜单全景对比", loc="left", fontsize=8.7, fontweight="bold", color=INK, pad=8)
+        ax_a.set_title("a  OSWorld 2.0（全集 108 题）单轮策略与公开榜单对比", loc="left", fontsize=8.6, fontweight="bold", color=INK, pad=8)
         models = [
             "Qwen 3.7-Plus (视觉)",
+            "未适配终端 DSH (同基座HY4)",
             "GPT-5.5 (原论文视觉)",
-            "Raw Shell (同模型未适配)",
+            "Zen K=1 (本文单轨, 纯HY4)",
             "Claude Opus 4.8 (原论文视觉)",
-            "MiniMax M3.1 Flash",
+            "Zen K=2 (本文双轨, 纯HY4)",
             "StateAct (Opus 4.8, 代码优先)",
             "GPT-5.6 Sol (视觉榜单)",
             "Claude Opus 5 (v26.08.08)",
-            "Zen (本文, HY4)",
             "Claude Opus 5 max (v2.1)*",
         ]
     else:
-        ax_a.set_title("a  OSWorld 2.0 (All 108 Tasks): Binary & Partial", loc="left", fontsize=8.6, fontweight="bold", color=INK, pad=8)
+        ax_a.set_title("a  OSWorld 2.0 (All 108 Tasks): Single-Pass & Leaderboard", loc="left", fontsize=8.45, fontweight="bold", color=INK, pad=8)
         models = [
             "Qwen 3.7-Plus (GUI)",
+            "Unadapted DSH (Same HY4)",
             "GPT-5.5 (Paper GUI)",
-            "Raw Shell (Same HY4)",
+            "Zen K=1 (Ours, Pure HY4)",
             "Claude Opus 4.8 (Paper GUI)",
-            "MiniMax M3.1 Flash",
+            "Zen K=2 (Ours, Pure HY4)",
             "StateAct (Opus 4.8, Code)",
             "GPT-5.6 Sol (GUI)",
             "Claude Opus 5 (v26.08.08)",
-            "Zen (Ours, HY4)",
             "Claude Opus 5 max (v2.1)*",
         ]
 
-    b_vals = [2.80, 13.00, 20.37, 20.60, 26.85, 26.90, 27.34, 31.43, 31.48, 44.33]
-    p_vals = [21.50, 49.50, 44.88, 54.80, 62.01, 61.60, 62.72, 68.31, 61.85, 77.67]
-    is_ours = [False, False, False, False, False, False, False, False, True, False]
+    b_vals = [2.80, raw_b, 13.00, zk1_b, 20.60, zk2_b, 26.90, 27.34, 31.43, 44.33]
+    p_vals = [21.50, raw_p, 49.50, zk1_p, 54.80, zk2_p, 61.60, 62.72, 68.31, 77.67]
+    is_ours = [False, False, False, True, False, True, False, False, False, False]
     is_frontier_top = [False, False, False, False, False, False, False, False, False, True]
     ym = np.arange(len(models))
     h = 0.34

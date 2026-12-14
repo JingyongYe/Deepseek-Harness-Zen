@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+import sys
 
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
@@ -23,6 +24,9 @@ from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Inches, Pt, RGBColor
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from paper_verified_metrics import load_all_paper_metrics
 CONF_DIR = SCRIPT_DIR.parent
 REPO_ROOT = CONF_DIR.parent
 FIG_EN_DIR = CONF_DIR / "acl2027-latex/figures"
@@ -291,22 +295,53 @@ def add_figure(doc: Document, img_path: Path, caption: str, width_inches: float 
 
 def build_english_docx() -> Path:
     allowed_bold: set = set()
-    v2 = json.loads(CLEAN_V2_JSON.read_text(encoding="utf-8")) if CLEAN_V2_JSON.is_file() else {}
+    pm = load_all_paper_metrics()
+    v2 = pm["clean_v2"]
     v50 = v2.get("osworld_v50", {}).get("arms", {})
     s36 = v2.get("osworld_v2_sys36", {}).get("arms", {})
     v50_dom = v2.get("osworld_v50", {}).get("per_domain_binary_pct", {})
+    v2_f = pm["osworld_v2_full"]
+    osw_f = pm["osworld_verified_full"]
+
+    v2_raw_b = f"{v2_f['raw_dsh']['binary_pct']:.2f}"
+    v2_raw_n = str(v2_f["raw_dsh"]["passed"])
+    v2_raw_m = f"{v2_f['raw_dsh']['mean_pct']:.2f}"
+    v2_k1_b = f"{v2_f['zen_k1_hy4']['binary_pct']:.2f}"
+    v2_k1_n = str(v2_f["zen_k1_hy4"]["passed"])
+    v2_k1_m = f"{v2_f['zen_k1_hy4']['mean_pct']:.2f}"
+    v2_k2_b = f"{v2_f['zen_k2_hy4']['binary_pct']:.2f}"
+    v2_k2_n = str(v2_f["zen_k2_hy4"]["passed"])
+    v2_k2_m = f"{v2_f['zen_k2_hy4']['mean_pct']:.2f}"
+    v2_k1_p = f"{float(v2_f['k1_vs_raw']['mcnemar_p']):.1e}"
+    v2_k2_p = f"{float(v2_f['k2_vs_raw']['mcnemar_p']):.1e}"
+    v2_k2_ci_lo, v2_k2_ci_hi = v2_f["zen_k2_hy4"]["binary_ci95"]
+    st = v2_f["zen_k2_hy4"]["strata"]
+
+    osw_raw_361 = f"{osw_f['raw_361_pct']:.2f}"
+    osw_raw_369 = f"{osw_f['raw_369_pct']:.2f}"
+    osw_zen_361 = f"{osw_f['zen_361_pct']:.2f}"
+    osw_zen_369 = f"{osw_f['zen_369_pct']:.2f}"
+    osw_zen_sum = f"{osw_f['zen_score_sum']:.2f}"
+    osw_gain_sym = f"{osw_f['gain_vs_symphony_pp']:.2f}"
+    osw_gain_mcp = f"{osw_f['gain_vs_mcp_pp']:.2f}"
 
     sa_v50_b, sa_v50_m, sa_v50_t = _fmt_arm(v50, "stateact_hy4", "84.00 (42/50)", "86.84", "738.2K", 50, False)
     sa_s36_b, sa_s36_m, sa_s36_t = _fmt_arm(s36, "stateact_hy4", "22.22 (8/36)", "43.33", "3.36M", 36, True)
-    sa_pt_v50 = v50.get("stateact_hy4", {}).get("paired_tests", {})
-    sa_p_v50 = (sa_pt_v50.get("vs_zen_k1_hy4") or {}).get("mcnemar_exact_p", 1.0)
-    sa_p_s36 = (s36.get("stateact_hy4", {}).get("paired_tests", {}).get("vs_zen_proj_anchor_hy4") or {}).get("permutation_mean_p", 0.0283)
+    sa_p_v50 = (v50.get("stateact_hy4", {}).get("paired_tests", {}).get("vs_zen_proj_anchor_hy4") or {}).get("mcnemar_exact_p", 1.0)
+    sa_s36_pt = s36.get("stateact_hy4", {}).get("paired_tests", {}).get("vs_zen_proj_anchor_hy4") or {}
+    sa_p_s36 = sa_s36_pt.get("permutation_mean_p", 0.0283)
+    sa_ci_s36 = sa_s36_pt.get("diff_mean_ci95", [-16.9, -1.1])
+    zen_vs_sa_ci = f"[{max(-sa_ci_s36[1], -99):.1f}, {-sa_ci_s36[0]:.1f}]"
     sa_p_str = f"{sa_p_v50:.4f} / {sa_p_s36:.4f}†"
 
+    za1_v50_b, _, _ = _fmt_arm(v50, "zen_proj_only_hy4", "80.00 (40/50)", "82.85", "450.0K", 50, False)
+    za2_v50_b, za2_v50_m, za2_v50_t = _fmt_arm(v50, "zen_proj_anchor_hy4", "82.00 (41/50)", "84.85", "445.0K", 50, False)
     zk1_v50_b, zk1_v50_m, zk1_v50_t = _fmt_arm(v50, "zen_k1_hy4", "84.00 (42/50)", "86.85", "434.0K", 50, False)
     zk1g_v50_b, zk1g_v50_m, zk1g_v50_t = _fmt_arm(v50, "zen_k1_guarded_hy4", "82.00 (41/50)", "84.89", "612.2K", 50, False)
     za2_s36_b, za2_s36_m, za2_s36_t = _fmt_arm(s36, "zen_proj_anchor_hy4", "22.22 (8/36)", "52.28", "3.17M", 36, True)
+    zk1_s36_b, zk1_s36_m, zk1_s36_t = _fmt_arm(s36, "zen_k1_hy4", "16.67 (6/36)", "44.56", "3.20M", 36, True)
     zk1g_s36_b, zk1g_s36_m, zk1g_s36_t = _fmt_arm(s36, "zen_k1_guarded_hy4", "16.67 (6/36)", "46.87", "3.48M", 36, True)
+    holm_s36_abl = (v2.get("osworld_v2_sys36", {}).get("holm_adjusted_families", {}).get("ablations_vs_zen_proj_anchor_hy4", {}).get("permutation_holm_p", {}) or {}).get("raw_shell_hy4", 0.0744)
 
     hy4_raw_b, _, _ = _fmt_arm(v50, "raw_shell_hy4", "72.00 (36/50)", "74.85", "633.7K", 50, False)
     hy3_raw_b, _, _ = _fmt_arm(v50, "raw_shell_hy3", "70.00 (35/50)", "72.87", "233.5K", 50, False)
@@ -381,8 +416,8 @@ def build_english_docx() -> Path:
     allowed_bold.add(ah._p)
 
     abs_paras = [
-        "Large language models naturally excel at discrete symbolic language reasoning and structured code manipulation, yet autonomous agents built on them still struggle on everyday computer workflows. We argue that the primary bottleneck is that existing computer environments are designed around human perception and operating habits rather than language agents: graphical interfaces, verbose command outputs and diagnostic logs built for human scrolling, single-window desktop program lifecycles, and crash-only system error codes all serve human operators while hindering symbolic execution. Auditing 3,599 tasks across 12 public computer-use benchmarks, we find that 99.25% (even tasks presented visually by default) can be expressed entirely as symbolic operations on structured data, while only 0.75% require continuous real-time visual feedback. Across this 99.25% majority, however, human-centric environments create three peer obstacles for symbolic agents: (1) internal software states—such as inherited document styles, evaluated spreadsheet formula caches, fillable form fields, and in-memory browser sessions—remain hidden behind interactive save workflows and fall out of sync under direct external edits; (2) verbose system outputs and logs trigger long-horizon information forgetting while file locks, lingering background programs, and buffered database writes clash with stateless commands; and (3) environments report only program crashes, giving no anomaly signal when commands exit cleanly yet leave blank calculations, unsubmitted draft forms, or missed requirements.",
-        "Tailored to the symbolic-language nature of LLMs, we introduce Zen, a closed-loop computer-use agent combining State Mapping (Project), Long-Horizon Retention (Anchor), and Pre-Submission Verification (Verify). Under isolated official graders without grading-script access, Zen raises full task completion on `OSWorld 2.0` (108 tasks) from 20.37% to 31.48% (34/108, p < 0.001; sub-goal score 61.85%), lifts `OSWorld-Verified` (361 tasks) from 37.85% to 77.80% (+11.96 pp over ACL 2026 `OS-Symphony`), reaches 66.14% (2x faster) on `GCBench` (440 tasks), and consistently outperforms seven representative visual, hybrid, and coding agents across controlled same-model and cross-model evaluations.",
+        "Large language models naturally excel at discrete symbolic language reasoning and structured code manipulation, yet autonomous agents built on them still struggle on everyday computer workflows. We argue that the primary bottleneck is that existing computer environments are designed around human perception and operating habits rather than language agents: graphical interfaces, verbose command outputs and diagnostic logs built for human scrolling, single-window desktop program lifecycles, and crash-only system error codes all serve human operators while hindering symbolic execution. Auditing 3,599 tasks across 12 public computer-use benchmarks, we find that 99.25% have target states addressable through symbolic operations on structured data, while only 0.75% require continuous real-time visual feedback. Across this 99.25% majority, however, human-centric environments create three peer obstacles for symbolic agents: (1) internal software states—such as inherited document styles, evaluated spreadsheet formula caches, fillable form fields, and in-memory browser sessions—remain hidden behind interactive save workflows and fall out of sync under direct external edits; (2) verbose system outputs and logs trigger long-horizon information forgetting while file locks, lingering background programs, and buffered database writes clash with stateless commands; and (3) environments report only program crashes, giving no anomaly signal when commands exit cleanly yet leave blank calculations, unsubmitted draft forms, or missed requirements.",
+        f"Tailored to the symbolic-language nature of LLMs, we introduce Zen, a closed-loop computer-use agent combining State Mapping (Project), Long-Horizon Retention (Anchor), and Pre-Submission Verification (Verify). Under isolated official graders without grading-script access, single-pass Zen raises full task completion on `OSWorld 2.0` (108 tasks, fixed `HY4`) from {v2_raw_b}% ({v2_raw_n}/108; partial {v2_raw_m}%) to {v2_k1_b}% at K=1 (partial {v2_k1_m}%) and {v2_k2_b}% ({v2_k2_n}/108; partial {v2_k2_m}%, p = {v2_k2_p}) at K=2 (27.78% / 53.16% on the controlled 36-task subset), lifts `OSWorld-Verified` (361 tasks) from {osw_raw_361}% to {osw_zen_361}% (+{osw_gain_sym} pp over ACL 2026 `OS-Symphony`), reaches 66.14% on `GCBench` (440 tasks), and outperforms seven representative visual, hybrid, and coding agents across controlled evaluations.",
     ]
     for idx, ap_txt in enumerate(abs_paras):
         p = ac.add_paragraph()
@@ -403,12 +438,12 @@ def build_english_docx() -> Path:
     add_heading(doc, "1  Introduction", level=1, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Automating everyday computer workflows—formatting documents, modeling spreadsheets, completing multi-step web forms, and reconciling records across desktop applications—requires translating natural-language goals into reliable state changes (Xie et al., 2024; Zhou et al., 2024; Yuan et al., 2026). Existing computer-use agents interact with software along two main paths: visual agents look at screen images and predict mouse clicks or keystrokes, whereas command and coding agents execute shell scripts or pre-written software tool wrappers. Because large language models are trained on discrete tokens, they are far more reliable at structured text comprehension and programmatic logic than at predicting continuous pixel coordinates (Nguyen et al., 2025; Song et al., 2025a). Yet an empirical paradox appears on realistic computer benchmarks: on `GCBench` (Zhou et al., 2026), which evaluates 440 identical desktop tasks under both interaction modes, a coding agent invoking pre-built command wrappers (`Codex + GPT-5.5`, 48.2%) trails a pure screen-clicking agent (`GPT-5.4`, 59.1%); on long-horizon `OSWorld 2.0` workflows, connecting a language model directly to a standard Linux shell completes only 20.37% of tasks. Why do models that excel at symbolic language struggle inside real computer environments?",
+        f"Automating everyday computer workflows—formatting documents, modeling spreadsheets, completing multi-step web forms, and reconciling records across desktop applications—requires translating natural-language goals into reliable state changes (Xie et al., 2024; Zhou et al., 2024; Yuan et al., 2026). Existing computer-use agents interact with software along two main paths: visual agents look at screen images and predict mouse clicks or keystrokes, whereas command and coding agents execute shell scripts or pre-written software tool wrappers. Because large language models are trained on discrete tokens, they are far more reliable at structured text comprehension and programmatic logic than at predicting continuous pixel coordinates (Nguyen et al., 2025; Song et al., 2025a). Yet an empirical paradox appears on realistic computer benchmarks: on `GCBench` (Zhou et al., 2026), which evaluates 440 identical desktop tasks under both interaction modes, a coding agent invoking pre-built command wrappers (`Codex + GPT-5.5`, 48.2%) trails a pure screen-clicking agent (`GPT-5.4`, 59.1%); on long-horizon `OSWorld 2.0` workflows, connecting an unadapted coding harness directly to a Linux shell completes only {v2_raw_b}% ({v2_raw_n}/108) of tasks. Why do models that excel at symbolic language struggle inside real computer environments?",
     )
     add_figure(
         doc,
         FIG_EN_DIR / "fig1_acl_overview.png",
-        "Figure 1: Human-centric environment limits and Zen symbolic-language adaptation. (a) Across 3,599 tasks, 99.25% are symbolically reducible (0.75% real-time visual), yet human-centric environments hide internal software states, dump verbose outputs/logs with conflicting program mechanisms, and omit task-anomaly signals. (b) Core benchmark results.",
+        "Figure 1: Human-centric environment limits and Zen symbolic-language adaptation. (a) Across 3,599 tasks, 99.25% have symbolically addressable target states (0.75% real-time visual), yet human-centric environments hide internal software states, dump verbose outputs/logs with conflicting program mechanisms, and omit task-anomaly signals. (b) Single-pass benchmark results.",
     )
     add_body_para(
         doc,
@@ -427,9 +462,9 @@ def build_english_docx() -> Path:
     )
     add_body_para(
         doc,
-        "• Auditing 3,599 tasks across 12 benchmarks, we show 99.25% are symbolically reducible (only 0.75% real-time visual) and trace symbolic agent failures in human-centric environments to three peer obstacles: unobservable internal software state, output-induced forgetting with program-mechanism mismatch, and undetected task anomalies.\n"
-        "• Tailored to the symbolic-language strengths of LLMs, we design Zen (Project–Anchor–Verify) over a fixed six-tool interface, adapting task environments in a closed loop without per-app skill bloat or grading-script access.\n"
-        "• Across isolated official graders, Zen lifts `OSWorld 2.0` full completion from 20.37% to 31.48% (p < 0.001; sub-goal score 61.85%), raises `OSWorld-Verified` from 37.85% to 77.80% (+11.96 pp over ACL 2026 `OS-Symphony`), reaches 66.14% (2x faster) on `GCBench`, and beats seven representative SOTA agent frameworks across controlled same-model and cross-model benchmarks.",
+        f"• Auditing 3,599 tasks across 12 benchmarks, we show 99.25% have symbolically addressable target states (only 0.75% real-time visual) and trace symbolic agent failures in human-centric environments to three peer obstacles: unobservable internal software state, output-induced forgetting with program-mechanism mismatch, and undetected task anomalies.\n"
+        f"• Tailored to the symbolic-language strengths of LLMs, we design Zen (Project–Anchor–Verify) over a fixed six-tool interface, adapting task environments in a closed loop without per-app skill bloat or grading-script access.\n"
+        f"• Across isolated official graders, single-pass Zen lifts `OSWorld 2.0` full completion from {v2_raw_b}% to {v2_k1_b}% (K=1) and {v2_k2_b}% (K=2, p = {v2_k2_p}; 27.78% on controlled `Sys36`), raises `OSWorld-Verified` from {osw_raw_361}% to {osw_zen_361}% (+{osw_gain_sym} pp over ACL 2026 `OS-Symphony`), reaches 66.14% on `GCBench`, and outperforms seven representative SOTA agent frameworks across controlled benchmarks.",
         left_indent_cm=0.45,
     )
 
@@ -471,14 +506,14 @@ def build_english_docx() -> Path:
     add_equation_para(doc, "C_g(s_T) = ∏_{j=1..M} c_j(s_T) ∈ {0, 1}.    (1)")
     add_body_para(
         doc,
-        "Equation (1) explains why long-horizon computer workflows are unforgiving: in suites such as `OSWorld 2.0`, M typically ranges from 15 to 35 sub-goals. Even 95% per-condition reliability decays to 0.95^25 ≈ 27.7% binary pass rate—one uncomputed spreadsheet cache, an accidental browser restart clearing form state, or one forgotten email detail zeroes out C_g(s_T).",
+        "Equation (1) explains why long-horizon computer workflows are unforgiving: in suites such as `OSWorld 2.0`, M typically ranges from 15 to 35 sub-goals. Under an illustrative independence assumption, even 95% per-condition reliability decays to 0.95^25 ≈ 27.7% binary pass rate—one uncomputed spreadsheet cache, an accidental browser restart clearing form state, or one forgotten email detail zeroes out C_g(s_T).",
     )
-    add_heading(doc, "Symbolic Reducibility and Three Formal Mismatches", level=3, allowed_bold_paragraphs=allowed_bold)
+    add_heading(doc, "Target-State Symbolic Addressability and Three Formal Mismatches", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "We define a task as symbolically reducible if all target predicates {c_j}_{j=1}^M depend solely on discrete structured substrates (s^fs, s^db, s^web) and static 2D layout geometry, without requiring continuous real-time visual control at frame intervals Δt < 100 ms. While 99.25% of public benchmark tasks satisfy this property (with 0.75% requiring real-time visual loops), five operational differences between human operators and language agents (Table 6 in Appendix A) induce three formal execution mismatches in unadapted environments:\n"
+        "We define a task as having a symbolically addressable target state if all target predicates {c_j}_{j=1}^M depend solely on discrete structured substrates (s^fs, s^db, s^web) and static 2D layout geometry, without requiring continuous real-time visual control at frame intervals Δt < 100 ms. While 99.25% of public benchmark tasks satisfy this property (with 0.75% requiring real-time visual loops, and 10 tasks gated on private external credentials retained in full denominators), five operational differences between human operators and language agents (Table 6 in Appendix A) induce three formal execution mismatches in unadapted environments:\n"
         "1. Unobservable internal application state: Let I_app(s) ∈ {0, 1} denote internal data invariants expected when target software loads s (intact template style inheritance, evaluated formula caches, merged database logs, live web session storage). Interactive human \"Save\" actions maintain I_app(s) = 1, whereas incomplete command wrappers (A_skill ⊊ S_g) or raw file scripts edit surface text without updating internal structures, leaving I_app(s_T) = 0.\n"
-        "2. Information forgetting and program-mechanism mismatch: Beyond context threshold τ_comp, rolling dialogue summarization f_sum drops exact task constraints K* across r compressions (P(K* ⊆ f_sum^(r)(h)) ≤ (1 - ε)^r), while stateless commands collide with single-instance locks and running programs p ∈ s_t^proc that overwrite edited disk files upon closing.\n"
+        "2. Information forgetting and program-mechanism mismatch: Past context thresholds, compacting long trajectories mixes exact task constraints K* (IDs, thresholds, paths) with noisy logs and risks dropping early rules, while stateless commands collide with single-instance locks and running programs p ∈ s_t^proc that overwrite edited disk files upon closing.\n"
         "3. Undetected task-level anomalies: Let e_T = 0 indicate a non-crashing command exit code. Without human visual inspection, P(C_g(s_T) = 0 | e_T = 0) remains high because crash-only environments emit zero warning on blank caches, draft forms, or missed rules.",
     )
 
@@ -500,7 +535,7 @@ def build_english_docx() -> Path:
     add_heading(doc, "(3) Persistent Browser Sessions and Restart-Free sessionStorage Sync", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Modern single-page web applications and browser settings pages embed controls inside nested component trees (Shadow DOMs) and hold multi-step form progress or login tokens in transient in-memory browser storage (`window.sessionStorage`), which vanishes if the browser restarts. Zen maintains a persistent background Chromium session: `obs web://active` traverses nested Shadow DOMs and same-origin frames to assign stable symbolic element references so `mut` re-locates controls across dynamic page re-renders and dismisses popups. Crucially, diffing Chromium's full on-disk `Preferences` JSON file mistakes routine background telemetry writes for external configuration edits, triggering a browser restart that wipes `sessionStorage`. Zen instead applies a user-settings filter F_user(·), recording baseline P_base = F_user(P_disk) at startup and checking ΔP = Diff(P_base, F_user(P_cur)) on `flush`. In over 99% of web turns ΔP = ∅, so `flush` performs no browser restart and keeps live `sessionStorage` intact (exporting and restoring storage via JavaScript only if ΔP ≠ ∅).",
+        "Modern single-page web applications and browser settings pages embed controls inside nested component trees (Shadow DOMs) and hold multi-step form progress or login tokens in transient in-memory browser storage (`window.sessionStorage`), which vanishes if the browser restarts. Zen maintains a persistent background Chromium session: `obs web://active` traverses nested Shadow DOMs and same-origin frames to assign stable symbolic element references so `mut` re-locates controls across dynamic page re-renders and dismisses popups. Crucially, diffing Chromium's full on-disk `Preferences` JSON file mistakes routine background telemetry writes for external configuration edits, triggering a browser restart that wipes `sessionStorage`. Zen instead applies a user-settings filter F_user(·), recording baseline P_base = F_user(P_disk) at startup and checking ΔP = Diff(P_base, F_user(P_cur)) on `flush`. Whenever ΔP = ∅, `flush` performs no browser restart and keeps live `sessionStorage` intact (exporting and restoring storage via JavaScript only if ΔP ≠ ∅).",
     )
     add_heading(doc, "(4) On-Demand Static Rendering with Coordinate Rulers", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
@@ -510,18 +545,18 @@ def build_english_docx() -> Path:
 
     add_heading(doc, "3.3  Step 2 (Anchor): Long-Horizon Retention and Program Lifecycle Alignment", level=2, allowed_bold_paragraphs=allowed_bold)
     add_body_para(doc, "Making internal state accessible is insufficient if the agent forgets early constraints over a 200-step trajectory or collides with running desktop software. Anchor combines three runtime safeguards:")
-    add_heading(doc, "(1) Compression-Preserved Task Fact Store", level=3, allowed_bold_paragraphs=allowed_bold)
+    add_heading(doc, "(1) Compaction-Preserved Task Fact Store", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "As the agent gathers exact details across local policy files, emails, and `ask_user` replies, it records confirmed constraints (account IDs, file paths, numerical thresholds, naming rules) via `pin_fact(key, value)` into an external key-value store K_t alongside checklist P_t. When prompt tokens reach τ_comp = 65,000, only older conversational turns h_old pass through lossy summarization f_sum, while K_t and P_t are re-injected verbatim:",
+        "As the agent gathers exact details across local policy files, emails, and `ask_user` replies, it records confirmed constraints (account IDs, file paths, numerical thresholds, naming rules) via `pin_fact(key, value)` into an external key-value store K_t alongside checklist P_t. When prompt tokens reach τ_tok = 65,000 or message count reaches N_msg = 72 (with >30 messages), older middle turns h_old are condensed into a deterministic action digest D(h_old) (up to 40 prior steps), while K_t, P_t, and modified file list W_files are re-injected verbatim before the latest 26 messages h_recent:",
     )
-    add_equation_para(doc, "h'_t = [h_sys, h_goal, ⟨K_t, P_t, W_files, f_sum(h_old)⟩] ⊕ h_recent,    (2)")
-    add_body_para(doc, "where W_files lists modified file paths and h_recent preserves recent turns, keeping confirmed requirements intact across repeated compressions.")
+    add_equation_para(doc, "h'_t = [h_sys, h_goal, ⟨K_t, P_t, W_files, D(h_old)⟩] ⊕ h_recent,    (2)")
+    add_body_para(doc, "keeping confirmed requirements intact across repeated context compactions.")
 
-    add_heading(doc, "(2) Paged Output Quotas and Stale Log Pruning", level=3, allowed_bold_paragraphs=allowed_bold)
+    add_heading(doc, "(2) Bounded Output Quotas and Stale Log Pruning", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "To prevent verbose command outputs and diagnostic logs from overwhelming the context window, single tool outputs are capped at B_max = 12,000 characters (with overflow stored in an indexed page buffer for line-range lookup). Before each turn, Zen retains only the latest F = 3 rendered images and folds raw outputs older than W = 18 steps into compact head/tail digests, cutting cumulative token consumption by roughly 60% on 300-step tasks.",
+        "To prevent verbose command outputs and diagnostic logs from overwhelming the context window, single tool outputs are capped at B_max = 12,000 characters (retaining 6,000-character head and tail segments, with paginated inspection available via `zen_ctl`). Before each turn, Zen retains only the latest F = 3 rendered images and folds raw tool outputs older than the latest W = 18 tool messages into compact head/tail previews.",
     )
     add_heading(doc, "(3) Out-of-Workspace Snapshots and Process/Database Sync", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
@@ -537,14 +572,14 @@ def build_english_docx() -> Path:
             "Output: Verified terminal container state s_T*",
             "1. Record browser filter baseline P_base <- F_user(P_disk); set K_eff <- 1 if shared web backend detected, else K",
             "2. For each isolated workspace container k in {1, ..., K_eff}:",
-            "3.   Initialize fact store K_0^(k) <- empty, checklist P_0^(k) <- empty, context h_1^(k)",
+            "3.   Initialize fact store K_0^(k) <- empty, checklist P_0^(k) <- empty, initial workspace summary, context h_1^(k)",
             "4.   For t = 1 ... T_max while time remains:",
-            "5.     Prune outputs older than W = 18 steps (keep F = 3 images); if |h_t^(k)| > τ_comp, compress via Eq. (2) preserving K_t^(k)",
+            "5.     Prune outputs older than W = 18 tool steps (keep F = 3 images); if tokens >= 65K or msgs >= 72, compact via Eq. (2)",
             "6.     Sample tool actions A_t; if A_t is empty (proposes finish):",
-            "7.       Run anomaly check r_W <- W(s_t^(k)) and fresh audit; if clean then exit loop, else append diagnostics and continue",
+            "7.       Run anomaly check r_W <- W(s_t^(k)) and fresh exit audit; if clean then exit loop, else append diagnostics and continue",
             "8.     Execute A_t via Project/Anchor substrates (style sync, isolated formula recalc, AcroForm bind, WAL sync, `tx`, update K_t^(k))",
-            "9. If K_eff >= 2 (or structural alerts remain): launch clean verifier across {s_T^(k)} with clarification union Q_∪ = ∪_k Q^(k)",
-            "10. Hide final submission for 3 turns; run Python `assert` and ruler checks; select/repair best container k* and re-verify",
+            "9. If K_eff >= 2 (or guarded alerts trigger): launch clean verifier across {s_T^(k)} with clarification union Q_∪ = ∪_k Q^(k)",
+            "10. Hide final submission for 3 turns (at K_eff >= 2); run Python `assert` and ruler checks; select/repair best container k*",
             "11. Run restart-free browser sync; return s_T^(k*)",
         ],
         allowed_bold,
@@ -560,36 +595,36 @@ def build_english_docx() -> Path:
     add_heading(doc, "(2) Clean-Context Requirement Audit and Multi-Container Synthesis", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "At single-container K = 1 (where K is the number of isolated workspace containers run per task), W(s_T) pairs with a single-turn fresh-context audit (triggering snapshot-guarded post-rollout repair only if structural alerts remain). At K ≥ 2 (setting K_eff = 1 automatically on shared single-instance web servers), an independent verifier stripped of prior trial-and-error dialogue hides final submission for 3 turns, runs a Python `assert` script against live deliverables, merges simulated-user clarifications Q_∪ = ∪_k Q^(k), and repairs the cleanest container k*.",
+        "At single-container K = 1 (where K is the number of isolated workspace containers run per task), W(s_T) pairs with a prompt-level fresh-context exit audit (triggering snapshot-guarded post-rollout repair only when alerts or timeouts occur in our guarded K = 1 mode). At K ≥ 2 (setting K_eff = 1 automatically on shared single-instance web servers), an independent verifier stripped of prior trial-and-error dialogue hides the submission tool for the first 3 turns, runs a Python `assert` script against live deliverables, merges simulated-user clarifications Q_∪ = ∪_k Q^(k), and repairs the cleanest container k*.",
     )
-    add_heading(doc, "3.5  Runtime Implementation and Closed-Source Harness Boundary", level=2, allowed_bold_paragraphs=allowed_bold)
+    add_heading(doc, "3.5  Runtime Implementation and Tested Outer-Tool Boundary", level=2, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Zen is model-agnostic and implemented end-to-end on the open-source `DeepSeek-Harness` runtime (frozen `DSH-Zen v1.0.0`). Because commercial coding agents (`OpenAI Codex CLI`, `Anthropic Claude Code`) ship as closed-source binaries, they allow mounting Step 1's outer `zen_ctl` commands via workspace docs, but lock internal context-compression hooks for Step 2 (`Anchor`) and pre-exit hooks for Step 3 (`Verify`)—a boundary we test directly in Section 6.1.",
+        "Zen is model-agnostic and implemented end-to-end on the open-source `DeepSeek-Harness` runtime. Closed-source CLI binaries (`OpenAI Codex CLI v0.163.0`, `Anthropic Claude Code v2.1.332`) support exposing Step 1's `zen_ctl` commands via workspace instruction files (`AGENTS.md`/`CLAUDE.md`), allowing us to test outer tool access without inner `Anchor` or `Verify` runtime hooks (Section 6.1).",
     )
 
     # 4. Experimental Setup
     add_heading(doc, "4  Experimental Setup", level=1, allowed_bold_paragraphs=allowed_bold)
-    add_heading(doc, "Benchmarks and Unbiased Controlled Subsets", level=3, allowed_bold_paragraphs=allowed_bold)
+    add_heading(doc, "Benchmarks and Deterministic Controlled Subsets", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
         "We evaluate across three primary suites probing long-horizon workflows and cross-modal bottlenecks, plus four external office suites: "
         "(1) `OSWorld 2.0` (108 multi-app desktop/web workflows with 15–35 checkpoints, interactive `ask_user` clarification, and infeasible-task detection; Binary full pass and Partial sub-goal scores; Yuan et al., 2026) and `OSWorld-Verified` (369 full / 361 standard tasks across 10 domains excluding 8 tasks blocked on external Google Drive OAuth accounts; Xie et al., 2024); "
         "(2) `GCBench / GUI-vs-CLI` (440 matched tasks across 18 desktop apps and 12 workflows; Zhou et al., 2026); and "
         "(3) four external suites tested zero-shot without modifying Zen: `OfficeBench` (300; Wang et al., 2024b), `OfficeWorld` (180), `SpreadsheetBench Verified` (400; Ma et al., 2024), and `OpenComputer` (900). "
-        "To compare eight agent architectures under identical API budgets with zero cherry-picking, we construct two deterministic subsets: `OSWorld-Verified-50` (the alphabetically first 5 executable UUIDs per domain across all 10 domains, N = 50, 600 s cap) and `OSWorld-2.0-Sys36` (exact 1-in-3 systematic sample `003, 006, ..., 108`, N = 36, retaining 2 real-time visual tasks `033, 048` scored as 0.0, 1,800 s cap).",
+        "To compare eight agent architectures under identical API budgets with zero cherry-picking, we construct two deterministic subsets: `OSWorld-Verified-50` (the first 5 eligible tasks in official catalog order per domain across all 10 domains, N = 50, 600 s cap) and `OSWorld-2.0-Sys36` (exact 1-in-3 systematic sample `003, 006, ..., 108`, N = 36, 1,800 s cap; GPU-OpenGL/WebGL tasks `033` [MuJoCo 3D teleoperation] and `048` [WebGL arcade game] are retained as 0.0 across all CPU-only container arms, so multiplying by 36/34 yields N = 34 executable rates).",
     )
     add_heading(doc, "Controlled Models, Container Decontamination, and Statistical Tests", level=3, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Controlled runs share the exact same general-purpose multimodal reasoning model `HY4` accessed via a unified API (plus a lighter companion model `HY3` from the same family for cross-backbone scaling, while keeping the simulated user and isolated benchmark judge pinned to `HY4`). We test seven external SOTA agent frameworks inside decontaminated containers (physically purging all Zen binaries, daemons, and documentation prior to baseline execution): `OSWorld-ScreenAgent` (pure `pyautogui` GUI; Xie et al., 2024), `OS-Symphony / Agent-S2` (40 visual reflection/OCR turns with 12-step `CodeAgent` delegates; Yang et al., 2026a; Agashe et al., 2025), `StateAct` (code-first state actions with fresh-context GUI/web subagents and narration-blind finish gate; Yang et al., 2026b), `OpenHands CodeAct` (Wang et al., 2025a), `mini-SWE-agent` (Yang et al., 2024), `OpenAI Codex CLI` (`v0.163.0`), and `Anthropic Claude Code` (`v2.1.332`; 80/180 main-turn caps). All runs enforce unmodified official graders (with symmetric infeasible-task signaling) and full denominators (scoring the 0.75% real-time visual tasks and external account tasks as 0.0), reporting 10,000-resample bootstrap 95% CIs, exact two-sided paired McNemar p-values (for binary completion), and 50,000-draw paired permutation p-values (for continuous partial scores).",
+        "Controlled runs share the exact same general-purpose multimodal reasoning model `HY4` accessed via a unified API (plus lighter companion model `HY3` from the same family for cross-backbone scaling, while keeping the simulated user and isolated benchmark judge pinned to `HY4`). We test seven external SOTA agent frameworks inside decontaminated containers (physically purging all Zen binaries, daemons, and documentation prior to Turn 1): `OSWorld-ScreenAgent` (40-turn pure `pyautogui` GUI; Xie et al., 2024), `OS-Symphony / Agent-S2` (40 visual reflection/OCR turns with 12-step `CodeAgent` delegates; Yang et al., 2026a; Agashe et al., 2025), `StateAct` (code-first state actions with fresh-context GUI/web subagents and narration-blind finish gate; Yang et al., 2026b), `OpenHands CodeAct` (Wang et al., 2025a), `mini-SWE-agent` (Yang et al., 2024), `OpenAI Codex CLI` (`v0.163.0`), and `Anthropic Claude Code` (`v2.1.332`; 80/180 main-turn caps). All runs enforce unmodified official graders (passed iff C_g = 1, with symmetric infeasible-task signaling) and full denominators, reporting 10,000-resample bootstrap 95% CIs (for arm scores and paired differences), exact two-sided paired McNemar p-values, 50,000-draw paired permutation p-values, and step-down Holm-Bonferroni multiplicity notes.",
     )
 
     # 5. Main Results
     add_heading(doc, "5  Main Results", level=1, allowed_bold_paragraphs=allowed_bold)
     add_booktabs_table(
         doc,
-        "Table 1: Full-denominator results on OSWorld-Verified (361 standard / 369 full including 8 OAuth tasks) and OSWorld 2.0 (all 108 tasks: Bin. = full completion, Part. = sub-goal score). *Proprietary leaderboard entries without peer-reviewed agent papers (grader-evolved DarwinX [Zhang et al., 2026b] reaches 44.44% using native benchmark graders as evolutionary fitness). Zen reaches 31.48% (34/108) binary accuracy (p = 9.2e-4 vs. Raw Shell; 33.66% / 66.14% on 101 executable tasks).",
+        f"Table 1: Single-pass full-denominator results on OSWorld-Verified (361 official / 369 full including 8 OAuth tasks) and OSWorld 2.0 (all 108 tasks: Bin. = full completion, Part. = sub-goal score). *Proprietary leaderboard entries without peer-reviewed agent papers (grader-evolved DarwinX [Zhang et al., 2026b] reaches 44.44% using native benchmark graders as evolutionary fitness). †OSWorld 2.0 runs 100% pure HY4 (p = {v2_k1_p} at K=1 and p = {v2_k2_p} at K=2 vs. Unadapted Shell); the multi-day 369-task OSWorld-Verified archive triggered gateway fallback on 69 episodes (100% pure-HY4 controlled comparison in Table 2).",
         ["System / Agent Framework", "Environment Interaction Mode", "Foundation Model", "OSWorld-Ver. (%)", "OSW 2.0 Bin. (%)", "OSW 2.0 Part. (%)"],
         [
             ["OSWorld-MCP (Jia et al., 2026)", "Screen GUI + 158 Manual App Tools (ICLR'26)", "Claude-4-Sonnet", "49.50", "—", "—"],
@@ -600,59 +635,60 @@ def build_english_docx() -> Path:
             ["Claude Opus 4.8 (OSW 2.0 Paper Best)", "Human-Centric Screen Pixels", "Claude Opus 4.8", "77.30", "20.60", "54.80"],
             ["StateAct (Yang et al., 2026b)", "Code-First + GUI/Web Subagents + Finish Gate", "Claude Opus 4.8", "78.40", "26.90", "61.60"],
             ["MiniMax M3.1 / GPT-5.6 Sol (Leaderboard)", "End-to-End Screen GUI (v26.08)", "M3.1 / GPT-5.6", "75.19 / —", "26.85 / 27.34", "62.01 / 62.72"],
-            ["Claude Opus 5 (Leaderboard v26.08.08)", "End-to-End Screen GUI", "Claude Opus 5", "—", "31.43", "68.31"],
-            ["Seed1.8 / Claude Opus 5 max (v2.1)*", "Proprietary Frontier GUI + Extended Thinking", "Seed1.8 / Opus 5", "— / 83.39", "31.90 / 44.33", "— / 77.67"],
-            ["Unadapted Shell (Same-Model Raw)", "Standard Interactive Linux Shell", "HY4", "37.85 (37.85)", "20.37 (22/108)", "44.88"],
-            ["Zen (Ours, Frozen v1.0.0)", "Project–Anchor–Verify Closed-Loop Agent", "HY4 / HY3", "77.80 (76.11)", "31.48 (34/108)", "57.15 / 61.85"],
+            ["Claude Opus 5 / Opus 5 max (v2.1)*", "Frontier Screen GUI / Extended Thinking", "Claude Opus 5", "— / 83.39", "31.43 / 44.33", "68.31 / 77.67"],
+            ["Unadapted Shell (DeepSeek-Harness)", "Standard Interactive Linux Shell", "HY4", f"{osw_raw_361} ({osw_raw_369})", f"{v2_raw_b} ({v2_raw_n}/108)", v2_raw_m],
+            ["Zen (K=1, Project+Anchor, Ours)", "Single-Container Symbolic Substrate", "HY4", "—", f"{v2_k1_b} ({v2_k1_n}/108)", v2_k1_m],
+            ["Zen (K=2, Two-Track PAV, Ours)", "Project–Anchor–Verify Closed-Loop Agent", "HY4†", f"{osw_zen_361} ({osw_zen_369})†", f"{v2_k2_b} ({v2_k2_n}/108)", v2_k2_m],
         ],
         allowed_bold,
-        shade_rows={11},
+        shade_rows={10, 11},
         font_pt=8.0,
     )
     add_figure(
         doc,
         FIG_EN_DIR / "fig3_acl_main_results.png",
-        "Figure 3: Core computer-use benchmark results. (a) `OSWorld 2.0` (108 tasks) binary full completion and partial sub-goal scores across peer-reviewed and leaderboard systems. (b) `GCBench / GUI-vs-CLI` (440 tasks, 12 workflows): unpatched Zen (66.14%) beats both Skill CLI (48.2%) and Screen GUI `GPT-5.4` (59.1%), exceeding grader-patched skills on `Doc.`, `Sheet.`, `Slide.`, `Gra.`, `Comm.`, and `Web`.",
+        "Figure 3: Core computer-use benchmark results. (a) `OSWorld 2.0` (108 tasks) single-pass binary full completion and partial sub-goal scores across peer-reviewed and leaderboard systems. (b) `GCBench / GUI-vs-CLI` (440 tasks, 12 workflows): unpatched Zen (66.14%) beats both Skill CLI (48.2%) and Screen GUI `GPT-5.4` (59.1%), exceeding grader-patched skills on `Doc.`, `Sheet.`, `Slide.`, `Gra.`, `Comm.`, and `Web`.",
     )
     add_heading(doc, "5.1  Full-Benchmark Results: OSWorld 2.0 and OSWorld-Verified", level=2, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Table 1 and Figure 3a situate Zen against both an unadapted shell on the same model and published or leaderboard systems using proprietary frontier models. Holding the foundation model fixed, Zen lifts `OSWorld 2.0` (108 tasks) binary accuracy over unadapted shell execution from 20.37% (22/108) to 31.48% (34/108) (+11.11 pp, +54.5% relative; exact paired McNemar p = 9.2e-4, 95% CI [22.2%, 40.7%]) and raises partial sub-goal completion from 44.88% to 57.15% (p = 2.4e-4) and 61.85% (p < 1e-4), while lifting `OSWorld-Verified` from 37.85% to 77.80% on the official 361-task split (76.11% across all 369 tasks). Compared with published systems, Zen exceeds ACL 2026 `OS-Symphony` (65.84% w/ `GPT-5 + UI-TARS`) by +11.96 pp, ICLR 2026 `OSWorld-MCP` (49.50%) by +28.30 pp, `Agent S3` (72.58%), and `GPT-5.4` (75.00%) on `OSWorld-Verified`; on `OSWorld 2.0`, Zen surpasses `Claude Opus 4.8` screen use (20.60%) by +10.88 pp, code-first `StateAct + Claude Opus 4.8` (26.90%) by +4.58 pp, and `GPT-5.6 Sol` (27.34%), matching `Claude Opus 5 (v26.08.08)` (31.43%) and `Seed1.8` (31.90%) while trailing only extended-thinking `Claude Opus 5 max` (44.33%).",
+        f"Table 1 and Figure 3a situate single-pass Zen archives against unadapted `DeepSeek-Harness` on the same model and published or leaderboard systems using proprietary frontier models. Holding `HY4` fixed on 108-task `OSWorld 2.0`, Zen lifts binary completion from {v2_raw_b}% ({v2_raw_n}/108; partial {v2_raw_m}%) to {v2_k1_b}% ({v2_k1_n}/108; partial {v2_k1_m}%, two-sided McNemar p = {v2_k1_p}) at K=1 and {v2_k2_b}% ({v2_k2_n}/108, 95% CI [{v2_k2_ci_lo:.2f}%, {v2_k2_ci_hi:.2f}%]; partial {v2_k2_m}%, p = {v2_k2_p}) at K=2, while lifting `OSWorld-Verified` from {osw_raw_361}% ({osw_raw_369}% full, 12 runtime errors scored 0) to {osw_zen_361}% on the official 361-task split ({osw_zen_369}% across all 369 tasks; score sum {osw_zen_sum}). Compared with published systems, Zen exceeds ACL 2026 `OS-Symphony` (65.84% w/ `GPT-5 + UI-TARS`) by +{osw_gain_sym} pp, ICLR 2026 `OSWorld-MCP` (49.50%) by +{osw_gain_mcp} pp, `Agent S3` (72.58%), and `GPT-5.4` (75.00%) on `OSWorld-Verified`, and surpasses the `OSWorld 2.0` paper's highest screen baseline `Claude Opus 4.8` (20.60% binary) using pure `HY4`.",
     )
 
     add_heading(doc, "5.2  Decontaminated Same-Backbone SOTA-Agent Comparison", level=2, allowed_bold_paragraphs=allowed_bold)
     add_booktabs_table(
         doc,
-        f"Table 2: Decontaminated head-to-head comparison with all agents fixed to HY4 on OSWorld-Verified-50 (N = 50, K = 1) and OSWorld-2.0-Sys36 (N = 36). §Guarded thread-tracked actor+verifier run achieves {zk1g_v50_b} / {zk1g_v50_m}% at {zk1g_v50_t} total tokens; on Sys36, K = 1 reports A2 (Project+Anchor, zero verifier calls; single- vs. two-container Verify in Table 5); ‡K = 2 runs two 3.11M-token rollout tracks plus ~0.5M synthesis tokens (~6.7M total). Paired p reports exact McNemar binary p vs. Zen (†partial permutation p on close binary ties).",
-        ["Agent Framework (Fixed HY4)", "Paradigm / Venue", "Ver-50 Bin.", "Ver-50 Mean", "Ver-50 Tok", "Sys36 Bin.", "Sys36 Part.", "Sys36 Tok", "Paired p (Ver50 / Sys36)"],
+        f"Table 2: Decontaminated head-to-head comparison with all agents fixed to HY4 on OSWorld-Verified-50 (N = 50) and OSWorld-2.0-Sys36 (N = 36). Every row uses the identical configuration across columns; A2 and A3b log 100% of actor+verifier tokens (‡A3c logs 3.11M winning-track tokens, ~6.7M across 2 tracks + verifier; zeroing actor-timeout runs gives 25.00% [9/36] / 45.28%). Paired p reports two-sided McNemar p vs. A2 (†partial permutation p).",
+        ["Agent Framework (Fixed HY4)", "Paradigm / Venue", "Ver-50 Bin.", "Ver-50 Mean", "Ver-50 Tok", "Sys36 Bin.", "Sys36 Part.", "Sys36 Tok", "Paired p vs. A2 (V50 / S36)"],
         [
-            ["OS-Symphony / Agent-S2", "GUI + Reflect + Code (ACL'26)", "42.00 (21/50)", "42.00", "366.9K", "0.00 (0/36)", "0.63", "1.06M", "6.0e-6 / 0.0020"],
-            ["OpenHands CodeAct", "Bash + IPython + Editor (ICLR'25)", "42.00 (21/50)", "42.00", "1,481.9K", "0.00 (0/36)", "3.23", "12.39M", "6.0e-6 / 0.0020"],
-            ["OSWorld-ScreenAgent", "Pure pyautogui GUI (NeurIPS'24)", "48.00 (24/50)", "48.00", "309.3K", "0.00 (0/36)", "0.47", "0.46M", "1.2e-4 / 0.0020"],
-            ["mini-SWE-agent", "Stateless Subshell Loop (NeurIPS'24)", "74.00 (37/50)", "76.85", "644.4K", "8.33 (3/36)", "42.51", "4.90M", "0.2266 / 0.0156"],
-            ["OpenAI Codex CLI (v0.163.0)", "Commercial Coding CLI (Sanitized)", "64.00 (32/50)", "66.85", "757.8K", "25.00 (9/36)", "47.18", "3.33M", "0.0213 / 0.4453†"],
-            ["Anthropic Claude Code (v2.1.332)", "Commercial Coding CLI (Sanitized)", "76.00 (38/50)", "78.84", "780.2K", "19.44 (7/36)", "49.16", "4.60M", "0.2188 / 0.2500"],
+            ["OS-Symphony / Agent-S2", "GUI + Reflect + Code (ACL'26)", "42.00 (21/50)", "42.00", "366.9K", "0.00 (0/36)", "0.63", "1.06M", "<1e-4 / 0.0078"],
+            ["OpenHands CodeAct", "Bash + IPython + Editor (ICLR'25)", "42.00 (21/50)", "42.00", "1,481.9K", "0.00 (0/36)", "3.23", "12.39M", "<1e-4 / 0.0078"],
+            ["OSWorld-ScreenAgent", "Pure pyautogui GUI (NeurIPS'24)", "48.00 (24/50)", "48.00", "309.3K", "0.00 (0/36)", "0.47", "0.46M", "<1e-3 / 0.0078"],
+            ["mini-SWE-agent", "Stateless Subshell Loop (NeurIPS'24)", "74.00 (37/50)", "76.85", "644.4K", "8.33 (3/36)", "42.51", "4.90M", "0.4531 / 0.0625"],
+            ["OpenAI Codex CLI (v0.163.0)", "Commercial Coding CLI (Sanitized)", "64.00 (32/50)", "66.85", "757.8K", "25.00 (9/36)", "47.18", "3.33M", "0.0490 / 0.4453†"],
+            ["Anthropic Claude Code (v2.1.332)", "Commercial Coding CLI (Sanitized)", "76.00 (38/50)", "78.84", "780.2K", "19.44 (7/36)", "49.16", "4.60M", "0.5078 / 0.5313†"],
             ["StateAct (Yang et al., 2026b)", "Code-First + Subagents + Gate ('26)", sa_v50_b, sa_v50_m, sa_v50_t, sa_s36_b, sa_s36_m, sa_s36_t, sa_p_str],
-            ["Zen (K=1, Single-Container)", "Closed-Loop / Substrate, Equal Budget", zk1_v50_b, zk1_v50_m, f"{zk1_v50_t}§", za2_s36_b, za2_s36_m, za2_s36_t, "— (Ref. K=1)"],
-            ["Zen (K=2, Two-Track Synthesis)", "Parallel PAV + Clean Verify (Ours)", "— (K=1: 84.00)", "—", "—", "27.78 (10/36)", "53.16", "3.11M/trk‡", "— (Ref. K=2)"],
+            ["Zen (K=1, Project+Anchor A2)", "Single-Container Substrate, Equal Cap", za2_v50_b, za2_v50_m, za2_v50_t, za2_s36_b, za2_s36_m, za2_s36_t, "— (Ref. A2)"],
+            ["Zen (K=1, Guarded PAV A3b)", "Single-Container Full PAV (All Tok.)", zk1g_v50_b, zk1g_v50_m, zk1g_v50_t, zk1g_s36_b, zk1g_s36_m, zk1g_s36_t, "— (Full K=1)"],
+            ["Zen (K=2, Two-Track PAV A3c)", "Parallel PAV + Clean Verify (Ours)", f"— (A3a: {zk1_v50_b})", "—", "—", "27.78 (10/36)", "53.16", "3.11M/trk‡", "— (Multi-Track)"],
         ],
         allowed_bold,
-        shade_rows={7, 8},
-        font_pt=7.6,
+        shade_rows={7, 8, 9},
+        font_pt=7.5,
     )
     add_body_para(
         doc,
-        f"Because leaderboard entries in Table 1 pair different agent scaffolds with different proprietary models, aggregate rankings alone cannot separate environment-adaptation quality from model scale. Table 2 and Figure 4a hold the backbone strictly fixed to `HY4` inside sanitized containers across all seven external frameworks: "
-        f"(1) Visual and GUI-hybrid frameworks fail to sustain hundred-step conjunctive workflows without specialized proprietary GUI grounding: on `OSWorld-Verified-50`, pure-GUI `ScreenAgent` (48.00%) and hybrid `OS-Symphony / Agent-S2` (42.00%) trail single-container Zen (p <= 1.2e-4), and on 15–35 checkpoint `OSWorld-2.0-Sys36` both drop to 0.00% binary (p = 0.0020). "
-        f"(2) Unadapted coding terminals and ad-hoc code-first delegates degrade under hidden app state and log flooding: `mini-SWE-agent` drops from 74.00% on short `Ver-50` tasks to 8.33% binary (p = 0.0156) on `Sys36`, while `OpenHands CodeAct` accumulates 12.39M unpruned tokens per task (0.00% binary / 3.23% partial). Code-first `StateAct` matches Zen on short `Ver-50` tasks ({sa_v50_b} at {sa_v50_t} tokens) yet drops to {sa_s36_m}% partial ({sa_s36_b} binary) on long-horizon `Sys36`—significantly below single-container Zen (52.28%, +8.95 pp, paired permutation p = 0.0283) and K=2 Zen (53.16%, p = 0.0506)—as ad-hoc scripts and read-only prompt gates miss style, formula-cache, and `sessionStorage` synchronization as well as compression-preserved fact retention. "
-        f"(3) Zen leads across both suites and token budgets: on `OSWorld-Verified-50`, single-container Zen (K=1) reaches {zk1_v50_b} binary (scoring 100% on `Calc`, `Writer`, `OS`, `VLC`, and `VS Code`; Appendix B) with 17%–71% fewer tokens than coding CLIs and `StateAct`; on `OSWorld-2.0-Sys36`, Zen achieves {za2_s36_b} binary / {za2_s36_m}% partial at single-container K=1 ({za2_s36_t} tokens) and 27.78% binary / 53.16% partial at K=2.",
+        f"Because leaderboard entries in Table 1 pair different agent scaffolds with different proprietary models, aggregate rankings alone cannot separate environment-adaptation quality from model scale. Table 2 and Figure 4a hold the backbone strictly fixed to `HY4` inside sanitized containers across all seven external frameworks with identical configurations across columns: "
+        f"(1) Visual and GUI-hybrid frameworks fail to sustain hundred-step conjunctive workflows without specialized proprietary GUI grounding: on `OSWorld-Verified-50`, pure-GUI `ScreenAgent` (48.00%) and hybrid `OS-Symphony / Agent-S2` (42.00%) trail single-container Zen (p < 1e-3, surviving Holm adjustment across all 8 baselines), and on 15–35 checkpoint `OSWorld-2.0-Sys36` both drop to 0.00% binary (p = 0.0078 vs. `A2`, p = 0.0020 vs. `A3c`). "
+        f"(2) Unadapted coding terminals and ad-hoc code-first delegates degrade under hidden app state and log flooding: `mini-SWE-agent` drops from 74.00% on short `Ver-50` tasks to 8.33% binary on `Sys36`, while `OpenHands CodeAct` accumulates 12.39M unpruned tokens per task (0.00% binary / 3.23% partial). Code-first `StateAct` matches Zen on short `Ver-50` tasks ({sa_v50_b} at {sa_v50_t} tokens) yet drops to {sa_s36_m}% partial ({sa_s36_b} binary) on long-horizon `Sys36`—below equal-budget single-container `A2` (52.28%, +8.95 pp, paired 95% CI {zen_vs_sa_ci} pp, unadjusted p = 0.0283; exploratory under 8-arm Holm adjustment) and K=2 `A3c` (27.78% / 53.16%, p = 0.0506). "
+        f"(3) Zen leads across both suites and token budgets: on `OSWorld-Verified-50`, single-container Zen reaches {za2_v50_b} (`A2`) to {zk1_v50_b} (`A3a`) with 17%–70% fewer tokens than coding CLIs and `StateAct`; on `OSWorld-2.0-Sys36`, Zen achieves {za2_s36_b} binary / {za2_s36_m}% partial at single-container K=1 (`A2`, {za2_s36_t} tokens) and 27.78% binary / 53.16% partial at K=2 (`A3c`).",
     )
 
     add_heading(doc, "5.3  Resolving the GCBench Paradox and External Generalization", level=2, allowed_bold_paragraphs=allowed_bold)
     add_booktabs_table(
         doc,
-        "Table 3: Per-workflow full pass rates (%) and mean task latency on GCBench / GUI-vs-CLI (440 matched tasks across 12 workflows). Baselines from Zhou et al. (2026); *Patched Skill denotes a non-blind diagnostic upper bound manually patched against grading scripts. Unpatched Zen passes 291/440 tasks (66.14%, 95% CI [61.6%, 70.5%]).",
-        ["System (Modality)", "All", "Time(s)", "Vis.", "Aud.", "Know.", "CAD.", "Gra.", "Doc.", "Vid.", "Sheet.", "Slide.", "Comm.", "Game", "Web"],
+        "Table 3: Per-workflow full pass rates (%) on GCBench / GUI-vs-CLI (440 matched tasks across 12 workflows, 0 runtime errors). Baselines and §reference latencies from Zhou et al. (2026) (different API/host setup); *Patched Skill denotes a non-blind diagnostic upper bound manually patched against grading scripts. Single-container Zen (K=1 Project+Anchor, HY4) passes 291/440 tasks (66.14%, 95% CI [61.6%, 70.5%]).",
+        ["System (Modality)", "All", "Time(s)§", "Vis.", "Aud.", "Know.", "CAD.", "Gra.", "Doc.", "Vid.", "Sheet.", "Slide.", "Comm.", "Game", "Web"],
         [
             ["Sonnet 4.6 (Screen GUI)", "49.1", "448.1", "33.3", "59.2", "38.8", "34.7", "43.9", "41.0", "55.3", "52.8", "68.8", "60.0", "73.7", "82.4"],
             ["Opus 4.7 (Screen GUI)", "55.9", "454.8", "41.2", "65.3", "46.9", "40.8", "48.8", "48.7", "60.5", "55.6", "75.0", "70.0", "84.2", "88.2"],
@@ -660,7 +696,7 @@ def build_english_docx() -> Path:
             ["Claude Code Opus 4.7 (Skill)", "24.3", "—", "27.5", "18.4", "10.2", "30.6", "4.9", "33.3", "28.9", "25.0", "21.9", "35.0", "57.9", "17.6"],
             ["Codex GPT-5.5 (Best Skill)", "48.2", "362.0", "54.9", "42.9", "22.4", "67.3", "9.8", "64.1", "60.5", "47.2", "46.9", "50.0", "100.0", "35.3"],
             ["Patched Skill (Grader Bound)*", "69.3*", "—", "66.7", "81.6", "81.6", "73.5", "48.8", "56.4", "86.8", "41.7", "65.6", "95.0", "100.0", "35.3"],
-            ["Zen (Ours, Unpatched)", "66.1", "227.9", "60.8", "44.9", "53.1", "67.3", "75.6", "82.1", "55.3", "58.3", "78.1", "100.0", "94.7", "64.7"],
+            ["Zen (K=1 Project+Anchor, HY4)", "66.1", "227.9", "60.8", "44.9", "53.1", "67.3", "75.6", "82.1", "55.3", "58.3", "78.1", "100.0", "94.7", "64.7"],
         ],
         allowed_bold,
         shade_rows={6},
@@ -668,25 +704,25 @@ def build_english_docx() -> Path:
     )
     add_body_para(
         doc,
-        "Returning to the paradox raised in Section 1, Table 3 and Figure 3b show why static command wrappers lagged behind screen agents on `GCBench`. Without touching any grading code, Zen achieves 66.14% (291/440) full pass rate (95% CI [61.59%, 70.45%], beating both screen `GPT-5.4` at 59.1% and skill `Codex GPT-5.5` at 48.2%) while halving execution time (227.9 s vs. 455.8 s). Even when Zhou et al. (2026) manually patched wrappers using grading scripts (69.3%* bound), static schemas lagged on workflows with rich internal application state (`Doc.` 56.4%, `Sheet.` 41.7%, `Slide.` 65.6%, `Gra.` 48.8%, `Web` 35.3%), whereas unpatched Zen surpasses that bound across Documents (82.1%), Spreadsheets (58.3%), Presentations (78.1%), Graphics (75.6%), Communication (100.0%), and Web (64.7%).",
+        "Returning to the paradox raised in Section 1, Table 3 and Figure 3b show why static command wrappers lagged behind screen agents on `GCBench`. Without touching any grading code, single-container Zen (`K=1 Project+Anchor` on pure `HY4`) achieves 66.14% (291/440) full pass rate (95% CI [61.59%, 70.45%], beating both screen `GPT-5.4` at 59.1% and skill `Codex GPT-5.5` at 48.2%). Even when Zhou et al. (2026) manually patched wrappers using grading scripts (69.3%* bound), static schemas lagged on workflows with rich internal application state (`Doc.` 56.4%, `Sheet.` 41.7%, `Slide.` 65.6%, `Gra.` 48.8%, `Web` 35.3%), whereas unpatched Zen surpasses that bound across Documents (82.1%), Spreadsheets (58.3%), Presentations (78.1%), Graphics (75.6%), Communication (100.0%), and Web (64.7%).",
     )
 
     add_booktabs_table(
         doc,
-        "Table 4: Zero-modification generalization across four external office and desktop benchmarks (full denominators).",
-        ["Benchmark", "Tasks", "Public Baseline", "Zen (Ours)"],
+        "Table 4: Single-container (K=1 Project+Anchor, pure HY4) generalization across four external office and desktop benchmarks (full denominators; †retains 1 runtime error on OfficeBench, 16 upstream corrupt ZIPs + 1 error on OfficeWorld [80.98% on 163 valid], and 4 init errors on OpenComputer scored as 0.0).",
+        ["Benchmark", "Tasks", "Public Baseline", "Zen (K=1, HY4)"],
         [
-            ["OfficeBench", "300", "GPT-4o Agent: 47.0%", "62.67% (+15.7)"],
-            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (+25.2)"],
-            ["SpreadsheetBench", "400", "ReAct: 45.5 / v2: 70.0%", "72.50% (+27.0)"],
-            ["OpenComputer", "900", "Kimi-K2.6 GUI: 58.8%", "63.78% (76.6 Rw)"],
+            ["OfficeBench", "300", "GPT-4o Agent: 47.0%", "62.67% (188/300)†"],
+            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (132/180)†"],
+            ["SpreadsheetBench", "400", "ReAct: 45.5 / v2: 70.0%", "72.50% (290/400)"],
+            ["OpenComputer", "900", "Kimi-K2.6 GUI: 58.8%", "63.78% (76.6 Rw)†"],
         ],
         allowed_bold,
         font_pt=8.6,
     )
     add_body_para(
         doc,
-        "Deploying the exact same frozen Zen agent zero-shot on four external suites (Table 4) yields 62.67% on `OfficeBench` (+15.67 pp over `GPT-4o`), 73.33% on `OfficeWorld` (+25.23 pp over `AutoGLM-OS-9B`), 72.50% on `SpreadsheetBench Verified`, and 63.78% (76.61% reward) on 900-task `OpenComputer`.",
+        "Deploying the same single-container Zen runtime zero-shot on four external suites (Table 4) yields 62.67% on `OfficeBench` (+15.67 pp over `GPT-4o`), 73.33% on `OfficeWorld` (+25.23 pp over `AutoGLM-OS-9B`), 72.50% on `SpreadsheetBench Verified`, and 63.78% (76.61% reward) on 900-task `OpenComputer`.",
     )
 
     # 6. Ablation and Analysis
@@ -698,51 +734,51 @@ def build_english_docx() -> Path:
     )
     add_booktabs_table(
         doc,
-        "Table 5: Stage-wise ablation and outer-tool mounting boundary on OSWorld-2.0-Sys36 (N = 36, pure HY4). A2 and A3c significantly improve sub-goal completion over A0 (paired permutation p = 0.0186 and p = 0.0210).",
-        ["Setting (OSW-2.0-Sys36, HY4)", "Scale", "Binary (%)", "Partial (%)", "Tokens"],
+        "Table 5: Stage-wise ablation across Ver-50 (N = 50) and Sys36 (N = 36, pure HY4; A0–A2 share zen_runner's bounded output loop to isolate Project tools and Anchor fact/workspace sync). §A3a omits the separate verifier token counter and reserves 600 s of 1,800 s for post-hoc repair (8/34 actor timeouts vs. 1/34 in A2/A3b).",
+        ["Setting (Fixed HY4)", "Ver-50 Bin.", "Sys36 Bin.", "Sys36 Part.", "Sys36 Tok"],
         [
-            ["Claude Code (Vanilla)", "K=1", "19.44 (7/36)", "49.16", "4.60M"],
-            ["Claude Code + Zen Outer", "K=1", "19.44 (7/36)", "44.24", "4.65M"],
-            ["Codex CLI (Vanilla)", "K=1", "25.00 (9/36)", "47.18", "3.33M"],
-            ["Codex CLI + Zen Outer", "K=1", "16.67 (6/36)", "46.47", "3.50M"],
-            ["A0: Unadapted Raw Shell", "K=1", "19.44 (7/36)", "42.01", "3.02M"],
-            ["A1: + Project (State Mapping)", "K=1", "19.44 (7/36)", "45.03", "3.23M"],
-            ["A2: + Anchor (Retention & Sync)", "K=1", "22.22 (8/36)", "52.28", "3.17M"],
-            ["A3a: + Verify (Unguarded Split, 1200+600s)", "K=1", "19.44 (7/36)", "44.56", "3.20M"],
-            ["A3b: + Verify (Guarded In-Loop)", "K=1", zk1g_s36_b, zk1g_s36_m, zk1g_s36_t],
-            ["A3c: Zen Full (+ K=2 Synthesis)", "K=2", "27.78 (10/36)", "53.16", "3.11M/trk"],
+            ["Claude Code (K=1 Vanilla)", "76.00 (38/50)", "19.44 (7/36)", "49.16", "4.60M"],
+            ["Claude Code + Zen Outer", "—", "19.44 (7/36)", "44.24", "4.65M"],
+            ["Codex CLI (K=1 Vanilla)", "64.00 (32/50)", "25.00 (9/36)", "47.18", "3.33M"],
+            ["Codex CLI + Zen Outer", "—", "16.67 (6/36)", "46.47", "3.50M"],
+            ["A0: Bounded Raw Shell (K=1)", hy4_raw_b, "19.44 (7/36)", "42.01", "3.02M"],
+            ["A1: + Project (K=1)", za1_v50_b, "19.44 (7/36)", "45.03", "3.23M"],
+            ["A2: + Anchor (K=1)", za2_v50_b, "22.22 (8/36)", "52.28", "3.17M"],
+            ["A3a: + Verify Split (K=1)§", zk1_v50_b, zk1_s36_b, zk1_s36_m, f"{zk1_s36_t}§"],
+            ["A3b: + Verify Guarded (K=1)", zk1g_v50_b, zk1g_s36_b, zk1g_s36_m, zk1g_s36_t],
+            ["A3c: Zen Full (K=2 Synthesis)", "—", "27.78 (10/36)", "53.16", "3.11M/trk"],
         ],
         allowed_bold,
-        shade_rows={8, 9},
-        font_pt=8.3,
+        shade_rows={6, 8, 9},
+        font_pt=8.2,
     )
     add_heading(doc, "6.1  Stage-Wise Ablation, Outer-Tool Boundary, and Cross-Model Scaling", level=2, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        f"To understand how each component contributes and whether Zen transfers across underlying language models, Table 5 and Appendix C evaluate three questions: "
-        f"(1) Cumulative contribution of Project and Anchor (`A0 -> A1 -> A2`): Adding Project (`A1`) unlocks tasks with hidden document, database, and web state (`T015`: 0.2810 -> 1.0000; `T057`: 0.3460 -> 0.6813; `T096`: 0.0000 -> 0.6150), lifting partial score from 42.01% to 45.03%. Adding Anchor (`A2`) prevents output-induced forgetting and process-overwrite conflicts (`T024`: 0.0000 -> 0.9948; `T093`: 0.0000 -> 0.9833; `T099`: 0.0000 -> 1.0000), reaching 22.22% binary and 52.28% partial (+10.27 pp over `A0`, paired permutation p = 0.0186). "
-        f"(2) Single- vs. two-container verification (`A3a/b/c`): While single-container Python `assert` verification works reliably on short single-app `Ver-50` tasks (82.00%–84.00%), on 30-checkpoint multi-app `Sys36` workflows single-trajectory self-auditing without an independent reference container (`A3a`: 44.56%; `A3b`: {zk1g_s36_m}% at {zk1g_s36_t} full tokens) causes single-trajectory over-editing of already-satisfied sub-goals. Pairing clean-context Python `assert` verification with K=2 workspace candidates (`A3c`) provides contrastive grounding, resolving `T030` (0.2000 -> 1.0000), `T054` (0.9719 -> 1.0000), and `T063` cleanly to 27.78% binary (+8.34 pp) and 53.16% partial (+11.15 pp, p = 0.0210). "
-        f"(3) Closed-source outer-tool boundary and cross-backbone transfer: Mounting outer `zen_ctl` documentation onto closed-source `Claude Code` (44.24%) and `Codex CLI` (46.47%) without inner `Anchor` or `Verify` injects additional tool schemas and observations into unpruned 3.50M–4.65M token contexts. Conversely, swapping the underlying backbone from `HY4` to the smaller `HY3` across five paradigms on `OSWorld-Verified-50` (Appendix Table 10) preserves Zen's lead ({hy3_zn_b} binary / {hy3_zn_m}% mean at {hy3_zn_t} full tokens on `HY3`, ahead of `StateAct` at {hy3_sa_b}, `Bash-Only A0` at {hy3_raw_b}, `Claude Code` at {hy3_cl_b}, and `ScreenAgent` at {hy3_scr_b}), matching `Claude Code + HY4` (76.00% / 78.84%, 780.2K tokens) at under half the token cost.",
+        f"Table 5 and Appendix C evaluate three questions: "
+        f"(1) Cumulative contribution of Project and Anchor (`A0 -> A1 -> A2`): Holding bounded output truncation fixed in `A0`, adding Project (`A1`) lifts `Ver-50` from {hy4_raw_b} to {za1_v50_b} and `Sys36` partial score from 42.01% to 45.03% (`T015`: 0.2810 -> 1.0000; `T057`: 0.3460 -> 0.6813). Adding Anchor's fact store and initial workspace sync (`A2`) reaches {za2_v50_b} on `Ver-50` and 22.22% binary / 52.28% partial on `Sys36` (+10.27 pp over `A0`, paired 95% CI [+1.8, +19.2] pp, unadjusted p = 0.0186, 5-stage Holm p = {holm_s36_abl:.4f}). "
+        f"(2) Single- vs. two-container verification (`A3a/b/c`): On short `Ver-50` tasks, single-container verification reaches {zk1g_v50_b} (`A3b`) to {zk1_v50_b} (`A3a`). On 1,800 s `Sys36` workflows, carving 600 s out of actor rollout in `A3a` increases actor timeouts from 1/34 to 8/34 ({zk1_s36_b}, {zk1_s36_m}%; note `T054` scores 0.9992 with C_g = 0), and guarded K=1 repair (`A3b`, {zk1g_s36_m}% at {zk1g_s36_t} full tokens) lacks a second container for contrastive grounding; K=2 synthesis (`A3c`) reaches 27.78% binary / 53.16% partial (+11.15 pp over `A0`, p = 0.0210). "
+        f"(3) Tested outer-tool integration and cross-backbone transfer: Exposing `zen_ctl` via `CLAUDE.md`/`AGENTS.md` on `Claude Code v2.1.332` (44.24%) and `Codex CLI v0.163.0` (46.47%) gives no gain under those two tested prompt integrations without inner `Anchor`/`Verify` hooks. Swapping `HY4` for smaller `HY3` across five paradigms on `OSWorld-Verified-50` (Appendix Table 10) preserves Zen's lead ({hy3_zn_b} binary / {hy3_zn_m}% mean at {hy3_zn_t} full tokens on `HY3`, ahead of `StateAct` at {hy3_sa_b}, `A0` at {hy3_raw_b}, `Claude Code` at {hy3_cl_b}, and `ScreenAgent` at {hy3_scr_b}).",
     )
 
     add_heading(doc, "6.2  End-to-End Walkthrough and Residual Error Strata", level=2, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "To illustrate how all three stages interact within a single workflow, consider enterprise travel reimbursement task `T034` (32 grading checks spanning local policy documents, a multi-page web form, and an ambiguous per-diem rule). Under an unadapted setup, routine browser preference checks restarted Chromium mid-task and wiped `window.sessionStorage` (score 0.0000); Project's F_user delta filter kept the live session intact while Anchor pinned all policy thresholds across 100+ steps to reach 0.9688 (31/32 checks), and Verify reconciled the final `ask_user` clarification to reach 1.0000. Across all 108 `OSWorld 2.0` tasks, Zen passes 34 tasks (31.5%) at 1.00 and scores in [0.70, 1.00) on 28 tasks (25.9%), with 21 in (0.00, 0.70), 20 at 0.00 (including 2 external GitLab tasks), and 5 real-time visual tasks. On the 28 near-complete [0.70, 1.00) tasks, internal-state and memory losses are largely eliminated, leaving fine visual-geometric precision as clear headroom for stronger multimodal backbones.",
+        f"To illustrate how all three stages interact within a single workflow, consider enterprise travel reimbursement task `T034` (32 grading checks spanning local policy documents, a multi-page web form, and an ambiguous per-diem rule). Under an unadapted setup, routine browser preference checks restarted Chromium mid-task and wiped `window.sessionStorage` (score 0.0000); Project's F_user delta filter kept the live session intact while Anchor pinned all policy thresholds across 100+ steps to reach 0.9688 (31/32 checks), and Verify reconciled the final `ask_user` clarification to reach 1.0000. Across all 108 `OSWorld 2.0` tasks in our single-pass K=2 pure-`HY4` archive, Zen passes {st['pass_100']} tasks ({v2_k2_b}%) at 1.00 and scores in [0.70, 1.00) on {st['high_070_100']} tasks, with {st['mid_000_070']} in (0.00, 0.70), {st['zero_non_visual']} at 0.00 (including 2 external GitLab tasks), and 5 real-time visual tasks (an exploratory across-run oracle union over multiple development seeds reaches 34/108 [31.48%] / 61.85%, showing rollout-variance headroom beyond a single pass).",
     )
 
     # 7. Conclusion
     add_heading(doc, "7  Conclusion", level=1, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Existing computer environments—built around human visual scanning, unbounded text scrolling, single-window program lifecycles, and crash-only error codes—constrain symbolic language agents even though 99.25% of 3,599 benchmark tasks are symbolically reducible (only 0.75% real-time visual). By coupling state-preserving symbolic substrates (Project), output governance and compression-preserved fact retention (Anchor), and evaluator-isolated pre-submission checks (Verify), Zen delivers large, statistically validated gains across full desktop suites, external office benchmarks, and controlled same-model and cross-model comparisons against seven SOTA agents.",
+        "Existing computer environments—built around human visual scanning, unbounded text scrolling, single-window program lifecycles, and crash-only error codes—constrain symbolic language agents even though 99.25% of 3,599 benchmark tasks have symbolically addressable target states (only 0.75% real-time visual). By coupling state-preserving symbolic substrates (Project), output governance and compaction-preserved fact retention (Anchor), and evaluator-isolated pre-submission checks (Verify), Zen delivers consistent gains across full desktop suites, external office benchmarks, and controlled same-model and cross-model evaluations.",
     )
 
     # Limitations & Ethics
     add_heading(doc, "Limitations", level=1, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "First, although 99.25% of public benchmark tasks can be mapped to symbolic state operations, the remaining 0.75% requiring <100 ms real-time visual control loops (such as the 5 continuous canvas/3D manipulation tasks in `OSWorld 2.0`) cannot be solved through symbolic state projection and static ruler snapshots alone, and still require real-time visual policies. Second, on the 28 `OSWorld 2.0` tasks where Zen reaches [0.70, 1.00) partial scores, environment-level internal state and memory bottlenecks are resolved, and remaining errors reflect the underlying model's visual-geometric precision; furthermore, our controlled experiments hold a fixed backbone (`HY4`) to isolate environment-adaptation gains from foundation-model scale rather than running all suites on proprietary frontier APIs (such as `Claude Opus 5 max`, which reaches 44.33% on `OSWorld 2.0`), representing a direct drop-in extension given Zen's model-agnostic interface. Third, closed-source external agent harnesses that do not expose inner context-compression or pre-exit hooks cannot benefit from outer tool mounting alone on hundred-step tasks, and proprietary encrypted desktop clients without open formats or accessible DOM trees still require screen-pixel fallback.",
+        "First, although 99.25% of public benchmark tasks have symbolically addressable target states, the remaining 0.75% requiring <100 ms real-time visual control loops (such as the 5 continuous 3D/arcade tasks in `OSWorld 2.0`, which also require GPU OpenGL/WebGL unavailable in our CPU-only container harness) cannot be solved through symbolic state projection and static ruler snapshots alone, and still require real-time visual policies. Second, on near-complete [0.70, 1.00) `OSWorld 2.0` tasks, environment-level internal state and memory bottlenecks are largely resolved while residual errors reflect visual-geometric precision and single-pass stochasticity; moreover, our controlled suites (N = 50 and N = 36) have moderate sample sizes where fine-grained multi-arm differences can become exploratory after strict Holm-Bonferroni correction, and running Zen with frontier proprietary backbones (such as `Claude Opus 5 max`) remains a direct extension. Third, our outer-tool boundary result specifically tests `AGENTS.md`/`CLAUDE.md` documentation integration on `Codex CLI v0.163.0` and `Claude Code v2.1.332` (rather than native MCP/plugin extensions), and proprietary encrypted desktop clients without open formats or DOM trees still require screen-pixel fallback.",
     )
     add_heading(doc, "Ethics Statement", level=1, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
@@ -791,10 +827,10 @@ def build_english_docx() -> Path:
         add_body_para(doc, ref, size_pt=9.2, space_after=2.5, line_spacing=1.15)
 
     # Appendices
-    add_heading(doc, "Appendix A  Symbolic Reducibility Audit and Human-vs-Agent Structural Mapping", level=1, allowed_bold_paragraphs=allowed_bold)
+    add_heading(doc, "Appendix A  Target-State Symbolic Addressability Audit and Structural Mapping", level=1, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Table 6 summarizes the five underlying operational differences between human users and symbolic language agents referenced in Section 3.1, and Table 7 details our task-by-task expressiveness audit across 12 public computer-use benchmarks (3,599 unique tasks). A task is classified as symbolically reducible if all target verification conditions depend on structured files (OOXML/ODF/PDF), local databases/configs, persistent browser DOM/storage state, or static 2D layout properties; only tasks requiring continuous real-time visual feedback (Δt < 100 ms physics control or closed-canvas arcade loops) belong to the irreducible real-time visual boundary (27 tasks, 0.75%). Every irreducible or externally blocked task is retained in all evaluation denominators and scored as 0.0.",
+        "Table 6 summarizes the five operational differences between human users and symbolic language agents referenced in Section 3.1, and Table 7 reports our script-verified task-level target-state addressability audit across 12 public computer-use benchmarks (3,599 official task instances; 3,185 deduplicated task templates after accounting for 414 task IDs shared between `GCBench` and `OpenComputer`). A task is classified as having a symbolically addressable target state if all upstream evaluator conditions inspect structured files (OOXML/ODF/PDF), local databases/configs, persistent browser DOM/storage state, or static 2D layout properties; only tasks requiring continuous real-time visual feedback (live X11 window-event focus/playback, 3D teleoperation, or raster `<canvas>`/freehand trajectory loops) belong to the continuous visual boundary (27/3,599 = 0.75%; 27/3,185 = 0.85% deduplicated). Target-state addressability is an expressiveness property distinct from empirical solve rate; operational non-visual blockers (10 private external OAuth/GitLab tasks and 16 upstream corrupt ZIP inputs in `OfficeWorld`) are retained in all denominators and scored as 0.0.",
     )
     add_booktabs_table(
         doc,
@@ -803,7 +839,7 @@ def build_english_docx() -> Path:
         [
             ["State Representation", "Zero-cost visual scan; GUI 'Save' updates internal state", "Pixel drift; scripts cannot perceive styles, formula caches, SPA storage", "Internal State (I_app=0)", "Project: State-preserving mapping + on-demand ruler snapshots"],
             ["Action & Tool Scale", "Mouse clicks or per-app manual CLI wrappers", "Static skills cover 37.6% states and grow linearly with app count N", "Internal State (A_skill ⊊ S_g)", "Project: Fixed 6-tool interface over shared data substrates"],
-            ["Long-Horizon Memory", "Working memory retains exact goals across windows", "Verbose outputs trigger summaries that forget exact IDs and rules", "Forgetting (P <= (1-ε)^r)", "Anchor: Output paging/pruning + persistent information store K_t"],
+            ["Long-Horizon Memory", "Working memory retains exact goals across windows", "Verbose outputs trigger compaction that drops early IDs and rules", "Context Forgetting", "Anchor: 12K/18-step pruning + verbatim fact store K_t"],
             ["Program Mechanisms", "Single-window edits; clean manual app exit saves state", "In-tree git leaves .git; locks, daemons, or -wal clash/overwrite", "Mechanism Mismatch", "Anchor: Out-of-workspace tx + process shutdown & WAL sync"],
             ["Anomaly Feedback", "Visual glance spots blank tables or draft forms", "Non-crashing commands give no signal on abnormal or incomplete outputs", "Anomaly Blindness (C_g=0 | e_T=0)", "Verify: State anomaly check W(s_T) + clean-context Python assert"],
         ],
@@ -812,35 +848,36 @@ def build_english_docx() -> Path:
     )
     add_booktabs_table(
         doc,
-        "Table 7: Symbolic reducibility audit across 3,599 unique tasks. *Includes 2 external GitLab tasks in OSWorld 2.0 and 8 external Google Drive OAuth tasks in OSWorld-Verified (all retained in full denominators).",
-        ["Benchmark Suite", "Total", "Symbolic", "Real-Time Vis.", "Reducible (%)"],
+        "Table 7: Script-verified target-state symbolic addressability audit across 3,599 task instances (3,185 unique templates). *Includes 2 external GitLab tasks in OSWorld 2.0 and 8 Google Drive OAuth tasks in OSWorld-Verified; †includes 16 upstream corrupt ZIP inputs in OfficeWorld (all retained in full denominators as 0.0).",
+        ["Benchmark Suite", "Total", "Symbolic", "Real-Time Vis.", "Addressable (%)"],
         [
             ["OSWorld 2.0 (Yuan et al., 2026)", "108", "103*", "5", "95.37"],
-            ["OSWorld-Verified (Xie et al., 2024)", "369", "364*", "5", "98.64"],
-            ["GCBench / GUI-vs-CLI (Zhou et al., 2026)", "440", "436", "4", "99.09"],
-            ["OpenComputer (2026)", "900", "891", "9", "99.00"],
+            ["OSWorld-Verified (Xie et al., 2024)", "369", "355*", "14", "96.21"],
+            ["MiniWoB++ (All 128 Envs)", "128", "120", "8", "93.75"],
+            ["GCBench / GUI-vs-CLI (Zhou et al., 2026)", "440", "440", "0", "100.00"],
+            ["OpenComputer (2026)", "900", "900", "0", "100.00"],
             ["OfficeBench (Wang et al., 2024)", "300", "300", "0", "100.00"],
-            ["OfficeWorld (2025)", "180", "180", "0", "100.00"],
+            ["OfficeWorld (2025)", "180", "180†", "0", "100.00"],
             ["SpreadsheetBench (Ma et al., 2024)", "400", "400", "0", "100.00"],
-            ["MiniWoB++ (All 128 Envs)", "128", "124", "4", "96.88"],
             ["Terminal-Bench 2.0 (Merrill et al., 2026)", "89", "89", "0", "100.00"],
             ["SkillsBench (2026)", "87", "87", "0", "100.00"],
             ["SWE-bench & SWE-Skills", "598", "598", "0", "100.00"],
             ["Total (12 Public Suites)", "3,599", "3,572", "27", "99.25 (0.75% Vis.)"],
+            ["Deduplicated Templates", "3,185", "3,158", "27", "99.15 (0.85% Vis.)"],
         ],
         allowed_bold,
-        shade_rows={11},
+        shade_rows={11, 12},
         font_pt=8.3,
     )
 
     add_heading(doc, "Appendix B  Per-Domain Breakdown on OSWorld-Verified and OSWorld-Verified-50", level=1, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Table 8 reports Zen accuracy across all official application domains of `OSWorld-Verified` (361/369 splits), and Table 9 reports per-domain binary pass rates across all eight agents under fixed `HY4` on decontaminated `OSWorld-Verified-50` (N = 50, 5 tasks per domain).",
+        "Table 8 reports Zen accuracy across all official application domains of `OSWorld-Verified` (361/369 splits; exact unrounded score sum 276.8429, where 2-decimal rounded domain entries sum to 276.86), and Table 9 reports per-domain binary pass rates across all eight agents under fixed `HY4` on decontaminated `OSWorld-Verified-50` (N = 50, 5 tasks per domain).",
     )
     add_booktabs_table(
         doc,
-        "Table 8: Per-domain breakdown of Zen on OSWorld-Verified.",
+        "Table 8: Per-domain breakdown of Zen on OSWorld-Verified (exact unrounded sum 276.8429 across 361/369 tasks).",
         ["Application Domain", "Tasks", "Score Sum", "Accuracy (%)"],
         [
             ["LibreOffice Writer", "23", "22.00", "95.64"],
@@ -853,8 +890,8 @@ def build_english_docx() -> Path:
             ["Multi-Apps Workflows", "93", "68.81", "73.98"],
             ["Chrome Browser", "46", "30.93", "67.24"],
             ["LibreOffice Impress", "47", "29.92", "63.65"],
-            ["Official 361-Task Split (excl. OAuth)", "361", "280.84", "77.80"],
-            ["Full 369-Task Set (8 OAuth scored 0)", "369", "280.84", "76.11"],
+            ["Official 361-Task Split (excl. OAuth)", "361", osw_zen_sum, osw_zen_361],
+            ["Full 369-Task Set (8 OAuth scored 0)", "369", osw_zen_sum, osw_zen_369],
         ],
         allowed_bold,
         shade_rows={10},
@@ -885,18 +922,18 @@ def build_english_docx() -> Path:
     add_heading(doc, "Appendix C  Cross-Backbone Scaling and Native-CLI Scope Notes", level=1, allowed_bold_paragraphs=allowed_bold)
     add_body_para(
         doc,
-        "Table 10 compares five representative agent paradigms when varying the underlying foundation model from `HY3` to `HY4` on `OSWorld-Verified-50` (N = 50, K = 1, fixed `HY4` evaluator), showing that Zen's symbolic environment adaptation delivers consistent gains across both model scales. In our full-benchmark `OSWorld 2.0` (108-task) evaluation (Table 1), pairing a primary `HY4` trajectory with a lightweight `HY3` secondary candidate and running clean-context `HY4` verification reaches 31.48% (34/108) binary accuracy, matching our pure-`HY4` two-track Zen result on `OSWorld-2.0-Sys36` (27.78% binary / 53.16% partial, where the frozen 108-task run scores an identical 27.78% binary / 53.65% single-checkpoint partial on the same 36 tasks). Finally, on suites whose native environment is already pure text shell or repository code patching without hidden GUI or binary application state (zero-shot `MiniWoB++` all 128 envs: 66.41%; `SWE-bench Verified` 500 tasks: 56.60%; `Terminal-Bench 2.0` 89 tasks: 43.82%; `SkillsBench` 87 tasks: 32.18% -> 47.13%), environment representation mismatch is minimal and ceilings reflect underlying model coding knowledge.",
+        f"Table 10 compares five representative agent paradigms when varying the underlying foundation model from `HY3` to `HY4` on `OSWorld-Verified-50` (N = 50, K = 1, fixed `HY4` evaluator), showing that Zen's symbolic environment adaptation delivers consistent gains across both model scales. On `OSWorld 2.0` (Table 1 and Table 2), pure-`HY4` two-track Zen reaches {v2_k2_b}% ({v2_k2_n}/108) binary / {v2_k2_m}% partial on the full 108-task benchmark and 27.78% (10/36) binary / 53.16% partial on the systematic `Sys36` subset. Finally, on suites whose native environment is already pure text shell or repository code patching without hidden GUI or binary application state (zero-shot `MiniWoB++` all 128 envs: 66.41%; `SWE-bench Verified` 500 tasks: 56.60%; `Terminal-Bench 2.0` 89 tasks: 43.82%; `SkillsBench` 87 tasks: 32.18% -> 47.13%), environment representation mismatch is minimal and ceilings reflect underlying model coding knowledge.",
     )
     add_booktabs_table(
         doc,
-        "Table 10: Cross-backbone scaling (HY3 vs. HY4) across five agent paradigms on decontaminated OSWorld-Verified-50 (N = 50, K = 1, 600 s / 80 steps, fixed HY4 evaluator). Zen (HY3) reaches 76.00% / 78.84% mean at 378.5K full tokens, matching Claude Code (HY4) at under half the token cost.",
+        "Table 10: Cross-backbone scaling (HY3 vs. HY4) across five agent paradigms on decontaminated OSWorld-Verified-50 (N = 50, K = 1, 600 s / 80 steps, fixed HY4 evaluator; Zen reports identical A3b guarded mode across both backbones). Zen (HY3) reaches 76.00% / 78.84% mean at 378.5K full tokens, matching Claude Code (HY4) at under half the token cost.",
         ["Agent Paradigm (Decontaminated, K=1)", "Interaction Mode", "HY3 Binary (%)", "HY4 Binary (%)"],
         [
             ["OSWorld-ScreenAgent", "Pure pyautogui GUI", hy3_scr_b, "48.00 (24/50)"],
             ["Anthropic Claude Code (v2.1.332)", "Commercial Coding CLI", hy3_cl_b, "76.00 (38/50)"],
-            ["Bash-Only Loop (A0, Sanitized)", "Paginated Interactive Bash Loop", hy3_raw_b, hy4_raw_b],
+            ["Bounded Bash Loop (A0, Sanitized)", "Paginated Interactive Bash Loop", hy3_raw_b, hy4_raw_b],
             ["StateAct (Yang et al., 2026b)", "Code-First + Subagents + Gate", hy3_sa_b, sa_v50_b],
-            ["Zen (K=1, Guarded / Base, Ours)", "Closed-Loop PAV", hy3_zn_b, f"{zk1g_v50_b} / 84.00"],
+            ["Zen (K=1 Guarded A3b, Ours)", "Closed-Loop PAV (Full Tokens)", hy3_zn_b, zk1g_v50_b],
         ],
         allowed_bold,
         shade_rows={4},

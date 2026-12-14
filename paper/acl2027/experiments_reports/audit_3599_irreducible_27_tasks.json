@@ -1,0 +1,164 @@
+[
+  {
+    "benchmark": "miniwob",
+    "task_id": "bisect-angle",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Continuous geometric angle-bisector freehand coordinate drawing"
+  },
+  {
+    "benchmark": "miniwob",
+    "task_id": "count-sides",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Raster HTML5 <canvas> polygon rendering without DOM shape nodes"
+  },
+  {
+    "benchmark": "miniwob",
+    "task_id": "drag-cube",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Continuous 3D perspective cube mouse-drag rotation"
+  },
+  {
+    "benchmark": "miniwob",
+    "task_id": "draw-circle",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Freehand continuous mouse-trajectory circle drawing"
+  },
+  {
+    "benchmark": "miniwob",
+    "task_id": "draw-line",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Freehand continuous mouse-trajectory line drawing"
+  },
+  {
+    "benchmark": "miniwob",
+    "task_id": "right-angle",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Continuous geometric right-angle freehand coordinate drawing"
+  },
+  {
+    "benchmark": "miniwob",
+    "task_id": "use-colorwheel-2",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Continuous 2D HSV color-wheel pixel-coordinate dragging (variant 2)"
+  },
+  {
+    "benchmark": "miniwob",
+    "task_id": "use-colorwheel",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Continuous 2D HSV color-wheel pixel-coordinate dragging"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "15c3b339-88f7-4a86-ab16-e71c58dcb01e",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: accessibility_tree"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "386dbd0e-0241-4a0a-b6a2-6704fba26b1c",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: check_global_key_play_pause"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "59f21cfb-0120-4326-b255-a5b827b38967",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: is_vlc_playing,vlc_playing_info"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "5ac2891a-eacd-4954-b339-98abba077adb",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: check_play_and_exit"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "716a6079-22da-47f1-ba73-c9d58f986a38",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: check_clipboard_path"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "7aeae0e2-70ee-4705-821d-1bba5d5b2ddd",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: accessibility_tree"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "7b1e1ff9-bb85-49be-b01d-d6424be18cd0",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: accessibility_tree"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "8d9fd4e2-6fdb-46b0-b9b9-02f06495c62f",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: is_vlc_fullscreen,vm_screen_size,vm_window_size"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "bba3381f-b5eb-4439-bd9e-80c22218d5a7",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: is_vlc_playing,vlc_playing_info"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "c2751594-0cd5-4088-be1b-b5f2f9ec97c4",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: vm_wallpaper"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "ec4e3f68-9ea4-4c18-a5c9-69f89d1178b3",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: check_gnome_favorite_apps"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "ef9d12bd-bcee-4ba0-a40e-918400f43ddf",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: accessibility_tree"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "efcf0d81-0835-4880-b2fd-d866e8bc2294",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: vm_wallpaper"
+  },
+  {
+    "benchmark": "osworld",
+    "task_id": "f5c13cdd-205c-4719-a562-348ae5cd1d91",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/GNOME/AT-SPI or live GUI media window: accessibility_tree"
+  },
+  {
+    "benchmark": "osworld_v2",
+    "task_id": "033",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires live X11/xhost and MuJoCo/LIBERO 3D robotic teleoperation window"
+  },
+  {
+    "benchmark": "osworld_v2",
+    "task_id": "047",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires Wine 3D puzzle game (HerTreesWin) real-time interactive rendering"
+  },
+  {
+    "benchmark": "osworld_v2",
+    "task_id": "048",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Requires WebGL real-time game (Nippets) canvas interaction"
+  },
+  {
+    "benchmark": "osworld_v2",
+    "task_id": "068",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Chrome Dino game; official evaluator penalizes any CDP connection to 0.0"
+  },
+  {
+    "benchmark": "osworld_v2",
+    "task_id": "100",
+    "category": "continuous_realtime_visual_required",
+    "reason": "Slide puzzle game; official evaluator penalizes any CDP connection to 0.0"
+  }
+]

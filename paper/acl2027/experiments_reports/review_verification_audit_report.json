@@ -1,0 +1,104 @@
+{
+  "clean_v2_suites": {
+    "osworld_v50_arms": 17,
+    "osworld_v2_sys36_arms": 15
+  },
+  "audit_3599": {
+    "shared_between_gui_vs_cli_and_opencomputer": 414,
+    "deduplicated_unique_tasks": 3185,
+    "deduplicated_symbolically_addressable": 3158,
+    "deduplicated_symbolically_addressable_pct": 99.15,
+    "deduplicated_continuous_visual_required": 27,
+    "deduplicated_continuous_visual_required_pct": 0.85
+  },
+  "full_archives": {
+    "osworld_v2_unadapted_dsh": {
+      "n": 108,
+      "passed": 7,
+      "binary_pct": 6.48,
+      "score_sum": 9.9964,
+      "mean_pct": 9.26,
+      "models_on_evaluated": {
+        "hy4": 98
+      },
+      "image_ids_on_evaluated": {
+        "sha256:75ea8f5e35fbea6cfe46156ebf3d2f5bb04d8ebc726fbf55eb5ba1f12b610a33": 96
+      }
+    },
+    "osworld_v2_zen_k1_pure_hy4": {
+      "n": 108,
+      "passed": 22,
+      "binary_pct": 20.37,
+      "score_sum": 48.4665,
+      "mean_pct": 44.88,
+      "models_on_evaluated": {
+        "hy4": 101
+      },
+      "image_ids_on_evaluated": {
+        "sha256:cc2d8b4b40b531e9bfa2df44867732ffe4c89e433eb25127cb17c9398f30adc6": 101
+      }
+    },
+    "osworld_v2_zen_k2_clean_hy4": {
+      "n": 108,
+      "passed": 24,
+      "binary_pct": 22.22,
+      "score_sum": 51.0108,
+      "mean_pct": 47.23,
+      "models_on_evaluated": {
+        "hy4": 101
+      },
+      "image_ids_on_evaluated": {
+        "sha256:8eb8192c1cb195de595f2ead97407bf2cd71e75918465f088c5ea927fc4d5df4": 101
+      }
+    },
+    "osworld_verified_unadapted_dsh": {
+      "n": 369,
+      "passed": 132,
+      "binary_pct": 35.77,
+      "score_sum": 139.6594,
+      "mean_pct": 37.85,
+      "models_on_evaluated": {
+        "hy4": 347
+      },
+      "image_ids_on_evaluated": {
+        "sha256:75ea8f5e35fbea6cfe46156ebf3d2f5bb04d8ebc726fbf55eb5ba1f12b610a33": 335
+      }
+    },
+    "osworld_verified_zen_full": {
+      "n": 369,
+      "passed": 265,
+      "binary_pct": 71.82,
+      "score_sum": 276.8429,
+      "mean_pct": 75.03,
+      "models_on_evaluated": {
+        "hy4+qwen3.8-max": 52,
+        "hy4": 103,
+        "hy4-2way-verified-v2": 124,
+        "hy4+qwen4-max-2way-verified": 8,
+        "hy4-2way-verified-fallback-aborted": 6,
+        "hy4-2way-verified": 48,
+        "hy4-2way-verified-pre-gitpipclip": 5,
+        "hy4-3way-verified": 8,
+        "qwen3.8-max": 7
+      },
+      "image_ids_on_evaluated": {
+        "sha256:cc2d8b4b40b531e9bfa2df44867732ffe4c89e433eb25127cb17c9398f30adc6": 361
+      }
+    },
+    "gcbench_440": {
+      "n": 440,
+      "passed": 291,
+      "binary_pct": 66.14,
+      "score_sum": 339.2057,
+      "mean_pct": 77.09,
+      "models_on_evaluated": {
+        "hy4": 440
+      },
+      "image_ids_on_evaluated": {
+        "sha256:4f70fdb98fa4063c97fff9a14efdb3789acdd31f458be26e7ab2103c60eedd92": 1,
+        "sha256:8bd30f934f78942d8e15896f07a4e0c32ac47d99c1e73de446aca122426fd0c0": 439
+      }
+    }
+  },
+  "acl_main_body_end_page": 8
+}

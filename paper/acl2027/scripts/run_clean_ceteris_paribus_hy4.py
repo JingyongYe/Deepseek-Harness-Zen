@@ -13,7 +13,7 @@ Methodological guarantees:
   4. Symmetric Infeasibility Wiring: Sets `declared_infeasible` identically across all agents
      for both `judge_osworld_task` and `run_isolated_v2_judge`.
   5. Unbiased Systematic Suites & Strict Equal Budgets (`K=1`, fixed `HY4`, identical `timeout_s` and `max_steps`):
-     - `osworld_v50`     : Lexicographically first 5 executable UUIDs x 10 official domains = 50 tasks
+     - `osworld_v50`     : First 5 eligible tasks in official catalog order x 10 official domains = 50 tasks
      - `osworld_v2_sys36`: Exact 1-in-3 systematic sample `003, 006, ..., 108` (`tid % 3 == 0`) = 36 tasks
      - `osworld_v2_all`  : All 108 official tasks of OSWorld 2.0
 """
@@ -23,6 +23,7 @@ import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -88,6 +89,7 @@ from zen.eval.run_zen_osworld import (  # noqa: E402
     _extract_v2_user_simulator_cfg,
     _make_stateful_user_sim_responder,
     resolve_image_id,
+    run_task_episode as run_zen_multicandidate_episode,
 )
 
 from adapters.osworld.adapter import load_osworld_369_catalog, setup_osworld_task_in_container  # noqa: E402
@@ -112,6 +114,7 @@ OSWORLD_V2_ALL108 = [f"{i:03d}" for i in range(1, 109)]
 ALL_ARMS = [
     "zen_k1_hy4",
     "zen_k1_guarded_hy4",
+    "zen_k2_hy4",
     "zen_proj_only_hy4",
     "zen_proj_anchor_hy4",
     "raw_shell_hy4",
@@ -130,6 +133,7 @@ VISUAL_ARMS = {"osworld_screen_hy4", "os_symphony_s3_hy4", "stateact_hy4"}
 ZEN_ENABLED_ARMS = {
     "zen_k1_hy4",
     "zen_k1_guarded_hy4",
+    "zen_k2_hy4",
     "zen_proj_only_hy4",
     "zen_proj_anchor_hy4",
     "codex_zen_outer_hy4",
@@ -1602,7 +1606,8 @@ def run_episode(
 
     ep_dir.mkdir(parents=True, exist_ok=True)
 
-    # Full-denominator accounting: retain irreducible real-time visual & external GitLab tasks scored as 0.0
+    # Full-denominator accounting: retain the 5 hardware-OpenGL/MuJoCo/WebGL real-time visual tasks
+    # (`V2_GUI_BOUND_TASKS`, unsupported in headless CPU Docker containers without GPU OpenGL) scored as 0.0 across all arms.
     if bmark == "osworld_v2" and tid in V2_GUI_BOUND_TASKS:
         rec = {
             "suite": suite_name, "benchmark": bmark, "task_id": tid, "domain": "osworld_v2",
@@ -1613,6 +1618,47 @@ def run_episode(
         }
         rec_file.write_text(json.dumps(rec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return rec
+
+    if arm == "zen_k2_hy4":
+        cand_specs = [
+            {
+                "label": "A",
+                "creds": creds,
+                "temp": 0.08,
+                "sem": None,
+                "role_hint": ZEN_PLANNER_ROLE_HINT,
+            },
+            {
+                "label": "B",
+                "creds": creds,
+                "temp": 0.42,
+                "sem": None,
+                "role_hint": (
+                    "Exploratory Verification Specialist: Cross-check alternative sources (emails, team chats, "
+                    "logs, hidden config files), verify edge cases and multi-item completeness, and visually "
+                    "inspect outputs with `view_image(grid=True)`."
+                ),
+            },
+        ]
+        k2_rec = run_zen_multicandidate_episode(
+            bmark=bmark,
+            tid=tid,
+            catalog=catalog,
+            cand_specs=cand_specs,
+            verifier_creds=creds,
+            auditor_creds=creds,
+            bmark_dir=suite_dir / out_arm,
+            image=image,
+            image_id=image_id,
+            timeout_s=timeout_s,
+            max_turns=max_steps,
+            force_rerun=force_rerun,
+        )
+        k2_rec["suite"] = suite_name
+        k2_rec["agent"] = out_arm
+        k2_rec["model"] = model_name
+        rec_file.write_text(json.dumps(k2_rec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return k2_rec
 
     if bmark == "osworld_v2" and tid in {"026", "041"}:
         rec = {
@@ -1705,6 +1751,18 @@ def run_episode(
         ar_clean = dict(ar)
         ar_clean.pop("agent", None)
         ar_clean.pop("model", None)
+        cfg_payload = json.dumps(
+            {
+                "arm": arm,
+                "out_arm": out_arm,
+                "model": model_name,
+                "max_steps": max_steps,
+                "timeout_s": timeout_s,
+                "image_id": image_id,
+                "prompt_sha256": hashlib.sha256(str(ctx.get("prompt_text") or "").encode("utf-8")).hexdigest(),
+            },
+            sort_keys=True,
+        )
         rec = {
             "suite": suite_name,
             "benchmark": bmark,
@@ -1712,6 +1770,7 @@ def run_episode(
             "domain": catalog["tasks"].get(tid, {}).get("domain") if bmark == "osworld" else "osworld_v2",
             "agent": out_arm,
             "model": model_name,
+            "config_sha256": hashlib.sha256(cfg_payload.encode("utf-8")).hexdigest(),
             "decontaminated": arm not in ZEN_ENABLED_ARMS,
             "status": "evaluated",
             "image": image,

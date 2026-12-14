@@ -1,0 +1,168 @@
+{
+  "generated_at_utc": "2026-12-14T05:27:11Z",
+  "construct": "target_state_symbolic_addressability",
+  "total_benchmark_suites": 12,
+  "total_task_instances": 3599,
+  "symbolically_addressable_instances": 3572,
+  "symbolically_addressable_pct": 99.25,
+  "continuous_visual_required_instances": 27,
+  "continuous_visual_required_pct": 0.75,
+  "cross_suite_template_overlap": {
+    "shared_between_gui_vs_cli_and_opencomputer": 414,
+    "deduplicated_unique_tasks": 3185,
+    "deduplicated_symbolically_addressable": 3158,
+    "deduplicated_symbolically_addressable_pct": 99.15,
+    "deduplicated_continuous_visual_required": 27,
+    "deduplicated_continuous_visual_required_pct": 0.85
+  },
+  "operational_non_visual_blockers": {
+    "external_oauth_or_self_hosted_gitlab": 10,
+    "upstream_corrupt_zip_inputs": 16
+  },
+  "per_benchmark": [
+    {
+      "benchmark": "officebench",
+      "total_tasks": 300,
+      "symbolically_addressable_tasks": 300,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 188,
+      "single_run_archive_binary_pct": 62.67
+    },
+    {
+      "benchmark": "officeworld",
+      "total_tasks": 180,
+      "symbolically_addressable_tasks": 180,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 16,
+      "single_run_archive_binary_passed": 132,
+      "single_run_archive_binary_pct": 73.33
+    },
+    {
+      "benchmark": "spreadsheetbench",
+      "total_tasks": 400,
+      "symbolically_addressable_tasks": 400,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 290,
+      "single_run_archive_binary_pct": 72.5
+    },
+    {
+      "benchmark": "miniwob",
+      "total_tasks": 128,
+      "symbolically_addressable_tasks": 120,
+      "symbolically_addressable_pct": 93.75,
+      "continuous_visual_required_tasks": 8,
+      "continuous_visual_required_pct": 6.25,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 85,
+      "single_run_archive_binary_pct": 66.41
+    },
+    {
+      "benchmark": "swebench",
+      "total_tasks": 500,
+      "symbolically_addressable_tasks": 500,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 283,
+      "single_run_archive_binary_pct": 56.6
+    },
+    {
+      "benchmark": "osworld",
+      "total_tasks": 369,
+      "symbolically_addressable_tasks": 355,
+      "symbolically_addressable_pct": 96.21,
+      "continuous_visual_required_tasks": 14,
+      "continuous_visual_required_pct": 3.79,
+      "external_credential_or_service_blocked": 8,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 132,
+      "single_run_archive_binary_pct": 35.77
+    },
+    {
+      "benchmark": "osworld_v2",
+      "total_tasks": 108,
+      "symbolically_addressable_tasks": 103,
+      "symbolically_addressable_pct": 95.37,
+      "continuous_visual_required_tasks": 5,
+      "continuous_visual_required_pct": 4.63,
+      "external_credential_or_service_blocked": 2,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 7,
+      "single_run_archive_binary_pct": 6.48
+    },
+    {
+      "benchmark": "gui_vs_cli",
+      "total_tasks": 440,
+      "symbolically_addressable_tasks": 440,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 291,
+      "single_run_archive_binary_pct": 66.14
+    },
+    {
+      "benchmark": "terminal_bench_2",
+      "total_tasks": 89,
+      "symbolically_addressable_tasks": 89,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 39,
+      "single_run_archive_binary_pct": 43.82
+    },
+    {
+      "benchmark": "skillsbench",
+      "total_tasks": 87,
+      "symbolically_addressable_tasks": 87,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 28,
+      "single_run_archive_binary_pct": 32.18
+    },
+    {
+      "benchmark": "opencomputer",
+      "total_tasks": 900,
+      "symbolically_addressable_tasks": 900,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 574,
+      "single_run_archive_binary_pct": 63.78
+    },
+    {
+      "benchmark": "swe_skills_bench",
+      "total_tasks": 98,
+      "symbolically_addressable_tasks": 98,
+      "symbolically_addressable_pct": 100.0,
+      "continuous_visual_required_tasks": 0,
+      "continuous_visual_required_pct": 0.0,
+      "external_credential_or_service_blocked": 0,
+      "upstream_corrupt_asset_tasks": 0,
+      "single_run_archive_binary_passed": 38,
+      "single_run_archive_binary_pct": 38.78
+    }
+  ]
+}

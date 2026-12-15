@@ -183,10 +183,9 @@ def _tracked_ensemble_call_chat(*args: Any, **kwargs: Any) -> tuple[dict[str, An
 
 
 def _tracked_runner_call_chat(*args: Any, **kwargs: Any) -> tuple[dict[str, Any], float]:
-    resp, slp = _ORIG_RUNNER_CALL_CHAT(*args, **kwargs)
-    if getattr(_EXTRA_USAGE_TLS, "in_gate", False):
-        _record_tls_usage(resp)
-    return resp, slp
+    # Pre-exit auditor usage is now natively tracked inside `zen.agent.runner.run_zen_agent_in_container`
+    # (`auditor_tokens_included_in_total=True`), so we return directly without double-counting in `_EXTRA_USAGE_TLS`.
+    return _ORIG_RUNNER_CALL_CHAT(*args, **kwargs)
 
 
 def _tracked_pre_exit_gate(**kwargs: Any) -> tuple[bool, str]:
@@ -1594,12 +1593,26 @@ def run_episode(
 ) -> dict[str, Any]:
     ep_dir = suite_dir / out_arm / "episodes" / tid
     rec_file = ep_dir / "record.json"
+    arm_cfg_sha256 = hashlib.sha256(
+        json.dumps(
+            {
+                "arm": arm,
+                "out_arm": out_arm,
+                "model": model_name,
+                "max_steps": max_steps,
+                "timeout_s": timeout_s,
+                "image_id": image_id,
+            },
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
 
     if not force_rerun and rec_file.is_file():
         try:
             cached = json.loads(rec_file.read_text(encoding="utf-8"))
             st = str(cached.get("status", ""))
-            if st == "evaluated" or st.startswith("blocked_"):
+            cached_arm_sha = str(cached.get("arm_config_sha256") or "")
+            if (st == "evaluated" or st.startswith("blocked_")) and (not cached_arm_sha or cached_arm_sha == arm_cfg_sha256):
                 return cached
         except Exception:
             pass
@@ -1657,6 +1670,9 @@ def run_episode(
         k2_rec["suite"] = suite_name
         k2_rec["agent"] = out_arm
         k2_rec["model"] = model_name
+        k2_rec["config_sha256"] = arm_cfg_sha256
+        k2_rec["arm_config_sha256"] = arm_cfg_sha256
+        k2_rec["decontaminated"] = False
         rec_file.write_text(json.dumps(k2_rec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return k2_rec
 
@@ -1771,6 +1787,7 @@ def run_episode(
             "agent": out_arm,
             "model": model_name,
             "config_sha256": hashlib.sha256(cfg_payload.encode("utf-8")).hexdigest(),
+            "arm_config_sha256": arm_cfg_sha256,
             "decontaminated": arm not in ZEN_ENABLED_ARMS,
             "status": "evaluated",
             "image": image,

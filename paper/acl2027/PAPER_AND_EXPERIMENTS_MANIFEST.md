@@ -2,8 +2,8 @@
 
 - **论文题目（中文）**：`Zen：面向以人为中心计算机环境的符号语言智能体`
 - **论文题目（英文）**：`Zen: Adapting Human-Centric Computer Environments for Symbolic Language Agents`
-- **同步远程仓库**：`git@github.com:JingyongYe/Deepseek-Harness-Zen.git`（分支 `main`，目录 `paper/acl2027/` 与 `zen/eval/`）
-- **整理与复核日期**：`2026-12-14`（完成 `timeline-task/1213-gpt-review/REVIEW.md` 全量独立取证核验、单轮归档口径 100% 对齐与 1,390 回合受控评测收口）
+- **同步远程仓库**：`git@github.com:JingyongYe/Deepseek-Harness-Zen.git`（分支 `main`，目录 `paper/acl2027/`、`zen/agent/` 与 `zen/eval/`）
+- **整理与复核日期**：`2026-12-15`（完成 `timeline-task/1213-gpt-review/REVIEW.md` 与 `REVIEW-1215.md` 两轮独立取证核验、一手原表对齐、等预算分叉检查点核验实验与 1,390 组合受控评测收口）
 
 ---
 
@@ -29,24 +29,24 @@
 ### 1.2 ACL 2027 官方双栏 LaTeX 源码与参考文献库
 1. **英文正式版 LaTeX 主文件**：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/main.tex`
 2. **英文双盲审稿版 LaTeX 主文件**：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/main_review.tex`
-3. **逐条联网核实的 BibTeX 文献库（34 篇，含 `yuan2026osworld2` 等规范引用键）**：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/custom.bib`
+3. **逐条联网核实的 BibTeX 文献库（35 篇，含完整 36 位作者的 `yuan2026osworld2` 及 `wei2026opencomputer` 等规范条目）**：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/custom.bib`
 4. **ACL 官方宏包与参考文献样式**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/acl.sty`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/acl_natbib.bst`
 
-### 1.3 论文双语矢量图与高分辨率插图（图 1 至图 4）
+### 1.3 论文双语矢量图与高分辨率插图（图 1 至图 4，每条柱显式标注配置与指标口径）
 1. **英文矢量 PDF 与 PNG 插图（嵌入英文 LaTeX 与英文 DOCX）**：
    - 图 1（环境限制与全局概览）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/figures/fig1_acl_overview.pdf`（及同名 `.png`）
    - 图 2（Project-Anchor-Verify 闭环架构，参数与 `runner.py` / `pager.py` 1:1 严格对齐）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/figures/fig2_acl_architecture.pdf`（及同名 `.png`）
-   - 图 3（OSWorld 2.0 单轮归档与 GCBench 核心基准对比）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/figures/fig3_acl_main_results.pdf`（及同名 `.png`）
-   - 图 4（同基座七大 SOTA 智能体对比与逐阶段消融）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/figures/fig4_acl_ablation_generality.pdf`（及同名 `.png`）
+   - 图 3（OSWorld 2.0 系统归档与 GCBench 扩展结构化动作空间对比）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/figures/fig3_acl_main_results.pdf`（及同名 `.png`）
+   - 图 4（非拼接同基座 `A2`/`A3b` 七大外部实现对比与 `A0`–`A3c` 完整配置消融）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/acl2027-latex/figures/fig4_acl_ablation_generality.pdf`（及同名 `.png`）
 2. **中文高分辨率插图（嵌入中文 DOCX 与 PDF）**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/figures/fig1_acl_overview.png`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/figures/fig2_acl_architecture.png`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/figures/fig3_acl_main_results.png`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/figures/fig4_acl_ablation_generality.png`
 
-### 1.4 独立拆分的实验章节论文稿、1,390 回合实验详报与审计核验证据
+### 1.4 独立拆分的实验章节论文稿、实验详报与审计核验证据
 1. **中文实验章节独立论文稿（第 4–6 节，零正文加粗）**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/ACL2027-Zen-实验章节论文稿-CN.docx`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/ACL2027-Zen-实验章节论文稿-CN.md`
@@ -54,120 +54,98 @@
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/ACL2027-Zen-Experiments-Section-EN.docx`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/ACL2027-Zen-Experiments-Section-EN.md`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/ACL2027-Zen-Experiments-Section-EN.tex`
-3. **顶会高影响力 Benchmark 与 SOTA 智能体对比实验战略详报**：
+3. **顶会高影响力 Benchmark 与 SOTA 智能体对比实验详报**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/Zen-顶会高影响力Benchmark与SOTA智能体对比实验详报.docx`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/Zen-顶会高影响力Benchmark与SOTA智能体对比实验详报.md`
-4. **1,390 回合受控评测机器统计源（含严格 `bool(passed)`、Bootstrap 95% CI、双侧精确 McNemar、50,000 次配对置换、Holm-Bonferroni 校正与超时敏感性统计）**：
+4. **1,390 个受控任务-配置组合（1,360 次真实容器评测 + 30 个对称阻塞槽位）统计源（统一绑定 `A2` 参照组、含非零 CLI 遥测计量均值、`zen_ctl` 活跃度与多家族 Holm 校正）**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/clean_v2_master_results.json`
-5. **12 基准 `3,599` 题（去重 `3,185` 模板）可复现核查与端到端溯源审计报告**：
+5. **等预算分叉检查点核验实验（`OSWorld-Verified-50`，50 题字节一致 `docker commit` 检查点 $S_0$：原上下文继续执行 vs. 清洁上下文 `Verify`）机器统计源**：
+   - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/equal_budget_fork_verify_results.json`
+6. **12 基准 `3,599` 题（合并共享 ID 后 `3,185` 题：15 道规范哈希完全相同 + 399 道变体，以及 120 题分层抽检与 `OpenComputer` 非共享敏感性）核查与端到端门禁报告**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/audit_3599_tasks_summary.json`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/audit_3599_irreducible_27_tasks.json`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/review_verification_audit_report.json`
 
-### 1.5 论文单一真值源、编译、图表生成与端到端门禁脚本
-1. **全论文单一真值指标加载器（从落盘 `record.json` 归档实时计算全部主表与统计检验）**：
+### 1.5 论文单一真值源、编译、图表生成与逐单元格门禁脚本
+1. **全论文单一真值指标加载器（零静默回退，实时从 `record.json` 计算主表、二值/均分拆分、一手 `GCBench` 表格与分叉实验）**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/paper_verified_metrics.py`
-2. **12 基准 `3,599` 题（去重 `3,185` 模板）逐题可复现核查脚本**：
+2. **12 基准 `3,599` 题连续视觉依赖规则筛查与跨基准哈希比对脚本**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/audit_3599_reducibility.py`
-3. **全套论文与归档溯源、页数、旧数字清零自动化门禁脚本**：
+3. **全套论文与归档逐单元格一致性、页数、旧数字清零自动化门禁脚本**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/verify_review_audit_clean.py`
-4. **双语图表自动绘制脚本（动态读取 `paper_verified_metrics.py` 生成中英图 1–4）**：
+4. **双语图表自动绘制脚本**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/generate_acl2027_figures.py`
-5. **英文双栏 LaTeX 生成与无正文加粗门禁脚本**：
+5. **英文双栏 LaTeX、英文 Word 与中文 Word 生成脚本**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/build_acl2027_latex.py`
-6. **英文与中文 Word 投稿论文生成与格式门禁脚本**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/build_acl2027_en_docx.py`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/build_acl2027_docx.py`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/acl2027_sec1_to_sec3.py`
-7. **独立实验章节稿与详报自动同步及 DOCX 编译脚本**：
+6. **独立实验章节稿与详报自动同步及 DOCX 编译脚本**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/sync_1210_deliverables.py`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/build_1210_deliverables_docx.py`
 
 ---
 
-## 二、与当前版本论文有关的实验代码文件（逐个实验列出并附本地路径与归档目录）
+## 二、与当前版本论文有关的实验代码文件（逐个实验列出并附本地路径与归档溯源）
 
-### 0. 所有实验共用的被测系统核心代码：Zen 闭环符号智能体（冻结版 `DSH-Zen v1.0.0`，镜像 `sha256:8eb8192c1cb1`，对应论文第 3 节 Method）
+### 0. 被测系统核心代码：Zen 闭环符号智能体（镜像 `sha256:8eb8192c1cb1`，对应论文第 3 节 Method）
 - **环境构建与 CLI 入口**：
-  - 容器镜像构建文件：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/docker/Dockerfile`
-  - Zen 主命令行与六工具统一控制端：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/bin/zen`、`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/bin/zen-ctl`
-  - Headless 运行时配置补丁：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/profiles/zen-headless.patch.yml`
-- **Step 1 `Project`（保状态符号映射：文档样式继承、无锁公式求值、PDF `AcroForm`、免重启浏览器 `sessionStorage` 与标尺渲染）**：
-  - Office OOXML/ODF 保样式读写与隔离配置目录公式重算：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/capabilities/office/agent_interface.py`、`documents.py`、`spreadsheets.py`、`presentations.py`、`edits.py`
-  - PDF 交互式 `AcroForm` 控件绑定：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/capabilities/pdf/forms.py`、`edits.py`、`objects.py`
-  - 持久化 Chromium 守护进程（Shadow DOM 穿透与 $\mathcal{F}_{\text{user}}$ 免重启 `sessionStorage` 同步）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/browserd.py`
-  - 按需带比例与像素标尺的静态渲染（`view_image --grid`）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/displayd.py`
-  - 结构化观测、数据库/配置/邮件日历操作：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/inspect_ops.py`、`db_ops.py`、`config_ops.py`、`capabilities/pim/filters.py`
-- **Step 2 `Anchor`（12K 单次分页、>18 步陈旧输出裁剪 [>900 字符裁剪至 320+120]、65K 确定性滑动截断、抗压缩事实存储 $\mathcal{K}_t$、工作区外快照与桌面进程/WAL 同步）**：
-  - 主循环与上下文管理：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/agent/runner.py`
-  - 12K 单次输出定额分页器：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/pager.py`
-  - 工作区外 SHA-256 快照与原子回滚（`zen_ctl tx`）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/tx_ops.py`
-  - 桌面进程优雅收尾与 SQLite `PRAGMA wal_checkpoint(TRUNCATE)` 同步：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/agent/recon.py`
-- **Step 3 `Verify`（评测器物理隔离的产物异常扫描 $\mathcal{W}(s_T)$ 与清洁上下文 `Python assert` 核验合成）**：
-  - 确定性异常扫描器 $\mathcal{W}(s_T)$：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/agent/recon.py`
-  - 独立上下文 `Python assert` 核验、`ask_user` 问答并集 $\mathcal{Q}_\cup$ 与多候选合成：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/agent/ensemble.py`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/docker/Dockerfile`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/bin/zen`、`zen-ctl`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/profiles/zen-headless.patch.yml`
+- **Step 1 `Project`（保状态符号映射）**：
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/capabilities/office/agent_interface.py`、`documents.py`、`spreadsheets.py`、`presentations.py`、`edits.py`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/capabilities/pdf/forms.py`、`edits.py`、`objects.py`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/browserd.py`、`displayd.py`、`inspect_ops.py`、`db_ops.py`、`config_ops.py`
+- **Step 2 `Anchor` 与 Step 3 `Verify`（含原生 `auditor_total_tokens` 完整词元记账与检查点续跑接口）**：
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/agent/runner.py`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/tools/pager.py`、`tx_ops.py`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/agent/recon.py`、`ensemble.py`
 
 ---
 
-### 实验 1：12 大公开基准 3,599 道任务实例（去重 3,185 道独立模板）符号语言可转换性与实时视觉边界核查（对应论文第 1、3.1 节与附录 A 表 7 `tab:reducibility`）
-- **实验内容**：可复现脚本逐题核查 12 个公开计算机基准共 `3,599` 道官方任务实例（核算 `GCBench` [440] 与 `OpenComputer` [900] 之间共享的 `414` 个模板 ID 后共 `3,185` 道独立模板），确立 `99.25%`（`3,572/3,599`；去重后 `99.15%` = `3,158/3,185`）符号可转换率与 `0.75%`（`27/3,599`；去重后 `0.85%` = `27/3,185`）`<100 ms` 实时连续视觉边界（14 道 `OSWorld-Verified`、5 道 `OSWorld 2.0`、8 道 `MiniWoB++`）。
-- **对应代码与静态清单文件**：
-  1. 12 基准 `3,599 / 3,185` 可复现逐题核查脚本：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/audit_3599_reducibility.py`
-  2. 基准清单与适配器声明：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/inventory.py`、`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/adapters/osworld_v2/adapter.py`、`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/adapters/osworld/adapter.py`
+### 实验 1：12 大公开基准 3,599 道官方任务实例（合并共享 ID 后 3,185 题）规则视觉依赖筛查与跨基准哈希审计（对应论文第 1、3.1 节与附录 A 表 7 `tab:reducibility`）
+- **代码路径**：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/scripts/audit_3599_reducibility.py`
 
 ---
 
-### 实验 2：全量长程计算机工作流单轮归档主实验——`OSWorld 2.0`（全集 108 题）与 `OSWorld-Verified`（官方 361 题 / 全集 369 题）（对应论文第 5.1 节表 1 `tab:osworld`、图 1b、图 3a、第 6.2 节 `T034` 实例分析与附录 B 表 8 `tab:osworld_domains`）
-- **单轮可溯源归档目录**：
-  - `OSWorld 2.0` 未适配 `DeepSeek-Harness`（纯 `HY4`）：`benchmarks/runs/full-dsh-hy4-20261203/osworld_v2`（`7/108 = 6.48%` 二值 / `9.26%` 部分分）
-  - `OSWorld 2.0` 单容器 `Zen K=1 (Project+Anchor)`（纯 `HY4`）：`benchmarks/runs/osworld-opt-hy4-frozen-final/osworld_v2`（`22/108 = 20.37%` 二值 / `44.88%` 部分分）
-  - `OSWorld 2.0` 完整双轨 `Zen K=2`（108/108 纯 `HY4`，Judge 前 `selection.json` + 全候选/核验完整词元记账）：`DeepseekHarnessZen/runs/zen-osworld-v2-k2-hy4-clean/osworld_v2`
-  - `OSWorld-Verified` 未适配 `DeepSeek-Harness`（纯 `HY4`）：`benchmarks/runs/full-dsh-hy4-20261203/osworld`（精确总分 `139.66`，`38.69%` on 361 / `37.85%` on 369）
-  - `OSWorld-Verified` 单容器 `Zen K=1`：`benchmarks/runs/osworld-opt-hy4-frozen-final/osworld`（精确总分 `276.84`，`76.69%` on 361 / `75.03%` on 369）
-- **对应实验代码文件**：
-  1. `Zen` 全分母 Judge-Blind 评测主驱动脚本（含 Judge 前 `selection.json`、线程安全核验词元累加与严格单模型锁定）：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/eval/run_zen_osworld.py`
-  2. 同模型未适配终端全分母对照运行器：`/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/run_full_benchmarks_dsh_hy4.py`
-  3. 公开初始化适配器、模拟用户澄清服务与独立容器原版评测器：
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/adapters/osworld_v2/adapter.py`
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/adapters/osworld/adapter.py`
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/harnesses/user_simulator_server.py`
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/judges/osworld_v2/judge.py`
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/judges/osworld/judge.py`
+### 实验 2：全量长程计算机工作流系统归档——`OSWorld 2.0`（全集 108 题）与 `OSWorld-Verified`（官方 361 题 / 全集 369 题）（对应论文第 5.1 节表 1 `tab:osworld`、图 1b、图 3a 与附录 B 表 8–10）
+- **归档溯源明细**：
+  - `OSWorld 2.0` `DSH + 工具桥接中间件`（`600s` 时限，镜像 `75ea8f5e35fb`，84/96 题调用结构化工具）：`benchmarks/runs/full-dsh-hy4-20261203/osworld_v2`（`7/108 = 6.48%` 二值 / `9.26%` 部分分）
+  - `OSWorld 2.0` `Zen 早期单工作区审计版 (K=1)`（默认 `2,100s` 时限，镜像 `cc2d8b4b40b5`，68/101 含 `auditor_verdict`）：`benchmarks/runs/osworld-opt-hy4-frozen-final/osworld_v2`（`22/108 = 20.37%` 二值 / `44.88%` 部分分）
+  - `OSWorld 2.0` `Zen 多候选闭环版 (至多 K=2)`（镜像 `8eb8192c1cb1`，101 道已执行题全部为 `HY4`；其中 98 条继承自 12 月 6–7 日原始归档 schema，10 道重测替换原 `qwen4-max` 的任务包含评分前落盘的 `selection.json` 凭证与完整候选/核验词元）：`DeepseekHarnessZen/runs/zen-osworld-v2-k2-hy4-clean/osworld_v2`（`24/108 = 22.22%` 二值 / `47.23%` 部分分）
+  - `OSWorld-Verified` `DSH + 工具桥接中间件`：`benchmarks/runs/full-dsh-hy4-20261203/osworld`（361 题 `36.57%` 二值 / `38.69%` 均分）
+  - `OSWorld-Verified` `Zen 历史混合归档`（含 1/2/3 轨运行与 69/369 个带 Qwen 标签回合）：`benchmarks/runs/osworld-opt-hy4-frozen-final/osworld`（精确总分 `276.8429`，361 题 `73.41%` 二值 / `76.69%` 均分）
+- **对应代码文件**：
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/DeepseekHarnessZen/zen/eval/run_zen_osworld.py`（已升级记录核验前容器工作区真实 `pre_verify_workspace_sha256` 与 `auditor_total_tokens`）
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/run_full_benchmarks_dsh_hy4.py`
 
 ---
 
-### 实验 3：净化容器同基座（固定 `HY4`）与七款代表性 SOTA 智能体头对头受控对比（对应论文第 5.2 节表 2 `tab:sota_hy4`、图 4a 与附录 B 表 9 `tab:v50_domains`）
-- **实验内容**：在 `OSWorld-Verified-50`（17 组 $\times$ 50 题 = 850 回合）与 `OSWorld-2.0-Sys36`（15 组 $\times$ 36 题 = 540 回合）共 **1,390 个单一镜像（`sha256:8eb8192c1cb1`）真实容器回合** 上，头对头评测七款外部 SOTA 智能体与非拼接 `Zen` 各配置。
-- **对应实验代码文件**：
-  1. 净化容器全范式统一评测主脚本（支持全部 17/15 组含 `zen_k2_hy4` 直接命令行复现与 `config_sha256` 指纹）：
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/run_clean_ceteris_paribus_hy4.py`
-  2. 外部 CLI/混合智能体底层执行驱动库：
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/run_sota_agents_hy4.py`
-  3. 严格 `bool(passed)`、配对差值 Bootstrap CI、精确双侧 McNemar、50,000 次配对置换与 Holm-Bonferroni 校正聚合脚本：
-     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/compute_clean_v2_stats.py`
+### 实验 3：净化容器同基座（固定 `HY4`）与七款外部智能体设计的受控对比（对应论文第 5.2 节表 2 `tab:sota_hy4`、图 4a 与附录 B 表 11 `tab:v50_domains`）
+- **归档说明**：横跨 `OSWorld-Verified-50`（17 组 $\times$ 50 题 = 850）与独立运行的 `OSWorld-2.0-Sys36`（15 组 $\times$ 36 题 = 540，含每组 2 道 CPU 容器对称阻塞的 OpenGL/WebGL 题 `033, 048`）共 **1,390 个任务-配置组合（1,360 次真实容器评测 + 30 个对称阻塞槽位）**，单一镜像 `sha256:8eb8192c1cb1`（新补跑的 100 条 `Ver-50 A1/A2` 记录及后续运行均写入 `config_sha256` / `arm_config_sha256` 并支持缓存一致性校验）。
+- **对应代码文件**：
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/run_clean_ceteris_paribus_hy4.py`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/run_sota_agents_hy4.py`
+  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/compute_clean_v2_stats.py`
 
 ---
 
-### 实验 4 & 5：`GCBench / GUI-vs-CLI`（440 题）与四大外部办公/桌面基准（`OfficeBench` 300、`OfficeWorld` 180、`SpreadsheetBench` 400、`OpenComputer` 900）单容器 `Zen (K=1, Project+Anchor)` 盲测（对应论文第 5.3 节表 3 `tab:gcbench`、表 4 `tab:office` 与图 3b）
+### 实验 4 & 5：`GCBench`（440 题）扩展结构化动作空间与四大外部基准（`OfficeBench` 300、`OfficeWorld` 180、`SpreadsheetBench` 400、`OpenComputer` 900）结构化基板迁移（对应论文第 5.3 节表 3 `tab:gcbench`、表 4 `tab:office` 与图 3b）
 - **单轮归档目录**：
-  - `benchmarks/runs/guivscli-hy4-20261205/gui_vs_cli`（`291/440 = 66.14%`）
+  - `benchmarks/runs/full-dsh-hy4-20261203/gui_vs_cli`（`291/440 = 66.14%`，`282/440` 题调用结构化基板工具）
   - `benchmarks/runs/full-dsh-hy4-20261203/{officebench,officeworld,spreadsheetbench}`
-  - `benchmarks/runs/opencomputer-hy4-20261205/opencomputer`（`574/900 = 63.78%` / Reward `76.61%`）
-- **对应实验代码文件**：
+  - `benchmarks/runs/opencomputer-hy4-20261205/opencomputer`（`574/900 = 63.78%`；剔除 414 个共享 ID 后 `288/486 = 59.26%`）
+- **对应代码文件**：
   - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/run_guivscli_and_opencomputer.py`
   - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/run_full_benchmarks_dsh_hy4.py`
 
 ---
 
-### 实验 6 & 7：双套件逐阶段受控消融（`Ver-50` + `Sys36`: `A0 -> A1 -> A2 -> A3a/b/c`）、闭源外层挂载边界与跨底座模型（`HY3` vs. `HY4`）扩展（对应论文第 6.1 节表 5 `tab:ablation`、图 4b 与附录 C 表 10 `tab:hy3_scaling`）
-- **对应实验代码文件**：
-  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/run_clean_ceteris_paribus_hy4.py`
-  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/compute_clean_v2_stats.py`
-
----
-
-### 实验 8：原生纯终端代码与网页环境边界评测——`MiniWoB++`、`SWE-bench Verified`、`SWE-Skills-Bench`、`Terminal-Bench 2.0` 与 `SkillsBench`（对应论文附录 A 表 7 与附录 C 适用范围说明）
-- **对应实验代码文件**：
-  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/run_full_benchmarks_dsh_hy4.py`
-  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/run_tb2_and_skillsbench.py`
-  - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/benchmarks/scripts/benchmarks/run_swe_skills_bench.py`
+### 实验 6、7 & 8：双套件配置消融（`A0 -> A1 -> A2 -> A3a/b/c`）、闭源外层挂载边界、跨底座模型（`HY3` vs. `HY4`）扩展与等预算分叉检查点核验实验（对应论文第 6.1 节表 5 `tab:ablation`、图 4b、附录 B 表 12 `tab:fork_verify` 与附录 C 表 13 `tab:hy3_scaling`）
+- **对应代码文件**：
+  1. 等预算分叉检查点核验实验主脚本（先运行 `Project+Anchor` 生成字节一致 `docker commit` 检查点 $S_0$，在运行任何评分器前分叉出完全对等的 `+8 步 / 180 秒` `Same-Context Continuation` 与 `Fresh-Context Verify` 两条分支）：
+     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/run_equal_budget_fork_verify.py`
+  2. 双套件配置消融、外层挂载与 `HY3` 跨底座扩展脚本：
+     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/run_clean_ceteris_paribus_hy4.py`
+     - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/scripts/compute_clean_v2_stats.py`

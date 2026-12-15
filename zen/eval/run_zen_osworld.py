@@ -588,14 +588,29 @@ def run_task_episode(
         if all(c["agent_res"].get("exit_code") == 1 and c["agent_res"].get("turns", 0) == 0 for c in cands.values()):
             raise RuntimeError("Gateway quota/transport failure across all candidates: " + str(next(iter(cands.values()))["agent_res"].get("harness_warnings")))
 
+        def _cand_workspace_sha256(cname: str) -> str:
+            try:
+                p = subprocess.run(
+                    [
+                        "docker", "exec", "-u", "0", cname, "/bin/bash", "-lc",
+                        "find /home/user /workspace -maxdepth 3 -type f ! -path '*/.*' -printf '%p %s %T@\\n' 2>/dev/null | sort | sha256sum | awk '{print $1}'",
+                    ],
+                    text=True, capture_output=True, timeout=15, check=False,
+                )
+                return (p.stdout or "").strip()[:64]
+            except Exception:
+                return ""
+
         cand_token_summary = {
             lbl: {
                 "model": str((c.get("agent_res") or {}).get("model") or ""),
                 "input_tokens": int((c.get("agent_res") or {}).get("input_tokens") or 0),
                 "output_tokens": int((c.get("agent_res") or {}).get("output_tokens") or 0),
+                "auditor_total_tokens": int((c.get("agent_res") or {}).get("auditor_total_tokens") or 0),
                 "total_tokens": int((c.get("agent_res") or {}).get("total_tokens") or 0),
                 "turns": int((c.get("agent_res") or {}).get("turns") or 0),
                 "timed_out": bool((c.get("agent_res") or {}).get("timed_out")),
+                "pre_verify_workspace_sha256": _cand_workspace_sha256(str(c.get("cname") or "")),
             }
             for lbl, c in cands.items()
         }

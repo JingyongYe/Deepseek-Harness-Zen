@@ -1,60 +1,61 @@
-# Zen 智能体：外部审稿审计（`1213-gpt-review`）逐项取证核验、单轮归档口径对齐与 1390 回合受控评测详报
+# Zen 智能体：二轮独立审稿审计（`REVIEW-1215.md`）逐条取证核验、等预算分叉检验与 1390 组合受控评测详报
 
-- **更新时间**：`2026-12-14`（100% 单轮可溯源归档口径 + 108 题纯 `HY4` `K=2` 归档 + 双套件完整消融 + Holm-Bonferroni 校正同步版）
-- **关联上下文与机器统计源**：
-  - 会议讨论记录：[1209AgentMeeting.txt](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/1209AgentMeeting.txt)
-  - 外部审稿审计输入：[REVIEW.md](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1213-gpt-review/REVIEW.md)
-  - 全部 **1390 个真实容器受控回合** 统计总表：[clean_v2_master_results.json](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/clean_v2_master_results.json)
-  - 12 基准 `3,599` 题（去重 `3,185` 模板）可复现核查摘要：[audit_3599_tasks_summary.json](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/audit_3599_tasks_summary.json)
-  - ACL 2027 正式投稿包（`conference-submission/`）：
-    - 英文双栏正式版 / 双盲审稿版 PDF（**正文严格 8.0 页收束于 Page 8，0 处 Overfull**）：[ACL2027-Zen-Adapting-Human-Centric-Environments-EN.pdf](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/ACL2027-Zen-Adapting-Human-Centric-Environments-EN.pdf) / [ACL2027-Zen-Adapting-Human-Centric-Environments-EN-Review.pdf](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/ACL2027-Zen-Adapting-Human-Centric-Environments-EN-Review.pdf)
-    - 英文 Word 稿：[ACL2027-Zen-Adapting-Human-Centric-Environments-EN.docx](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/ACL2027-Zen-Adapting-Human-Centric-Environments-EN.docx)
-    - 中文 Word 稿与 PDF：[ACL2027-Zen-面向以人为中心环境的符号智能体适应框架-投稿论文.docx](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/ACL2027-Zen-面向以人为中心环境的符号智能体适应框架-投稿论文.docx) / [ACL2027-Zen-面向以人为中心环境的符号智能体适应框架-投稿论文.pdf](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/ACL2027-Zen-面向以人为中心环境的符号智能体适应框架-投稿论文.pdf)
+- **更新时间**：`2026-12-15`（完成 `REVIEW-1215.md` 全部问题一手论文与 `record.json` 逐条取证 + `OSWorld-Verified` 二值/均分拆分 + `GCBench` 原表一手核对 + 等预算分叉检查点核验实验 + 全部配对 $p$ 值统一绑定 `A2`）
+- **关联审计与机器统计源**：
+  - 二轮审稿输入：[REVIEW-1215.md](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1213-gpt-review/REVIEW-1215.md)
+  - 全部 **1390 个受控任务-配置组合（1360 次容器评测 + 30 个对称阻塞槽位）** 统计源：[clean_v2_master_results.json](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/clean_v2_master_results.json)
+  - 等预算分叉检查点核验统计源：[equal_budget_fork_verify_results.json](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/equal_budget_fork_verify_results.json)
+  - 12 基准 `3,599` 题（合并共享 ID 后 `3,185` 题）规则筛查摘要：[audit_3599_tasks_summary.json](file:///apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/audit_3599_tasks_summary.json)
 
 ---
 
-## 一、决定论文成败的四大核心结果与重点 Baseline 解读（100% 单轮落盘归档可复核）
+## 一、核心结果与归档口径全景解读（100% 原始 `record.json` 与一手论文表格对齐）
 
-### 重点 1：`OSWorld 2.0` 全集（108 题）严格单轮纯 `HY4` 归档：未适配基线 `6.48%` $	o$ 单容器 `Zen K=1` `20.37%` $	o$ 双轨 `Zen K=2` `22.22%`，超越 `GPT-5.4 / 5.5` 与 `Claude Opus 4.8` 原生视觉基线
-- **严格单轮归档对齐**：我们彻底剔除了历史开发阶段跨多波次取最大值的汇总表（旧 `34/108`），100% 基于单轮完整 `record.json` 归档汇报：
-  1. 同模型未适配 `DeepSeek-Harness`（`benchmarks/runs/full-dsh-hy4-20261203/osworld_v2`，纯 `HY4`）：**`6.48%`（`7/108`）二值 / `9.26%` 部分分**；
-  2. 单容器 `Zen (K=1, Project+Anchor)`（`benchmarks/runs/osworld-opt-hy4-frozen-final/osworld_v2`，100% 纯 `HY4`）：**`20.37%`（`22/108`）二值 / `44.88%` 部分分**（较未适配基线提升 **3 倍以上**，`+13.89 pp`，双侧精确配对 McNemar $p = 0.00006$）；
-  3. 完整双轨闭环 `Zen (K=2)`（`DeepseekHarnessZen/runs/zen-osworld-v2-k2-hy4-clean/osworld_v2`，108 题 100% 纯 `HY4` 单轮归档，含 Judge 前落盘 `selection.json` 与全轨迹+核验器完整词元统计）：**`22.22%`（`24/108`）二值 / `47.23%` 部分分**（较未适配基线 **`+15.74 pp`**，双侧精确 McNemar $p = 0.000015$），超越 `GPT-5.4 / 5.5`（`13.00%`）与 `OSWorld 2.0` 原论文最高屏幕视觉基线 **`Claude Opus 4.8`（`20.60%`，`+1.62 pp`）**。
-- 在零挑题 1-in-3 等距抽样集 `OSWorld-2.0-Sys36`（36 题，固定 `HY4`）上：视觉混合框架（`ScreenAgent`、`OS-Symphony`）二值全通跌至 `0.00%`（Holm 校正后 $p_{	ext{Holm}} \le 0.039$）；`OpenHands` 单题膨胀至 `12.39M` Token（`0.00%`）；`StateAct + HY4` 子目标部分分仅 `43.33%`（二值 `22.22 (8/36)`）；而 `Zen` 在单容器 `A2`（`22.22 (8/36)` 二值 / **`52.28%` 部分分**）与双轨 $K=2$（**`27.78 (10/36)` / `53.16%`**）上均位列第一。
+### 重点 1：`OSWorld 2.0` 全集（108 题）三份归档精确溯源与相邻对比
+1. **`DSH + 工具桥接中间件`（`600s` 时限，镜像 `75ea8f5e35fb`）**：**`6.48%`（`7/108`）二值 / `9.26%` 部分分**（`84/96` 道已评题调用结构化工具共 `558` 次，`79/96` 超时）；
+2. **`Zen 早期单工作区审计版 (K=1)`（默认 `2,100s` 时限，镜像 `cc2d8b4b40b5`，`68/101` 含非空 `auditor_verdict`）**：**`20.37%`（`22/108`）二值 / `44.88%` 部分分**（较中间件基线 `15:0`，双侧 McNemar $p = 0.00006$）；
+3. **`Zen 多候选闭环版 (至多 K=2)`（镜像 `8eb8192c1cb1`，101 道已执行题全部为 `HY4`，10 道重测记录附评分前 `selection.json`）**：**`22.22%`（`24/108`）二值 / `47.23%` 部分分**（较中间件基线 `17:0`，$p = 0.000015$；在共同评测的 `96` 题交集上通过数仍为 `7, 22, 24`；相邻 `24 vs 22` 为 `4:2`，二值 $p = 0.6875$，部分分 `+2.36 pp`，置换 $p = 0.3534$），超越 `GPT-5.4/5.5`（`13.00%`）与 `Claude Opus 4.8` 屏幕视觉基线（`20.60%`）。
 
-### 重点 2：`OSWorld-Verified` 全集（精确总分 `276.84`）达 `76.69%`（官方 361 题），超越 ACL 2026 `OS-Symphony`（`+10.85 pp`）与 ICLR 2026 `OSWorld-MCP`（`+27.19 pp`）
-- 单轮 369 题完整归档（`benchmarks/runs/osworld-opt-hy4-frozen-final/osworld`）10 大官方软件领域得分之和精确为 **`276.84`**（官方 361 题 **`76.69%`** / 全量 369 题 **`75.03%`**，较未适配 `DeepSeek-Harness` 的 `38.69%` 翻倍；透明披露多日运行中 69 题网关备用路由）。在同基座 `OSWorld-Verified-50`（$K=1$）上，`Zen` 达 **`78.00 (39/50)`**（守卫核验组 `82.00 (41/50)`），词元消耗比 `StateAct`、`Claude Code`、`Codex`、`OpenHands` 低 17%–71%。
+### 重点 2：`OSWorld-Verified` 二值 vs. 连续均分双口径对齐（参照 `StateAct` 表 4c）
+- 官方 361 题上，`Zen` 历史混合归档（含 1/2/3 轨运行与 69/369 个带 Qwen 标签回合）精确总分 **`276.84`**，对应 **二值通过率 `73.41%`（`265/361`）与连续均分 `76.69%`**（`StateAct + Opus 4.8` 为 `78.4%` 二值 / `81.9%` 均分；`Claude Opus 4.8` 为 `77.3%` 二值 / `80.9%` 均分；`OS-Symphony` 官方均分为 `65.84%`）。
 
-### 重点 3：`GCBench`（440 题）与四大外部基准单容器 `Zen (K=1, Project+Anchor)` 零修改泛化
-- 轨迹级 `os_syscall_calls` / `mcp_agentos_calls` 审计证实：五套外部基准全部运行同一单容器保状态 `Project+Anchor` 运行时（零多候选核验开销）。盲测无补丁 `Zen` 在 `GCBench` 达 **`66.14%`（`291/440`）**，耗时减半（`227.9s` vs. `455.8s`），同时反超最强静态技能 `Codex GPT-5.5`（`48.2%`）与最强屏幕视觉 `GPT-5.4`（`59.1%`），并在六类有状态任务上超过人工评分器补丁上界（`69.3%*`）；在 `OfficeBench`（`62.67%`）、`OfficeWorld`（`73.33%`）、`SpreadsheetBench Verified`（`72.50%`）与 `OpenComputer`（`63.78%` / Reward `76.61%`）上同样大幅领先公开基线。
+### 重点 3：`GCBench`（440 题）一手原表核对、12 基准 `0.75%` 规则筛查与扩展结构化动作空间定位
+- 12 个公开基准共 `3,599` 道官方任务实例的可复现规则筛查仅标记出 **`0.75%`（`27/3,599`；合并 414 个共享 ID 后 `3,185` 题中占 `0.85%`）** 显式连续实时视觉/X11/画布循环任务（其余 `99.25%` 未触发标志）。
+- 严格核对 `arXiv:2606.24551v1` 表 1 与表 3 全部数值（修正先前引自二手的耗时与 `Doc.` 值）；我们的运行通过 `DSH` 中间件开放 `Zen Project` 结构化基板与通用脚本（420s 时限，`282/440` 题调用结构化基板工具），终态通过 **`66.14%`（`291/440`）**（若将 `179/440` 主循环超时回合计 0 分则为 `224/440 = 50.91%`）；在 `OpenComputer`（`63.78%`）上剔除与 `GCBench` 共享的 414 个 ID 后，486 道非共享题为 **`288/486 = 59.26%`**：
 
-### 重点 4：双套件完整消融（`Ver-50` + `Sys36`）、跨底座模型扩展（`HY3` vs. `HY4`）与闭源外层挂载边界
-- 本轮补齐了 `OSWorld-Verified-50` 上的 `A1 (Project Only)`（`82.00 (41/50)`）与 `A2 (Project+Anchor)`（`78.00 (39/50)`），与 `Sys36` 形成完整双套件对照：短程单软件任务主要由 `Project` 驱动（`72.00 (36/50)` $	o$ `82.00 (41/50)`），百步多软件任务主要由 `Anchor`（部分分 `45.03%` $	o$ `52.28%`）与双轨 `Verify`（二值 `22.22 (8/36)` $	o$ `27.78 (10/36)`）驱动；同时修正了 `Sys36 A3a` 的严格布尔通过率统计（`16.67 (6/36)`，`tid=054` 得分 `0.9992` `passed=False`）。
+| 系统 / 动作空间设置 | 总计 (%) | 耗时(s)§ | Vis. | Aud. | Know. | CAD. | Gra. | Doc. | Vid. | Sheet. | Slide. | Comm. | Game | Web |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Claude Sonnet 4.6 (屏幕视觉) | 49.1 | 245.4 | 43.1 | 69.4 | 34.7 | 63.3 | 56.1 | 25.6 | 50.0 | 33.3 | 34.4 | 45.0 | 84.2 | 70.6 |
+| Claude Opus 4.7 (屏幕视觉) | 55.9 | 346.4 | 37.3 | 81.6 | 34.7 | 59.2 | 70.7 | 53.9 | 55.3 | 63.9 | 56.3 | 15.0 | 73.7 | 70.6 |
+| GPT-5.4 (最优屏幕视觉) | 59.1 | 455.8 | 47.1 | 73.5 | 42.9 | 46.9 | 51.2 | 51.3 | 60.5 | 61.1 | 78.1 | 70.0 | 84.2 | 88.2 |
+| Claude Code Opus 4.7 (预封装技能) | 24.3 | 248.8 | 41.2 | 20.4 | 8.2 | 36.7 | 17.1 | 12.8 | 39.5 | 5.6 | 15.6 | 0.0 | 100.0 | 5.9 |
+| Codex GPT-5.5 (最优预封装技能) | 48.2 | 188.1 | 54.9 | 42.9 | 22.4 | 67.3 | 9.8 | 64.1 | 60.5 | 47.2 | 46.9 | 50.0 | 100.0 | 35.3 |
+| 含验证器信息的补丁技能参照* | 69.3* | 162.6 | 66.7 | 81.6 | 81.6 | 73.5 | 48.8 | 56.4 | 86.8 | 41.7 | 65.6 | 95.0 | 100.0 | 35.3 |
+| **`Zen Project 基板 (DSH+MW, HY4)`** | **`66.1`** | **`227.9`** | `60.8` | `44.9` | `53.1` | `67.3` | **`75.6`** | **`82.1`** | `55.3` | `58.3` | `78.1` | **`100.0`** | `94.7` | `64.7` |
 
 ---
 
-## 二、受控实验完整数据明细总表（共 1390 个真实容器回合，单一镜像 `sha256:8eb8192c1cb1`）
+## 二、受控实验完整数据明细（统一固定 `HY4`，统计参照统一绑定 `A2`）
 
-### 2.1 `OSWorld-Verified-50`（$N=50$，10 领域 $	imes$ 官方目录前 5 题，$K=1$，600s / 80 步，固定 `HY4`）
+### 2.1 `OSWorld-Verified-50`（$N=50$）与 `OSWorld-2.0-Sys36`（$N=36$）主对比表
 
-| 智能体（固定 `HY4`，净化容器，$K=1$） | 二值通过率 (%) | 均分 (%) | 均词元 / 题 | 说明 |
-| :--- | :---: | :---: | :---: | :--- |
-| **`Zen A2 (K=1, Project + Anchor)`** | **`78.00 (39/50)`** | **`80.85%`** | **`525.2K`** | 单容器零核验开销组 |
-| **`Zen A3a (K=1, Split Verify)`** | **`84.00 (42/50)`** | **`86.85%`** | **`434.0K`** | 单容器主基线 |
-| `StateAct (Salesforce AI Research)` | `84.00 (42/50)` | `86.84%` | `738.2K` | 代码优先 + `GUI`/`Web` 子代理 + 只读 `Finish Gate` |
-| **`Zen A3b (K=1, Guarded Verify)`** | **`82.00 (41/50)`** | **`84.89%`** | **`612.2K`** | 线程精确追踪完整计入审计 + 核验 Token |
-| **`Zen A1 (K=1, Project Only)`** | **`82.00 (41/50)`** | **`84.85%`** | **`453.6K`** | 消融组（仅保状态映射，无 `Anchor`/`Verify`） |
-| `Anthropic Claude Code (v2.1.332)` | `76.00 (38/50)` | `78.84%` | `780.2K` | 净化容器商业终端基线 |
-| `mini-SWE-agent (Princeton NLP)` | `74.00 (37/50)` | `76.85%` | `644.4K` | 经典无状态子 Shell 循环 |
-| `A0: Unadapted Raw Shell` | `72.00 (36/50)` | `74.85%` | `633.7K` | 净化容器基础多轮 Bash |
-| `OpenAI Codex CLI (v0.163.0)` | `64.00 (32/50)` | `66.85%` | `757.8K` | 双侧精确 McNemar $p = 0.0490$（ vs. `A3b`） |
-| `OSWorld-ScreenAgent (Pure GUI)` | `48.00 (24/50)` | `48.00%` | `309.3K` | Holm 校正后 $p_{	ext{Holm}} = 0.0012$ |
-| `OpenHands CodeAct` | `42.00 (21/50)` | `42.00%` | `1,481.9K` | Holm 校正后 $p_{	ext{Holm}} = 9.2	imes 10^{-5}$ |
-| `OS-Symphony / Agent-S2 Hybrid` | `42.00 (21/50)` | `42.00%` | `366.9K` | Holm 校正后 $p_{	ext{Holm}} = 9.2	imes 10^{-5}$ |
+| 智能体框架（固定 `HY4`） | 实现方式 | Ver50 二值 | V50 均分 | V50 计量词元 | V50 $p$ vs `A2` | Sys36 二值 | S36 部分分 | S36 计量词元 | S36 $p$ vs `A2` (二值/部分) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| OS-Symphony / Agent-S2* (本地复现) | 视觉+反思+代码 (ACL'26) | 42.00 (21/50) | 42.00 | 366.9K | $0.0001$ | 0.00 (0/36) | 0.63 | 1.12M | $0.0078$ / $<10^{-4}$ |
+| OpenHands CodeAct* (本地复现) | Bash+IPython+编辑器 (ICLR'25) | 42.00 (21/50) | 42.00 | 1481.9K | $0.0003$ | 0.00 (0/36) | 3.23 | 13.12M | $0.0078$ / $<10^{-4}$ |
+| OSWorld-ScreenAgent* (本地复现) | 纯 pyautogui 屏幕点击 (NeurIPS'24) | 48.00 (24/50) | 48.00 | 309.3K | $0.0003$ | 0.00 (0/36) | 0.47 | 0.49M | $0.0078$ / $<10^{-4}$ |
+| mini-SWE-agent* (本地复现) | 无状态子 Shell 循环 (NeurIPS'24) | 74.00 (37/50) | 76.85 | 644.4K | $0.7905$ | 8.33 (3/36) | 42.51 | 5.19M | $0.0625$ / $0.1372$ |
+| OpenAI Codex CLI (v0.163.0) | 官方商业终端客户端 (净化容器) | 64.00 (32/50) | 66.85 | 823.7K^◊ | $0.1435$ | 25.00 (9/36) | 47.18 | 5.70M^◊ | $1.0000$ / $0.4671$ |
+| Anthropic Claude Code (v2.1.332) | 官方商业终端客户端 (净化容器) | 76.00 (38/50) | 78.84 | 812.7K^◊ | $1.0000$ | 19.44 (7/36) | 49.16 | 6.37M^◊ | $1.0000$ / $0.5860$ |
+| StateAct* (本地复现, Yang et al., 2026b) | 代码优先+子代理+结束门禁 | 84.00 (42/50) | 86.84 | 738.2K | $0.5488$ | 22.22 (8/36) | 43.33 | 3.56M | $1.0000$ / $0.0283$ |
+| **`Zen A2 (K=1, Project+Anchor)`** | **统计参照组** | **`78.00 (39/50)`** | **`80.85`** | **`525.2K`** | `-- (参照)` | **`22.22 (8/36)`** | **`52.28`** | **`3.36M`** | `-- (参照)` |
+| `Zen A3a (K=1, Split Verify)` | 切分时限§ | `84.00 (42/50)` | `86.85` | `434.0K§` | `$0.3750$` | `16.67 (6/36)` | `44.56` | `3.39M§` | `$0.7266$ / $0.2030$` |
+| `Zen A3b (K=1, Guarded PAV)` | 守卫式全词元 | `82.00 (41/50)` | `84.89` | `612.2K` | `$0.6875$` | `16.67 (6/36)` | `46.87` | `3.68M` | `$0.6875$ / $0.3545$` |
+| **`Zen A3c (K=2, Two-Track PAV)`** | **双候选并行‡** | `--` | `--` | `--` | `--` | **`27.78 (10/36)`** | **`53.16`** | `3.11M‡` | `$0.6875$ / $0.8801$` |
 
-**`OSWorld-Verified-50` 全部 10 个官方软件领域逐域二值通过率（%，每域 5 题）**：
+### 2.2 `OSWorld-Verified-50` 全部 10 个官方软件领域逐域二值通过率（%，Zen 列为 `A2`）
 
-| 官方领域 | `OS-Symphony` | `OpenHands` | `ScreenAgent` | `Codex CLI` | `mini-SWE` | `Claude Code` | `StateAct` | **`Zen (K=1, Ours)`** |
+| 官方领域 | `OS-Symphony*` | `OpenHands*` | `ScreenAgent*` | `Codex CLI` | `mini-SWE*` | `Claude Code` | `StateAct*` | **`Zen A2`** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `chrome` | 60.0 | 60.0 | 60.0 | 60.0 | 80.0 | 80.0 | 60.0 | **`100.0`** |
 | `gimp` | 20.0 | 0.0 | 60.0 | 80.0 | 100.0 | 80.0 | 100.0 | **`60.0`** |
@@ -67,32 +68,23 @@
 | `vlc` | 80.0 | 60.0 | 20.0 | 80.0 | 80.0 | 100.0 | 100.0 | **`100.0`** |
 | `vs_code` | 40.0 | 40.0 | 0.0 | 40.0 | 80.0 | 80.0 | 80.0 | **`80.0`** |
 
-### 2.2 `OSWorld-Verified-50` 跨底座模型扩展实验（`HY3` vs. `HY4`，$K=1$，评测器固定 `HY4`）
+### 2.3 `OSWorld-Verified-50` 跨底座模型扩展（`HY3` vs. `HY4`，$K=1$）
 
-| 智能体范式（净化容器，$K=1$） | `HY3` 二值 (%) | `HY3` 均分 (%) | `HY3` 词元 | `HY4` 二值 (%) | `HY4` 均分 (%) | `HY4` 词元 |
+| 智能体设计（净化容器，$K=1$） | `HY3` 二值 | `HY3` 均分 | `HY3` 词元 | `HY4` 二值 | `HY4` 均分 | `HY4` 词元 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Zen (K=1 Guarded, Ours)`** | **`76.00 (38/50)`** | **`78.84%`** | **`378.5K`** | **`82.00 (41/50)`** | **`84.89%`** | **`612.2K`** |
-| `StateAct (Salesforce)` | `70.00 (35/50)` | `72.85%` | `304.4K` | `84.00 (42/50)` | `86.84%` | `738.2K` |
-| `Anthropic Claude Code` | `66.00 (33/50)` | `68.84%` | `558.8K` | `76.00 (38/50)` | `78.84%` | `780.2K` |
-| `Bash-Only Loop (A0, 净化多轮 Bash)` | `70.00 (35/50)` | `72.87%` | `233.5K` | `72.00 (36/50)` | `74.85%` | `633.7K` |
-| `OSWorld-ScreenAgent` | `38.00 (19/50)` | `38.00%` | `228.2K` | `48.00 (24/50)` | `48.00%` | `309.3K` |
+| **`Zen A3b (K=1 Guarded)`** | **`76.00 (38/50)`** | **`78.84%`** | **`378.5K`** | **`82.00 (41/50)`** | **`84.89%`** | **`612.2K`** |
+| `StateAct* (本地复现)` | `70.00 (35/50)` | `72.85%` | `304.4K` | `84.00 (42/50)` | `86.84%` | `738.2K` |
+| `Anthropic Claude Code` | `66.00 (33/50)` | `68.84%` | `558.8K` | `76.00 (38/50)` | `78.84%` | `812.7K^◊` |
+| `Bounded Bash Loop (A0)` | `70.00 (35/50)` | `72.87%` | `233.5K` | `72.00 (36/50)` | `74.85%` | `633.7K` |
+| `OSWorld-ScreenAgent*` | `38.00 (19/50)` | `38.00%` | `228.2K` | `48.00 (24/50)` | `48.00%` | `309.3K` |
 
-### 2.3 `OSWorld-2.0-Sys36`（$N=36$，1-in-3 严格等距抽样 `003..108`，含 2 道 GPU OpenGL/WebGL 实时视觉题对称计 0 分，固定 `HY4`）
+### 2.4 等预算分叉检查点核验实验（`OSWorld-Verified-50`，$N=50$，字节一致 `docker commit` 检查点 $S_0$）
 
-| 实验组别与系统（统一固定 `HY4`） | 容器数 | 二值全通率 (%) | 子目标部分分 (%) | 均词元 / 题 | 备注 |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **`Zen A3c (K=2, PAV 清洁上下文合成)`** | **$K=2$** | **`27.78 (10/36)`** | **`53.16%`** | **`3.11M/轨`** | 双轨加合成总计约 `6.7M`；较 A0 置换 $p=0.0210$ |
-| **`Zen A2 (K=1, Project + Anchor)`** | **$K=1$** | **`22.22 (8/36)`** | **`52.28%`** | `3.17M` | 单容器最高部分分（较 StateAct $+8.95$ pp, 未校正置换 $p=0.0283$） |
-| `OpenAI Codex CLI (v0.163.0, 净化原生)` | $K=1$ | `25.00 (9/36)` | `47.18%` | `3.33M` | 商业终端基线 |
-| `StateAct (Salesforce, 净化复现)` | $K=1$ | `22.22 (8/36)` | `43.33%` | `3.36M` | 100% 计入主循环 + 子代理 + `Finish Gate` 词元 |
-| `Anthropic Claude Code (v2.1.332, 净化原生)` | $K=1$ | `19.44 (7/36)` | `49.16%` | `4.60M` | 商业终端基线 |
-| `Zen A3b (K=1, 循环内自审计 + 守卫核验)` | $K=1$ | `16.67 (6/36)` | `46.87%` | `3.48M` | 100% 计入审计/核验词元 |
-| `Zen A1 (K=1, Project Only)` | $K=1$ | `19.44 (7/36)` | `45.03%` | `3.23M` | 消融组 |
-| `Zen A3a (K=1, 1200+600s 无保护拆分)` | $K=1$ | `16.67 (6/36)` | `44.56%` | `3.20M` | 严格按 `bool(passed)` 统计（`tid=054` 得分为 `0.9992` `passed=False`） |
-| `Claude Code + Zen 外层工具挂载` | $K=1$ | `19.44 (7/36)` | `44.24%` | `4.65M` | 外层挂载边界组 |
-| `A0: Unadapted Raw Shell (未适配原生终端)` | $K=1$ | `19.44 (7/36)` | `42.01%` | `3.02M` | 原始终端基线 |
-| `OpenAI Codex CLI + Zen 外层工具挂载` | $K=1$ | `16.67 (6/36)` | `46.47%` | `3.50M` | 外层挂载边界组 |
-| `mini-SWE-agent (Princeton NLP)` | $K=1$ | `8.33 (3/36)` | `42.51%` | `4.90M` | 无状态子 Shell 基线 |
-| `OpenHands CodeAct` | $K=1$ | `0.00 (0/36)` | `3.23%` | `12.39M` | Holm 校正后 $p_{	ext{Holm}} \le 0.039$（无日志裁剪导致上下文淹没） |
-| `OS-Symphony / Agent-S2 Hybrid` | $K=1$ | `0.00 (0/36)` | `0.63%` | `1.06M` | Holm 校正后 $p_{	ext{Holm}} \le 0.039$ |
-| `OSWorld-ScreenAgent (Pure GUI)` | $K=1$ | `0.00 (0/36)` | `0.47%` | `0.46M` | Holm 校正后 $p_{	ext{Holm}} \le 0.039$ |
+| 分叉分支（固定 `HY4`，相同 +8 步 / 180s 剩余预算） | 二值通过率 (%) | 均分 (%) | 修复 / 退化 | 额外均词元 | 额外均耗时 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `S_0: 分叉前基线检查点 (<=68 步 / 420s)` | `82.00 (41/50)` | `84.85%` | `--` | `--` | `--` |
+| `Fork A: 原上下文继续执行 (Same-Context Continuation)` | `78.00 (39/50)` | `80.85%` | `+0 / -2` | `95.6K` | `25.8s` |
+| **`Fork B: 清洁上下文核验 (Fresh-Context Verify, Guarded)`** | **`74.00 (37/50)`** | **`76.85%`** | **`+0 / -4`** | `102.3K` | `58.3s` |
+
+（配对对比：`Verify` 独胜 `0` 题 vs. `Continuation` 独胜 `2` 题；均分差 `-4.00 pp`，双侧精确 McNemar $p = 0.5000$，50,000 次配对置换 $p = 0.5031$。）
+

@@ -586,6 +586,7 @@ def _build_pre_exit_gate_message(
     latest_visual_b64: str | None,
     default_workdir: str,
     llm_semaphore: Any = None,
+    auditor_usage_out: dict[str, int] | None = None,
 ) -> tuple[bool, str]:
     watch = run_pre_exit_watcher(cname, default_workdir=default_workdir)
     auto_alerts: list[str] = []
@@ -638,6 +639,17 @@ def _build_pre_exit_gate_message(
                 timeout_s=45.0,
                 llm_semaphore=llm_semaphore,
             )
+            if isinstance(auditor_usage_out, dict) and isinstance(resp, dict):
+                au = resp.get("usage") or {}
+                a_pt = int(au.get("prompt_tokens") or 0)
+                a_ct = int(au.get("completion_tokens") or 0)
+                a_rt = int((au.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
+                a_tt = int(au.get("total_tokens") or (a_pt + a_ct))
+                auditor_usage_out["input_tokens"] = auditor_usage_out.get("input_tokens", 0) + a_pt
+                auditor_usage_out["output_tokens"] = auditor_usage_out.get("output_tokens", 0) + a_ct
+                auditor_usage_out["reasoning_tokens"] = auditor_usage_out.get("reasoning_tokens", 0) + a_rt
+                auditor_usage_out["total_tokens"] = auditor_usage_out.get("total_tokens", 0) + a_tt
+                auditor_usage_out["calls"] = auditor_usage_out.get("calls", 0) + 1
             verdict = str(((resp.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
             if verdict:
                 if auto_alerts:
@@ -670,22 +682,29 @@ def run_zen_agent_in_container(
     temperature: float = 0.1,
     llm_semaphore: Any = None,
     role_hint: str = "",
+    initial_messages: list[dict[str, Any]] | None = None,
+    initial_pinned_facts: dict[str, str] | None = None,
+    initial_plan_text: str = "",
+    return_messages: bool = False,
 ) -> dict[str, Any]:
     t0 = time.monotonic()
     deadline = t0 + float(timeout_s)
     tools = build_zen_tools(enable_ask_user=enable_ask_user)
 
-    recon_block = ""
-    if enable_phase0_recon:
-        recon_txt = run_phase0_recon(cname, default_workdir=default_workdir)
-        if recon_txt.strip():
-            recon_block = f"\n\n### [Initial Environment Reconnaissance]\n```\n{recon_txt}\n```"
+    if initial_messages is not None:
+        messages = list(initial_messages)
+    else:
+        recon_block = ""
+        if enable_phase0_recon:
+            recon_txt = run_phase0_recon(cname, default_workdir=default_workdir)
+            if recon_txt.strip():
+                recon_block = f"\n\n### [Initial Environment Reconnaissance]\n```\n{recon_txt}\n```"
 
-    sys_prompt = ZEN_SYSTEM_PROMPT + (f"\n\n### Strategy Profile\n{role_hint}\n" if role_hint else "")
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": sys_prompt},
-        {"role": "user", "content": prompt_text + recon_block},
-    ]
+        sys_prompt = ZEN_SYSTEM_PROMPT + (f"\n\n### Strategy Profile\n{role_hint}\n" if role_hint else "")
+        messages = [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": prompt_text + recon_block},
+        ]
 
     stats: dict[str, Any] = {
         "agent": "Deepseek-Harness-Zen",
@@ -694,6 +713,10 @@ def run_zen_agent_in_container(
         "output_tokens": 0,
         "reasoning_tokens": 0,
         "total_tokens": 0,
+        "auditor_input_tokens": 0,
+        "auditor_output_tokens": 0,
+        "auditor_total_tokens": 0,
+        "auditor_tokens_included_in_total": True,
         "turns": 0,
         "tool_call_count": 0,
         "tool_names": [],
@@ -708,8 +731,8 @@ def run_zen_agent_in_container(
         "pinned_facts_count": 0,
     }
 
-    plan_text = ""
-    pinned_facts: dict[str, str] = {}
+    plan_text = initial_plan_text
+    pinned_facts: dict[str, str] = dict(initial_pinned_facts or {})
     latest_visual_b64: str | None = None
     verification_done = False
     wall_warned_240 = False
@@ -825,6 +848,7 @@ def run_zen_agent_in_container(
                     and stats["tool_call_count"] > 0
                 ):
                     verification_done = True
+                    aud_usage: dict[str, int] = {}
                     verified_ok, gate_note = _build_pre_exit_gate_message(
                         cname=cname,
                         prompt_text=prompt_text,
@@ -836,7 +860,16 @@ def run_zen_agent_in_container(
                         latest_visual_b64=latest_visual_b64,
                         default_workdir=default_workdir,
                         llm_semaphore=llm_semaphore,
+                        auditor_usage_out=aud_usage,
                     )
+                    if aud_usage.get("total_tokens", 0) > 0:
+                        stats["auditor_input_tokens"] += aud_usage.get("input_tokens", 0)
+                        stats["auditor_output_tokens"] += aud_usage.get("output_tokens", 0)
+                        stats["auditor_total_tokens"] += aud_usage.get("total_tokens", 0)
+                        stats["input_tokens"] += aud_usage.get("input_tokens", 0)
+                        stats["output_tokens"] += aud_usage.get("output_tokens", 0)
+                        stats["reasoning_tokens"] += aud_usage.get("reasoning_tokens", 0)
+                        stats["total_tokens"] += aud_usage.get("total_tokens", 0)
                     stats["auditor_verdict"] = gate_note[:700]
                     if verified_ok and (stats["visual_renders"] > 0 or stats["infeasible_declared"]):
                         stats["final_text"] = content_str[:2500]
@@ -965,4 +998,7 @@ def run_zen_agent_in_container(
     stats["timed_out"] = timed_out
     stats["wall_time_s"] = wall_s
     stats["pinned_facts"] = pinned_facts
+    stats["plan_text"] = plan_text
+    if return_messages:
+        stats["_final_messages"] = messages
     return stats

@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Master Statistical Aggregator & Integrity Verifier for Clean V2 Experiments.
+"""Master Statistical Aggregator & Provenance Verifier for Clean V2 Controlled Suites.
 
-Computes:
-  1. Exact `bool(record["passed"])` binary accuracy (never `>= 0.999` float rounding) and
+Computes and binds every number in Table 2, Table 5, Figure 4, and Appendix Tables 9–11:
+  1. Strict `bool(record["passed"])` binary completion (never `>= 0.999` float rounding) and
      partial-credit mean score across `osworld_v50` (N=50) and `osworld_v2_sys36` (N=36).
-  2. 10,000-resample percentile bootstrap 95% CIs for both arm scores and paired differences (pp).
-  3. Exact two-sided paired McNemar p-values, 50,000-draw paired permutation p-values, and
-     step-down Holm-Bonferroni adjusted p-values across pre-specified ablation and baseline families.
-  4. Strict dataset & container provenance checks: zero duplicate task_ids, exact task_id set equality
-     across complete arms, single `image_id` across evaluated episodes, threshold-vs-passed audit,
-     and actor-timeout sensitivity diagnostics.
+  2. Exact task-arm accounting: 1,390 total task-arm combinations = 1,360 evaluated container
+     runs (850 on `Ver-50` + 510 on `Sys36`) + 30 symmetric CPU/OpenGL-blocked slots (`033, 048`
+     across 15 `Sys36` arms).
+  3. Token metering coverage (`metered_token_episodes / evaluated_episodes`, separating missing
+     CLI telemetry events `total_tokens == 0` on `Codex CLI` / `Claude Code` from metered means),
+     `zen_ctl` invocation coverage on outer-tool arms, `config_sha256` receipt coverage, and
+     observed wall-clock bounds.
+  4. Paired tests against fixed reference arms (`zen_proj_anchor_hy4` [A2], `raw_shell_hy4` [A0],
+     `zen_proj_only_hy4` [A1], `zen_k1_hy4` [A3a], `zen_k1_guarded_hy4` [A3b], `zen_k2_hy4` [A3c]),
+     with step-down Holm-Bonferroni adjustments strictly bound to identical reference arms and
+     endpoint metrics across both suites (`external7_vs_A2`, `all8_vs_A2`, `zen_variants_vs_A0`).
 """
 from __future__ import annotations
 
@@ -104,12 +109,24 @@ def holm_bonferroni(p_map: dict[str, float]) -> dict[str, float]:
     return adj
 
 
+def _has_zen_ctl_call(r: dict[str, Any]) -> bool:
+    zc = r.get("zen_ctl_calls")
+    if isinstance(zc, int):
+        return zc > 0
+    if isinstance(zc, list):
+        return len(zc) > 0
+    return bool(zc)
+
+
 def load_suite_records(suite: str) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, Any]]:
     sp = RUNS_V2 / suite
     out: dict[str, dict[str, dict[str, Any]]] = {}
     duplicate_ids: list[str] = []
     threshold_discrepancies: list[dict[str, Any]] = []
     evaluated_image_ids: set[str] = set()
+    total_combinations = 0
+    total_evaluated = 0
+    total_blocked = 0
 
     if not sp.is_dir():
         return out, {}
@@ -125,8 +142,14 @@ def load_suite_records(suite: str) -> tuple[dict[str, dict[str, dict[str, Any]]]
             if tid in recs:
                 duplicate_ids.append(f"{arm}:{tid}")
             recs[tid] = r
-            if r.get("status") == "evaluated" and r.get("image_id"):
-                evaluated_image_ids.add(str(r["image_id"]))
+            total_combinations += 1
+            st = str(r.get("status") or "")
+            if st == "evaluated":
+                total_evaluated += 1
+                if r.get("image_id"):
+                    evaluated_image_ids.add(str(r["image_id"]))
+            elif st.startswith("blocked"):
+                total_blocked += 1
             b_pass = bool(r.get("passed"))
             f_999 = float(r.get("final_score", 0.0) or 0.0) >= 0.999
             if b_pass != f_999:
@@ -145,11 +168,37 @@ def load_suite_records(suite: str) -> tuple[dict[str, dict[str, dict[str, Any]]]
 
     integrity = {
         "duplicate_task_ids": len(duplicate_ids),
+        "total_task_arm_combinations": total_combinations,
+        "evaluated_container_episodes": total_evaluated,
+        "symmetric_blocked_slots": total_blocked,
         "evaluated_image_ids": sorted(evaluated_image_ids),
         "single_image_verified": len(evaluated_image_ids) <= 1,
         "threshold_0999_vs_passed_discrepancies": threshold_discrepancies,
     }
     return out, integrity
+
+
+def _build_holm_family(
+    arms_summary: dict[str, Any],
+    candidate_arms: list[str],
+    ref_arm: str,
+) -> dict[str, Any]:
+    fam_mcn: dict[str, float] = {}
+    fam_perm: dict[str, float] = {}
+    for arm_name in candidate_arms:
+        if arm_name == ref_arm or arm_name not in arms_summary:
+            continue
+        pt = arms_summary[arm_name].get("paired_tests", {}).get(f"vs_{ref_arm}")
+        if pt:
+            fam_mcn[arm_name] = float(pt["mcnemar_exact_p"])
+            fam_perm[arm_name] = float(pt["permutation_mean_p"])
+    return {
+        "reference_arm": ref_arm,
+        "family_size": len(fam_mcn),
+        "members": list(fam_mcn.keys()),
+        "mcnemar_holm_p": holm_bonferroni(fam_mcn),
+        "permutation_holm_p": holm_bonferroni(fam_perm),
+    }
 
 
 def summarize_suite(
@@ -178,6 +227,7 @@ def summarize_suite(
     summary: dict[str, Any] = {
         "suite": suite,
         "expected_tasks": expected_n,
+        "executable_tasks": 34 if suite == "osworld_v2_sys36" else expected_n,
         "integrity_audit": integrity,
         "arms": {},
         "per_domain_binary_pct": {},
@@ -188,15 +238,26 @@ def summarize_suite(
         tids = sorted(recs.keys())
         n = len(tids)
         errs = sum(1 for r in recs.values() if r.get("status") == "execution_error")
-        # Strictly use `bool(r["passed"])` to match Eq. (1) conjunctive completion (`score == 1.0`)
+        ev_tids = [t for t in tids if recs[t].get("status") == "evaluated"]
+        n_ev = len(ev_tids)
         bins = [1.0 if bool(recs[t].get("passed")) else 0.0 for t in tids]
         scores = [float(recs[t].get("final_score", 0.0) or 0.0) for t in tids]
         bin_ci = bootstrap_ci(bins) if n == expected_n else (0.0, 0.0)
         mean_ci = bootstrap_ci(scores) if n == expected_n else (0.0, 0.0)
         avg_wall = sum(float(recs[t].get("wall_time_s", 0.0) or 0.0) for t in tids) / max(1, n)
         avg_ep_wall = sum(float(recs[t].get("episode_wall_time_s", recs[t].get("wall_time_s", 0.0)) or 0.0) for t in tids) / max(1, n)
-        avg_tok = sum(int(recs[t].get("total_tokens", 0) or 0) for t in tids) / max(1, n)
+        max_wall = max([float(recs[t].get("wall_time_s", 0.0) or 0.0) for t in ev_tids] or [0.0])
+
+        avg_tok_all = sum(int(recs[t].get("total_tokens", 0) or 0) for t in tids) / max(1, n)
+        metered_tids = [t for t in ev_tids if int(recs[t].get("total_tokens", 0) or 0) > 0]
+        zero_tok_ev = n_ev - len(metered_tids)
+        avg_metered_tok = (
+            sum(int(recs[t].get("total_tokens", 0) or 0) for t in metered_tids) / len(metered_tids)
+            if metered_tids else 0.0
+        )
         avg_vtok = sum(int(recs[t].get("verifier_total_tokens", 0) or 0) for t in tids) / max(1, n)
+        zen_ctl_ep_cnt = sum(1 for t in ev_tids if _has_zen_ctl_call(recs[t]))
+        cfg_sha_cnt = sum(1 for t in tids if recs[t].get("config_sha256"))
 
         actor_timeouts = sum(
             1 for t in tids
@@ -244,24 +305,37 @@ def summarize_suite(
             token_scope = "actor_plus_auditor_rollout_only_missing_separate_verifier_counter"
         elif arm == "zen_k2_hy4" and not any("all_candidates_total_tokens" in recs[t] for t in tids):
             token_scope = "selected_winning_track_only_k2"
+        elif zero_tok_ev > 0:
+            token_scope = f"cli_telemetry_partial_{len(metered_tids)}_of_{n_ev}_evaluated"
 
+        exec_n = 34 if suite == "osworld_v2_sys36" else max(1, n_ev)
         summary["arms"][arm] = {
             "tasks_completed": n,
+            "evaluated_episodes": n_ev,
             "complete": (n == expected_n and errs == 0),
             "execution_errors": errs,
             "binary_passed": int(sum(bins)),
             "binary_pct": round(sum(bins) / max(1, n) * 100.0, 2),
+            "exec_binary_pct": round(sum(bins) / exec_n * 100.0, 2),
             "binary_ci95": list(bin_ci),
             "score_sum": round(sum(scores), 4),
             "mean_pct": round(sum(scores) / max(1, n) * 100.0, 2),
+            "exec_mean_pct": round(sum(scores) / exec_n * 100.0, 2),
             "mean_ci95": list(mean_ci),
             "avg_wall_time_s": round(avg_wall, 1),
             "avg_episode_wall_time_s": round(avg_ep_wall, 1),
-            "avg_total_tokens": int(round(avg_tok)),
+            "observed_max_wall_s": round(max_wall, 1),
+            "avg_total_tokens": int(round(avg_tok_all)),
+            "avg_metered_tokens": int(round(avg_metered_tok)),
+            "metered_token_episodes": len(metered_tids),
+            "zero_token_evaluated_episodes": zero_tok_ev,
             "avg_verifier_tokens": int(round(avg_vtok)),
             "token_accounting_scope": token_scope,
+            "zen_ctl_active_episodes": zen_ctl_ep_cnt,
+            "config_sha256_episodes": cfg_sha_cnt,
             "actor_timed_out_count": actor_timeouts,
             "strict_no_timeout_passed": int(sum(no_to_bins)),
+            "strict_no_timeout_binary_pct": round(sum(no_to_bins) / max(1, n) * 100.0, 2),
             "strict_no_timeout_mean_pct": round(sum(no_to_scores) / max(1, n) * 100.0, 2),
             "paired_tests": comparisons,
         }
@@ -281,72 +355,91 @@ def summarize_suite(
                     "mean_pct": round(sum(sc for _, sc in dvals) / len(dvals) * 100.0, 2),
                 }
 
-    # Step-down Holm-Bonferroni adjustment for baseline comparison family & ablation family
-    primary_ref = "zen_k1_hy4" if suite == "osworld_v50" else "zen_proj_anchor_hy4"
-    if primary_ref in summary["arms"]:
-        base_arms = [
-            "osworld_screen_hy4",
-            "os_symphony_s3_hy4",
-            "stateact_hy4",
-            "openhands_codeact_hy4",
-            "miniswe_hy4",
-            "claude_vanilla_hy4",
-            "codex_vanilla_hy4",
-            "raw_shell_hy4",
-        ]
-        fam_mcn: dict[str, float] = {}
-        fam_perm: dict[str, float] = {}
-        for b_arm in base_arms:
-            pt = summary["arms"].get(b_arm, {}).get("paired_tests", {}).get(f"vs_{primary_ref}")
-            if pt:
-                fam_mcn[b_arm] = float(pt["mcnemar_exact_p"])
-                fam_perm[b_arm] = float(pt["permutation_mean_p"])
-        summary["holm_adjusted_families"][f"baselines_vs_{primary_ref}"] = {
-            "mcnemar_holm_p": holm_bonferroni(fam_mcn),
-            "permutation_holm_p": holm_bonferroni(fam_perm),
-        }
+    external7 = [
+        "os_symphony_s3_hy4",
+        "openhands_codeact_hy4",
+        "osworld_screen_hy4",
+        "miniswe_hy4",
+        "codex_vanilla_hy4",
+        "claude_vanilla_hy4",
+        "stateact_hy4",
+    ]
+    all8 = external7 + ["raw_shell_hy4"]
+    zen_variants = [
+        "zen_proj_only_hy4",
+        "zen_proj_anchor_hy4",
+        "zen_k1_hy4",
+        "zen_k1_guarded_hy4",
+        "zen_k2_hy4",
+    ]
 
-        abl_arms = [
-            a for a in ["raw_shell_hy4", "zen_proj_only_hy4", "zen_proj_anchor_hy4", "zen_k1_hy4", "zen_k1_guarded_hy4", "zen_k2_hy4"]
-            if a != primary_ref and a in summary["arms"]
-        ]
-        abl_mcn = {}
-        abl_perm = {}
-        for a_arm in abl_arms:
-            pt = summary["arms"].get(a_arm, {}).get("paired_tests", {}).get(f"vs_{primary_ref}")
-            if pt:
-                abl_mcn[a_arm] = float(pt["mcnemar_exact_p"])
-                abl_perm[a_arm] = float(pt["permutation_mean_p"])
-        summary["holm_adjusted_families"][f"ablations_vs_{primary_ref}"] = {
-            "mcnemar_holm_p": holm_bonferroni(abl_mcn),
-            "permutation_holm_p": holm_bonferroni(abl_perm),
-        }
+    # Bind Holm families identically across BOTH suites to `zen_proj_anchor_hy4` (A2) and `raw_shell_hy4` (A0)
+    if "zen_proj_anchor_hy4" in summary["arms"]:
+        summary["holm_adjusted_families"]["external7_vs_zen_proj_anchor_hy4"] = _build_holm_family(
+            summary["arms"], external7, "zen_proj_anchor_hy4"
+        )
+        summary["holm_adjusted_families"]["all8_vs_zen_proj_anchor_hy4"] = _build_holm_family(
+            summary["arms"], all8, "zen_proj_anchor_hy4"
+        )
+        summary["holm_adjusted_families"]["ablations_vs_zen_proj_anchor_hy4"] = _build_holm_family(
+            summary["arms"], ["raw_shell_hy4"] + zen_variants, "zen_proj_anchor_hy4"
+        )
+    if "raw_shell_hy4" in summary["arms"]:
+        summary["holm_adjusted_families"]["zen_variants_vs_raw_shell_hy4"] = _build_holm_family(
+            summary["arms"], zen_variants, "raw_shell_hy4"
+        )
 
     return summary
 
 
 def main() -> int:
+    ref_list_v50 = [
+        "zen_proj_anchor_hy4",
+        "zen_proj_only_hy4",
+        "zen_k1_hy4",
+        "zen_k1_guarded_hy4",
+        "zen_k1_guarded_hy3",
+        "raw_shell_hy4",
+    ]
+    ref_list_s36 = [
+        "zen_proj_anchor_hy4",
+        "zen_proj_only_hy4",
+        "zen_k2_hy4",
+        "zen_k1_guarded_hy4",
+        "zen_k1_hy4",
+        "raw_shell_hy4",
+    ]
+    v50 = summarize_suite("osworld_v50", 50, ref_list_v50)
+    s36 = summarize_suite("osworld_v2_sys36", 36, ref_list_s36)
     master = {
         "generated_at_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "osworld_v50": summarize_suite(
-            "osworld_v50", 50, ["zen_k1_hy4", "zen_proj_anchor_hy4", "zen_k1_guarded_hy4", "zen_k1_guarded_hy3", "raw_shell_hy4"]
-        ),
-        "osworld_v2_sys36": summarize_suite(
-            "osworld_v2_sys36", 36, ["zen_k2_hy4", "zen_proj_anchor_hy4", "zen_k1_guarded_hy4", "zen_k1_hy4", "raw_shell_hy4"]
-        ),
+        "totals": {
+            "total_arms": len(v50["arms"]) + len(s36["arms"]),
+            "total_task_arm_combinations": (
+                v50["integrity_audit"]["total_task_arm_combinations"]
+                + s36["integrity_audit"]["total_task_arm_combinations"]
+            ),
+            "evaluated_container_episodes": (
+                v50["integrity_audit"]["evaluated_container_episodes"]
+                + s36["integrity_audit"]["evaluated_container_episodes"]
+            ),
+            "symmetric_blocked_slots": (
+                v50["integrity_audit"]["symmetric_blocked_slots"]
+                + s36["integrity_audit"]["symmetric_blocked_slots"]
+            ),
+        },
+        "osworld_v50": v50,
+        "osworld_v2_sys36": s36,
     }
     OUT_JSON.write_text(json.dumps(master, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"[OK] Wrote {OUT_JSON}")
-    for s_key in ("osworld_v50", "osworld_v2_sys36"):
-        s = master[s_key]
-        print(f"\n=== {s_key} (expected={s['expected_tasks']}, integrity={s['integrity_audit']}) ===")
-        for arm, m in sorted(s["arms"].items(), key=lambda kv: (-kv[1]["binary_pct"], -kv[1]["mean_pct"])):
-            print(
-                f"  {arm:24s} n={m['tasks_completed']:2d} ok={str(m['complete']):5s} "
-                f"bin={m['binary_pct']:6.2f}% ({m['binary_passed']:2d}) CI={m['binary_ci95']} "
-                f"mean={m['mean_pct']:6.2f}% CI={m['mean_ci95']} wall={m['avg_wall_time_s']:5.1f}s "
-                f"tok={m['avg_total_tokens']/1000:7.1f}K to={m['actor_timed_out_count']}"
-            )
+    print("Totals:", json.dumps(master["totals"]))
+    for sname in ("osworld_v50", "osworld_v2_sys36"):
+        s = master[sname]
+        print(f"\n=== {sname} ===")
+        print("  Holm external7_vs_A2:", json.dumps(s["holm_adjusted_families"]["external7_vs_zen_proj_anchor_hy4"]))
+        print("  Holm all8_vs_A2     :", json.dumps(s["holm_adjusted_families"]["all8_vs_zen_proj_anchor_hy4"]))
+        print("  Holm zen_vs_A0      :", json.dumps(s["holm_adjusted_families"]["zen_variants_vs_raw_shell_hy4"]))
     return 0
 
 

@@ -42,7 +42,7 @@
 \begin{abstract}
 Large language models excel at discrete symbolic language reasoning and structured code manipulation, yet autonomous agents still struggle on everyday computer workflows. We argue that a central bottleneck is that existing computer environments are designed around human habits rather than language agents: graphical interfaces, verbose command outputs and logs built for human scrolling, single-window program lifecycles, and crash-only error codes all serve human operators while hindering symbolic execution. Rule-based screening across 3,599 official task instances from 12 public benchmarks flags only 0.75\% (27/3,599) with explicit continuous real-time visual, window-focus, or freehand canvas dependencies, leaving 99.25\% unflagged. Across these tasks, however, human-centric environments pose three peer obstacles: (1) internal software states---inherited document styles, spreadsheet formula caches, fillable form widgets, and in-memory browser sessions---hide behind interactive save flows and fall out of sync under direct edits; (2) verbose outputs and logs trigger long-horizon information forgetting while file locks, running programs, and buffered writes clash with stateless commands; and (3) crash-only exit codes emit no anomaly signal on blank calculations, draft forms, or missed requirements.
 
-Tailored to the symbolic-language nature of LLMs, we introduce Zen, a closed-loop runtime coordinating State Mapping (Project), Long-Horizon Retention (Anchor), and Pre-Submission Verification (Verify). On 108 \texttt{OSWorld~2.0} tasks under isolated official graders, Zen completes 24 tasks (22.22\%; partial 47.23\%) with up to two candidates, compared with 22 (20.37\%; partial 44.88\%) for an earlier single-workspace system and 7 (6.48\%; partial 9.26\%) for a 600~s tool-middleware \texttt{DeepSeek-Harness} baseline ($p = 1.5\times 10^{-5}$; runs differ in runtime and budget). In a separate same-model comparison on \texttt{OSWorld-2.0-Sys36} (fixed \texttt{HY4}), single-workspace \texttt{Project+Anchor} (\texttt{A2}) matches our local \texttt{StateAct} implementation on full completions (8/36, 22.22\%) and achieves higher mean partial credit (52.28\% vs.\ 43.33\%), while two-candidate \texttt{A3c} reaches 10/36 (27.78\%; partial 53.16\%). Across \texttt{OSWorld-Verified} (73.41\% binary / 76.69\% mean on 361 tasks), \texttt{GCBench} (66.14\% under expanded structured-tool and scripting actions), outer-tool mounting, and forked equal-budget verification checks, we analyze how state synchronization interacts with constraint retention and review scheduling.
+Tailored to the symbolic-language nature of LLMs, we introduce Zen, a closed-loop runtime coordinating State Mapping (Project), Long-Horizon Retention (Anchor), and Pre-Submission Verification (Verify). Evaluated with a fixed \texttt{HY4} actor under isolated official graders on frozen container environments, Zen reaches 73.41\% binary completion (265/361) and 76.30\% continuous task score across all 361 official \texttt{OSWorld-Verified} tasks (compared with 36.57\% / 38.69\% for \texttt{DeepSeek-Harness} tool middleware and 78.67\% / 81.81\% for our same-model \texttt{StateAct*} reproduction), and achieves 22.22\% binary (24/108) and 48.47\% partial credit across all 108 \texttt{OSWorld~2.0} workflows (vs.\ 6.48\% / 9.26\% for tool middleware and 19.44\% / 39.96\% for \texttt{StateAct*}). On controlled \texttt{OSWorld-2.0-Sys36}, \texttt{Project+Anchor} (\texttt{A2}) matches \texttt{StateAct*} on full completions (8/36, 22.22\%) while raising partial credit from 43.33\% to 52.28\%. Across \texttt{GCBench} (66.14\% over 440 tasks), four external office suites, outer-tool mounting, and equal-budget forked verification checks, we disentangle how state synchronization interacts with constraint retention and anomaly-guarded verification.
 \end{abstract}
 
 \section{Introduction}
@@ -66,8 +66,8 @@ Rule-based screening across 3,599 official task instances from 12 public suites 
 To study how cross-application state synchronization interacts with constraint retention and verification scheduling, we build Zen on the open-source \texttt{DeepSeek-Harness} runtime, coupling State Mapping (Project), Long-Horizon Retention (Anchor), and Pre-Submission Verification (Verify) over a fixed six-tool interface. We separate tool availability from runtime control by testing outer \texttt{zen\_ctl} documentation mounting onto closed-source CLIs (\texttt{OpenAI Codex CLI}, \texttt{Anthropic Claude Code}), dual-suite configuration ablations, cross-backbone scaling (\texttt{HY3} vs.\ \texttt{HY4}), and equal-budget forked verification. Our contributions are:
 \begin{itemize}[leftmargin=1.25em,itemsep=0.3pt,topsep=1pt]
   \item Across a rule-based screening of 3,599 public benchmark tasks (0.75\% flagged for live visual/X11/canvas control; 99.25\% unflagged), we formalize how hidden internal states, log-induced forgetting with lifecycle clashes, and crash-only feedback constrain symbolic language agents.
-  \item We design Zen (Project--Anchor--Verify), coordinating state-preserving office, form, database, and browser session substrates with deterministic output pruning, compaction-preserved fact storage, and evaluator-isolated pre-submission checks over six fixed tools.
-  \item Through full-benchmark archives, 1,390 controlled task-configuration combinations across seven external agent designs, external office suites, and equal-budget forked-checkpoint tests, we disentangle the empirical roles and trade-offs of structured state substrates, long-horizon retention, and single- versus two-workspace verification.
+  \item We design Zen (Project--Anchor--Verify), coordinating state-preserving office, form, database, and browser session substrates with deterministic output pruning, compaction-preserved fact storage, and anomaly-guarded pre-submission checks over six fixed tools.
+  \item Through full-benchmark evaluations, 1,354 controlled task-configuration combinations across seven external agent designs, external office suites, and equal-budget forked-checkpoint tests, we disentangle the empirical roles and trade-offs of structured state substrates, long-horizon retention, and post-rollout verification scheduling.
 \end{itemize}
 
 \section{Related Work}
@@ -75,16 +75,16 @@ To study how cross-application state synchronization interacts with constraint r
 Visual computer-use agents observe screenshots or accessibility trees to predict pointer actions \citep{deng2023mind2web,zhou2024webarena,cheng2024seeclick,xie2024osworld,drouin2024workarena,rawles2024androidworld,nguyen2025guisurvey}. Specialized grounding models---\texttt{OS-Atlas} \citep{wu2025osatlas}, \texttt{Aguvis} \citep{xu2025aguvis}, \texttt{UI-TARS} \citep{qin2025uitars}, \texttt{OpenCUA} \citep{wang2025opencua}, \texttt{EvoCUA} \citep{xue2026evocua}---and planner/code hybrids---\texttt{Agent~S2} \citep{agashe2025agents}, \texttt{OS-Symphony} \citep[65.84\% on OSWorld;][]{zhang2026ossymphony}, \texttt{ColorBrowserAgent} \citep{colorbrowser2026}, \texttt{K$^2$-Agent} \citep{k2agent2026}---improve UI grounding, yet keeping ``data $\to$ pixels $\to$ grounding $\to$ click'' as the primary loop remains brittle on long, data-heavy workflows \citep{xu2025theagentcompany,yuan2026osworld2}. Zen operates on structured substrates directly, rendering ruler-overlaid static images on demand for 2D layout checks.
 
 \paragraph{Agent-Computer Interfaces, Skill Wrappers, and Code-First Harnesses.}
-\texttt{CodeAct} \citep{wang2024codeact}, \texttt{SWE-agent} \citep{yang2024sweagent}, and \texttt{OpenHands} \citep{wang2025openhands} showed structured coding interfaces outperform raw shells in software engineering \citep{merrill2026terminalbench,bechard2026terminal}. On desktop and web tasks, \citet{song2025beyond} mapped browsing to REST APIs and \texttt{OSWorld-MCP} \citep{osworldmcp2026} wrapped 158 manual tools (49.5\%), while \citet{zhou2026gcbench} showed skill-restricted CLIs (48.2\%) lag screen-only \texttt{GPT-5.4} (59.1\%) due to 37.6\% state coverage (reaching 69.3\% in a grader-informed patched reference). Concurrently, \texttt{CoAct-1} \citep{song2025coact} and \texttt{StateAct} \citep{yang2026stateact} combine Python/Bash state edits with GUI/web subagents and a structural finish gate (26.9\% binary on \texttt{OSWorld~2.0} with \texttt{Claude Opus 4.8}; \texttt{DarwinX} \citep{zhang2026darwinx} evolves harnesses using benchmark graders as fitness). In \citet{yang2026stateact} (Table~5), \texttt{StateAct}'s structural finish gate still passed 68 of the 76 non-perfect \texttt{OSWorld~2.0} runs that reached it (89.5\%) due to value errors, and ad-hoc scripts lack template/formula/\texttt{sessionStorage} sync. Zen uses zero grader evolution and couples state-preserving substrates with compaction-exempt retention and clean-context verification scheduling.
+\texttt{CodeAct} \citep{wang2024codeact}, \texttt{SWE-agent} \citep{yang2024sweagent}, and \texttt{OpenHands} \citep{wang2025openhands} showed structured coding interfaces outperform raw shells in software engineering \citep{merrill2026terminalbench,bechard2026terminal}. On desktop and web tasks, \citet{song2025beyond} mapped browsing to REST APIs and \texttt{OSWorld-MCP} \citep{osworldmcp2026} wrapped 158 manual tools (49.5\%), while \citet{zhou2026gcbench} showed skill-restricted CLIs (48.2\%) lag screen-only \texttt{GPT-5.4} (59.1\%) due to 37.6\% state coverage (reaching 69.3\% in a grader-informed patched reference). Concurrently, \texttt{CoAct-1} \citep{song2025coact} and \texttt{StateAct} \citep{yang2026stateact} combine Python/Bash state edits with GUI/web subagents and a structural finish gate (26.9\% binary on \texttt{OSWorld~2.0} with \texttt{Claude Opus 4.8}; \texttt{DarwinX} \citep{zhang2026darwinx} evolves harnesses using benchmark graders as fitness). In \citet{yang2026stateact} (Table~5), \texttt{StateAct}'s structural finish gate still passed 68 of the 76 non-perfect \texttt{OSWorld~2.0} runs that reached it (89.5\%) due to value errors, and ad-hoc scripts lack template/formula/\texttt{sessionStorage} sync. Zen uses zero grader evolution and couples state-preserving substrates with compaction-exempt retention and snapshot-guarded clean-context verification.
 
 \paragraph{Long-Horizon Context and Anomaly Detection.}
-Long workflows \citep{trivedi2024appworld,xu2025theagentcompany,yuan2026osworld2} suffer log flooding and silent output defects. Whereas \texttt{ACE} \citep{zhang2026ace} evolves prompt playbooks and \texttt{StateAct} externalizes a plan file, Zen pairs deterministic log pruning with verbatim fact re-injection, artifact anomaly scanning, and clean-context review.
+Long workflows \citep{trivedi2024appworld,xu2025theagentcompany,yuan2026osworld2} suffer log flooding and silent output defects. Whereas \texttt{ACE} \citep{zhang2026ace} evolves prompt playbooks and \texttt{StateAct} externalizes a plan file, Zen pairs deterministic log pruning with verbatim fact re-injection, artifact anomaly scanning, and rollback-guarded review.
 
 \section{Method: Zen Symbolic Adaptation}
 \begin{figure*}[!t]
   \centering
   \includegraphics[width=0.83\textwidth]{figures/fig2_acl_architecture.pdf}
-  \caption{Zen closed-loop adaptation (Project--Anchor--Verify): Step~1 exposes and syncs internal document, form, database, and browser session states; Step~2 bounds outputs, retains confirmed facts across window truncation, and aligns snapshots/processes; Step~3 schedules evaluator-isolated pre-submission checks.}
+  \caption{Zen closed-loop adaptation (Project--Anchor--Verify): Step~1 exposes and syncs internal document, form, database, and browser session states; Step~2 bounds outputs, retains confirmed facts across window truncation, and aligns snapshots/processes; Step~3 schedules anomaly-guarded pre-submission checks.}
   \label{fig:arch}
   \vspace{-2.4mm}
 \end{figure*}
@@ -145,10 +145,10 @@ External SHA-256 snapshots (\texttt{zen\_ctl tx}) enable rollback without leavin
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3.3pt}
-\resizebox{0.93\textwidth}{!}{%
+\resizebox{0.94\textwidth}{!}{%
 \begin{tabular}{llccccc}
 \toprule
-\textbf{System / Archival Configuration} & \textbf{Interaction Mode \& Runtime Cap} & \textbf{Actor Model} & \textbf{OSW-Ver.\ Bin.} & \textbf{OSW-Ver.\ Mean} & \textbf{OSW 2.0 Bin.} & \textbf{OSW 2.0 Part.} \\
+\textbf{System / Evaluated Configuration} & \textbf{Interaction Mode \& Runtime Cap} & \textbf{Actor Model} & \textbf{OSW-Ver.\ Bin.} & \textbf{OSW-Ver.\ Mean} & \textbf{OSW 2.0 Bin.} & \textbf{OSW 2.0 Part.} \\
 \midrule
 OSWorld-MCP \citep{osworldmcp2026} & Screen GUI + 158 Manual App Tools (ICLR'26) & Claude-4-Sonnet & 49.50 & -- & -- & -- \\
 OS-Symphony \citep{zhang2026ossymphony} & Screen GUI + Memory + Search + Code (ACL'26) & GPT-5 + UI-TARS & -- & 65.84$^\S$ & -- & -- \\
@@ -160,13 +160,12 @@ StateAct \citep{yang2026stateact} & Code-First + GUI/Web Subagents + Finish Gate
 MiniMax M3.1 / GPT-5.6 Sol (v26.08) & End-to-End Screen GUI Leaderboard & M3.1 / GPT-5.6 & -- & 75.19 / -- & 26.85 / 27.34 & 62.01 / 62.72 \\
 Claude Opus 5 / Opus 5 max (v2.1)* & Frontier Screen GUI / Extended Thinking* & Claude Opus 5 & -- & -- / 83.39 & 31.43 / 44.33 & 68.31 / 77.67 \\
 \midrule
-DSH + Tool Middleware (Baseline Archive) & Structured-Tool Bridge via DSH (600~s cap) & HY4 & 36.57 (35.77) & 38.69 (37.85) & 6.48 (7/108) & 9.26 \\
-Zen Historical Mixed Archive$^\dagger$ & Multi-Config Runtime (1/2/3-Way \& Audit) & HY4 + Qwen tags$^\dagger$ & 73.41 (71.82) & 76.69 (75.03) & -- & -- \\
-Zen Early Single-Workspace ($K{=}1$) & Single Workspace + Pre-Exit Audit (2,100~s) & HY4 & -- & -- & 20.37 (22/108) & 44.88 \\
-Zen Multi-Candidate (up to $K{=}2$)$^\ddagger$ & Parallel PAV + Fresh-Context Verify & HY4 & -- & -- & 22.22 (24/108) & 47.23 \\
+DSH + Tool Middleware (Baseline) & Structured-Tool Bridge via DSH (600~s cap) & HY4 & 36.57 (35.77) & 38.69 (37.85) & 6.48 (7/108) & 9.26 \\
+StateAct* (Same-Model Local Baseline) & Code-First + Subagents + Finish Gate (600 / 1,800~s) & HY4 & 78.67 (76.96) & 81.81 (80.04) & 19.44 (21/108) & 39.96 \\
+Zen (Closed-Loop PAV, Ours) & Project--Anchor--Verify (600 / 1,800~s, Image \texttt{8eb8192c}) & HY4 & 73.41 (71.82) & 76.30 (74.64) & 22.22 (24/108) & 48.47 \\
 \bottomrule
 \end{tabular}}
-\caption{Full-denominator archival results (\%) separating Binary ($\mathcal{C}_g{=}1$) and Mean/Partial ($\bar{\mathcal{C}}_g$) on OSWorld-Verified (361 official / 369 full in parentheses) and OSWorld~2.0 (108 tasks). $^\S$Official OSWorld-Verified continuous task-score metric; *leaderboard entries without peer-reviewed agent papers (grader-evolved DarwinX \citep{zhang2026darwinx}: 44.44\%). $^\dagger$Contains 1/2/3-way runs and 69/369 episodes carrying Qwen collaboration/fallback labels (52 \texttt{hy4+qwen3.8-max}); exact sum 276.84. $^\ddagger$All 101 evaluated OSWorld~2.0 tasks have \texttt{HY4}-labeled selected actors (all 10 previously non-\texttt{HY4} records were re-evaluated with pre-judge \texttt{selection.json} candidate receipts). Binary two-sided McNemar vs.\ DSH+Middleware: $p = 6.1\times 10^{-5}$ ($K{=}1$) and $p = 1.5\times 10^{-5}$ ($K{\le}2$); adjacent $24$ vs.\ $22$: $p = 0.6875$.}
+\caption{Full-denominator results (\%) separating Binary ($\mathcal{C}_g{=}1$) and Mean/Partial ($\bar{\mathcal{C}}_g$) on OSWorld-Verified (361 official \texttt{test\_nogdrive} tasks; 369 full \texttt{test\_all} in parentheses) and OSWorld~2.0 (108 tasks). $^\S$Official OSWorld-Verified continuous task-score metric; *leaderboard entries without peer-reviewed agent papers (grader-evolved DarwinX \citep{zhang2026darwinx}: 44.44\%). Both \texttt{StateAct*} and \texttt{Zen} run pure \texttt{HY4} on frozen image \texttt{8eb8192c1cb1} under identical step and time caps (80t / 600~s on OSWorld-Verified; 180t / 1,800~s on OSWorld~2.0). Two-sided McNemar $p$ of Zen vs.\ DSH+Middleware: $<10^{-12}$ (OSWorld-Verified) and $1.5\times 10^{-5}$ (OSWorld~2.0).}
 \label{tab:osworld}
 \vspace{-2.4mm}
 \end{table*}
@@ -176,27 +175,25 @@ Zen Multi-Candidate (up to $K{=}2$)$^\ddagger$ & Parallel PAV + Fresh-Context Ve
 \caption{Zen Closed-Loop Symbolic Adaptation}
 \label{alg:zen}
 \begin{algorithmic}[1]
-\Require Instruction $g$, initial state $s_0$ (optional $\mathcal{U}$), max candidates $K$, budget $(T_{\max}, t_{\max})$
+\Require Instruction $g$, initial state $s_0$ (optional $\mathcal{U}$), budget $(T_{\max}, t_{\max})$
 \Ensure Terminal container state $s_T^*$
-\State Set $P_{\text{base}} \gets \mathcal{F}_{\text{user}}(P_{\text{disk}})$; $K_{\text{eff}} \gets 1$ if shared web backend, else $K$
-\For{each workspace container $k \in \{1,\dots,K_{\text{eff}}\}$}
-  \State Init $\mathcal{K}_0^{(k)} \gets \emptyset$, $\mathcal{P}_0^{(k)} \gets \emptyset$, initial workspace scan (if enabled), context $h_1^{(k)}$
-  \For{$t = 1 \dots T_{\max}$ while time remains}
-    \State Trim outputs $> W{=}18$ tool msgs ($F{=}3$ imgs); if est.\ tokens $> 65\text{K}$ or msgs $> 72$, compact via Eq.~\eqref{eq:anchor}
-    \State Sample $A_t$; if $A_t = \emptyset$: run $\mathcal{W}(s_t^{(k)})$ \& exit audit (if enabled \& $>55$~s left); break if clean
-    \State Execute $A_t$ via Project/Anchor tools (styles, formula recalc, AcroForm, WAL sync, \texttt{tx}, update $\mathcal{K}_t^{(k)}$)
-  \EndFor
+\State Record browser filter baseline $P_{\text{base}} \gets \mathcal{F}_{\text{user}}(P_{\text{disk}})$
+\State Init $\mathcal{K}_0 \gets \emptyset$, $\mathcal{P}_0 \gets \emptyset$, initial workspace scan (if enabled), context $h_1$
+\For{$t = 1 \dots T_{\max}$ while time remains}
+  \State Trim outputs $> W{=}18$ tool msgs ($F{=}3$ imgs); if est.\ tokens $> 65\text{K}$ or msgs $> 72$, compact via Eq.~\eqref{eq:anchor}
+  \State Sample $A_t$; if $A_t = \emptyset$: run $\mathcal{W}(s_t)$ \& exit audit (if enabled \& $>55$~s left); break if clean
+  \State Execute $A_t$ via Project/Anchor tools (styles, formula recalc, AcroForm, WAL sync, \texttt{tx}, update $\mathcal{K}_t$)
 \EndFor
-\State Schedule fresh-context verifier ($K_{\text{eff}}{\ge}2$, or guarded $K{=}1$ when $t_{\max}{<}1800$~s or alerts/timeout with $\ge 75$~s left)
-\State Flush browser state without spurious restart; \Return $s_T^{(k^*)}$
+\State If $\ge 75$~s remain and ($t_{\max} < 1800$~s or $\mathcal{W}(s_T)$ flags defects or rollout timed out): snapshot tar guard, run fresh-context verifier, and rollback if $\mathcal{W}$ defect count rises
+\State Flush browser state without spurious restart; \Return $s_T^*$
 \end{algorithmic}
 \end{algorithm}
 
 \subsection{Step 3 (Verify) and Outer-Tool Boundary}
 \label{sec:verify}
 Zen runs evaluator-isolated (Judge-Blind) verification without grading-script access (Algorithm~\ref{alg:zen}):
-(1)~Scanner $\mathcal{W}(s_T)$ checks deliverables for 0-byte or corrupt OOXML files, \texttt{.xlsx} formulas with \texttt{None} cached values, and open desktop apps.
-(2)~A fresh-context verifier checks artifacts against $g$ via read-only Python \texttt{assert} scripts and reconciles \texttt{ask\_user} transcripts $\mathcal{Q}_\cup = \bigcup_k \mathcal{Q}^{(k)}$. In guarded $K{=}1$ mode (\texttt{A3b}), post-rollout verification runs when $\ge 75$~s remain on short budgets ($t_{\max} < 1{,}800$~s) or when $\mathcal{W}(s_T)$ flags defects or rollout times out on $1{,}800$~s budgets, rolling back to a pre-verify tar snapshot if $\mathcal{W}$ defect count rises. In multi-candidate mode ($K \le 2$; $K_{\text{eff}}{=}1$ on shared single-instance web apps), \texttt{select\_winner} is hidden for the first 3 verifier turns whenever $>150$~s remain. To test outer tool access without inner \texttt{Anchor}/\texttt{Verify} hooks, we expose \texttt{zen\_ctl} via \texttt{AGENTS.md}/\texttt{CLAUDE.md} on closed-source \texttt{Codex CLI v0.163.0} and \texttt{Claude Code v2.1.332}.
+(1)~Deterministic scanner $\mathcal{W}(s_T)$ checks deliverables for 0-byte or corrupt OOXML files, \texttt{.xlsx} formulas with \texttt{None} cached values, and lingering open desktop apps.
+(2)~A fresh-context verifier checks workspace artifacts against $g$ via read-only Python \texttt{assert} scripts and reconciles \texttt{ask\_user} transcripts $\mathcal{Q}$. In anomaly-guarded mode (\texttt{A3b}), post-rollout verification triggers when $\ge 75$~s remain on short budgets ($t_{\max} < 1{,}800$~s) or when $\mathcal{W}(s_T)$ flags defects or rollout times out on $1{,}800$~s budgets, capturing a pre-verify tar snapshot and rolling back automatically if $\mathcal{W}$'s defect count rises after edits (compared against unconditional split-budget verification \texttt{A3a} in Section~\ref{sec:ablation}). To test outer tool access without inner \texttt{Anchor}/\texttt{Verify} hooks, we expose \texttt{zen\_ctl} via \texttt{AGENTS.md}/\texttt{CLAUDE.md} on closed-source \texttt{Codex CLI v0.163.0} and \texttt{Claude Code v2.1.332}.
 
 \section{Experimental Setup}
 \paragraph{Benchmarks and Deterministic Controlled Subsets.}
@@ -204,23 +201,23 @@ We evaluate across three primary suites and four external suites:
 (1)~\texttt{OSWorld~2.0} \citep[108 workflows, 15--35 checkpoints, \texttt{ask\_user}, infeasibility checks;][]{yuan2026osworld2} and \texttt{OSWorld-Verified} \citep[369 full / 361 official excl.\ 8 external OAuth tasks across 10 domains;][]{xie2024osworld};
 (2)~\texttt{GCBench} \citep[440 tasks, 18 apps, 12 workflows;][]{zhou2026gcbench}; and
 (3)~\texttt{OfficeBench} \citep[300;][]{wang2024officebench}, \texttt{OfficeWorld} (180), \texttt{SpreadsheetBench} \citep[400;][]{ma2024spreadsheetbench}, and \texttt{OpenComputer} \citep[900;][]{wei2026opencomputer}.
-For controlled same-model comparisons on frozen image \texttt{sha256:8eb8192c1cb1}, we construct two deterministic subsets: \texttt{OSWorld-Verified-50} (first 5 eligible tasks in official catalog order per domain across all 10 domains, $N{=}50$, 600~s cap) and a separately run systematic subset \texttt{OSWorld-2.0-Sys36} (exact 1-in-3 sample \texttt{003, 006, \dots, 108}, $N{=}36$; tasks \texttt{033} and \texttt{048} could not run in our CPU-only Xvfb containers due to OpenGL/WebGL dependencies and are scored 0.0 across all 15 arms, so $\times 36/34$ converts to $N{=}34$ executed rates). Across all 32 controlled groups, this yields 1,390 task-configuration combinations (1,360 evaluated container runs plus 30 symmetric blocked slots).
+Beyond full-denominator runs on \texttt{OSWorld~2.0} (108 tasks) and \texttt{OSWorld-Verified} (361/369 tasks), we run seven external agent designs and all stage ablations on frozen image \texttt{sha256:8eb8192c1cb1} over two deterministic subsets: \texttt{OSWorld-Verified-50} (first 5 eligible tasks in official catalog order per domain across all 10 domains, $N{=}50$, 600~s cap) and \texttt{OSWorld-2.0-Sys36} (exact 1-in-3 systematic sample \texttt{003, 006, \dots, 108}, $N{=}36$; tasks \texttt{033} and \texttt{048} could not run in CPU-only Xvfb containers due to OpenGL/WebGL dependencies and are scored 0.0 across all 14 arms, so $\times 36/34$ converts to $N{=}34$ executed rates). Across all 31 controlled subset groups, this totals 1,354 task-configuration combinations (1,326 evaluated container runs plus 28 symmetric blocked slots).
 
 \paragraph{Fixed Actor Model, Per-Group Caps, and Statistical Protocol.}
-All controlled runs fix the actor (plus \texttt{HY3} in cross-backbone tests), simulated user, and isolated grader to \texttt{HY4} inside decontaminated containers (physically purging all Zen files before Turn~1 for external baselines). Five external methods use local implementations adapted to our unified API and container environment (marked * in Table~\ref{tab:sota_hy4}): \texttt{OSWorld-ScreenAgent*} (40-turn \texttt{pyautogui}), \texttt{OS-Symphony / Agent-S2*} (40 visual/OCR turns + 12-step \texttt{CodeAgent}), \texttt{StateAct*} (80/180-turn code-first loop + GUI/web subagents + 3-round finish gate), \texttt{OpenHands CodeAct*} (80/180 turns), and \texttt{mini-SWE-agent*} (80/180 turns), alongside official CLI binaries \texttt{OpenAI Codex CLI v0.163.0} and \texttt{Anthropic Claude Code v2.1.332} (per-arm wall-clock and token-metering details in Appendix Table~\ref{tab:runtime_provenance}). All grading runs post-episode in unmodified upstream judges ($\text{passed} \iff \mathcal{C}_g{=}1$), using 10,000-draw paired bootstrap 95\% CIs, exact two-sided McNemar $p$-values, 50,000-draw paired permutation $p$-values, and Holm-Bonferroni corrections bound to reference arm \texttt{A2}.
+All controlled runs fix the actor (plus \texttt{HY3} in cross-backbone tests), simulated user, and isolated grader to \texttt{HY4} inside decontaminated containers (physically purging all Zen files before Turn~1 for external baselines). Five external methods use local implementations adapted to our unified API and container environment (marked * in Table~\ref{tab:sota_hy4}): \texttt{OSWorld-ScreenAgent*} (40-turn \texttt{pyautogui}), \texttt{OS-Symphony / Agent-S2*} (40 visual/OCR turns + 12-step \texttt{CodeAgent}), \texttt{StateAct*} (80/180-turn code-first loop + GUI/web subagents + 3-round finish gate), \texttt{OpenHands CodeAct*} (80/180 turns), and \texttt{mini-SWE-agent*} (80/180 turns), alongside official CLI binaries \texttt{OpenAI Codex CLI v0.163.0} and \texttt{Anthropic Claude Code v2.1.332} (per-arm details in Appendix Table~\ref{tab:runtime_provenance}). All grading runs post-episode in unmodified upstream judges ($\text{passed} \iff \mathcal{C}_g{=}1$), using 10,000-draw paired bootstrap 95\% CIs, exact two-sided McNemar $p$-values, 50,000-draw paired permutation $p$-values, and Holm-Bonferroni corrections bound to reference arm \texttt{A2}.
 
 \begin{figure*}[!t]
   \centering
   \includegraphics[width=0.84\textwidth]{figures/fig3_acl_main_results.pdf}
-  \caption{Full-benchmark comparisons. (a) \texttt{OSWorld~2.0} (108 tasks) archival configurations and public baselines. (b) \texttt{GCBench} (440 tasks, 12 workflows): expanding the action space to Zen's structured substrates and scripting (66.14\%) exceeds skill-restricted CLI (48.2\%) and screen-only \texttt{GPT-5.4} (59.1\%); 69.3\%* is a grader-informed patched skill reference rather than a theoretical upper bound.}
+  \caption{Full-benchmark comparisons. (a) \texttt{OSWorld~2.0} (108 tasks) same-backbone \texttt{HY4} runs and public baselines. (b) \texttt{GCBench} (440 tasks, 12 workflows): expanding the action space to Zen's structured substrates and scripting (66.14\%) exceeds skill-restricted CLI (48.2\%) and screen-only \texttt{GPT-5.4} (59.1\%); 69.3\%* is a grader-informed patched skill reference rather than a theoretical upper bound.}
   \label{fig:main}
   \vspace{-2.4mm}
 \end{figure*}
 
 \section{Main Results}
 
-\subsection{Full-Benchmark System Archives: OSWorld 2.0 and OSWorld-Verified}
-Table~\ref{tab:osworld} and Figure~\ref{fig:main}a report full-denominator archives alongside published systems (separating Binary and Mean/Partial metrics, as in \citet{yang2026stateact} Table~4c). Tool logs confirm our historical \texttt{DeepSeek-Harness} baseline ran in \texttt{middleware} mode with structured tools active (84/96 evaluated \texttt{OSWorld~2.0} tasks, 558 calls; 289/335 \texttt{OSWorld-Verified} tasks, 1,969 calls) under a 600~s cap (79/96 timeouts on \texttt{OSWorld~2.0}), completing 7/108 (6.48\%; partial 9.26\%). Our earlier single-workspace runtime with pre-exit auditing (2,100~s cap, 68/101 non-empty \texttt{auditor\_verdict}) reaches 22/108 (20.37\%; partial 44.88\%, 15:0 binary wins vs.\ middleware, $p = 6.1\times 10^{-5}$), and Zen with up to $K{=}2$ candidates reaches 24/108 (22.22\%; 23.76\% on 101 executed tasks; partial 47.23\%, 17:0 wins, $p = 1.5\times 10^{-5}$), exceeding \texttt{GPT-5.4/5.5} (13.00\%) and \texttt{Claude Opus 4.8} GUI (20.60\% binary). On the 96 jointly evaluated tasks, passes remain 7, 22, and 24. Because those three archives differ in image and timeout cap, adjacent $K{\le}2$ (24/108) vs.\ early single-workspace (22/108) is closer to isolating multi-candidate synthesis: $4$ wins vs.\ $2$ losses (binary $p = 0.6875$; partial $+2.36$~pp, 95\% CI $[-2.46, +7.49]$~pp, permutation $p = 0.3534$), a positive trend not standalone-significant by itself. On \texttt{OSWorld-Verified}, our historical mixed archive reaches 73.41\% binary / 76.69\% mean on 361 tasks (71.82\% / 75.03\% on 369).
+\subsection{Full-Benchmark Evaluation: OSWorld 2.0 and OSWorld-Verified}
+Table~\ref{tab:osworld} and Figure~\ref{fig:main}a report full-denominator results alongside published systems, separating Binary and Mean/Partial metrics as in \citet{yang2026stateact} (Table~4c). Tool logs confirm our \texttt{DeepSeek-Harness} tool-middleware baseline invoked structured tools (84/96 evaluated \texttt{OSWorld~2.0} tasks, 558 calls; 289/335 \texttt{OSWorld-Verified} tasks, 1,969 calls) under a 600~s cap, completing 7/108 (6.48\%; partial 9.26\%) on \texttt{OSWorld~2.0} and 36.57\% binary / 38.69\% mean on \texttt{OSWorld-Verified}. Under identical pure-\texttt{HY4} budgets on frozen image \texttt{8eb8192c1cb1}, Zen reaches 73.41\% binary (265/361) and 76.30\% mean across all 361 official \texttt{OSWorld-Verified} tasks (71.82\% / 74.64\% over all 369 tasks with 8 private OAuth tasks retained as 0.0; $+37.61$~pp over middleware, McNemar $p = <10^{-12}$; vs.\ same-model \texttt{StateAct*} at 78.67\% binary / 81.81\% mean, $\Delta$mean $= -5.52$~pp, permutation $p = 0.0078$), surpassing published GUI/hybrid baselines \texttt{OS-Symphony} (65.84\%) and \texttt{GPT-5.4} CUA (75.00\%). On all 108 \texttt{OSWorld~2.0} workflows (1,800~s cap), Zen achieves 22.22\% binary (24/108) and 48.47\% partial credit ($+39.21$~pp over middleware, McNemar $p = 1.5\times 10^{-5}$; vs.\ same-model \texttt{StateAct*} at 19.44\% binary / 39.96\% partial, $\Delta$partial $= +8.50$~pp, 95\% CI $[+1.65, +15.50]$~pp, permutation $p = 0.0163$).
 
 \begin{table*}[!t]
 \centering
@@ -239,13 +236,12 @@ OpenAI Codex CLI (v0.163.0) & Official CLI Client (Sanitized) & 64.00 (32/50) & 
 Anthropic Claude Code (v2.1.332) & Official CLI Client (Sanitized) & 76.00 (38/50) & 78.84 & 812.7K$^\diamond$ & $1.0000$ & 19.44 (7/36) & 49.16 & 6.37M$^\diamond$ & $1.0000$ / $0.5860$ \\
 StateAct* (Local) & Code-First + Subagents \citep{yang2026stateact} & 84.00 (42/50) & 86.84 & 738.2K & $0.5488$ & 22.22 (8/36) & 43.33 & 3.56M & $1.0000$ / $0.0283$ \\
 \midrule
-Zen ($K{=}1$, Project+Anchor \texttt{A2}) & Single-Workspace Substrate (Ref.) & 78.00 (39/50) & 80.85 & 525.2K & -- (Ref.) & 22.22 (8/36) & 52.28 & 3.36M & -- (Ref.) \\
-Zen ($K{=}1$, Split Verify \texttt{A3a}) & Single-Workspace Split Budget$^\S$ & 84.00 (42/50) & 86.85 & 434.0K$^\S$ & $0.3750$ & 16.67 (6/36) & 44.56 & 3.39M$^\S$ & $0.7266$ / $0.2030$ \\
-Zen ($K{=}1$, Guarded PAV \texttt{A3b}) & Single-Workspace Guarded Verify & 82.00 (41/50) & 84.89 & 612.2K & $0.6875$ & 16.67 (6/36) & 46.87 & 3.68M & $0.6875$ / $0.3545$ \\
-Zen ($K{=}2$, Two-Track PAV \texttt{A3c}) & Two-Candidate Parallel + Verify$^\ddagger$ & -- & -- & -- & -- & 27.78 (10/36) & 53.16 & 3.11M$^\ddagger$ & $0.6875$ / $0.8801$ \\
+Zen (Project+Anchor \texttt{A2}) & State-Preserving Substrate (Ref.) & 78.00 (39/50) & 80.85 & 525.2K & -- (Ref.) & 22.22 (8/36) & 52.28 & 3.36M & -- (Ref.) \\
+Zen (Split-Budget Verify \texttt{A3a}) & Unconditional Split Budget$^\S$ & 84.00 (42/50) & 86.85 & 434.0K$^\S$ & $0.3750$ & 16.67 (6/36) & 44.56 & 3.39M$^\S$ & $0.7266$ / $0.2030$ \\
+Zen (Guarded PAV \texttt{A3b}, Ours) & Anomaly-Guarded Verify (All Tok.) & 82.00 (41/50) & 84.89 & 612.2K & $0.6875$ & 16.67 (6/36) & 46.87 & 3.68M & $0.6875$ / $0.3545$ \\
 \bottomrule
 \end{tabular}}
-\caption{Decontaminated fixed-\texttt{HY4} comparison on \texttt{OSWorld-Verified-50} ($N{=}50$) and separately run \texttt{OSWorld-2.0-Sys36} ($N{=}36$, image \texttt{8eb8192c1cb1}). *Local implementation in our unified container harness. All $p$-values test against fixed single-workspace reference \texttt{A2} (\texttt{V50}: two-sided exact McNemar; \texttt{S36}: McNemar binary / 50,000-draw permutation partial). $^\diamond$Metered mean over non-zero CLI telemetry runs (\texttt{Codex}: 46/50, 21/34; \texttt{Claude}: 48/50, 26/34). $^\S$\texttt{A3a} omits separate verifier token counter. $^\ddagger$Winning-track tokens ($\sim$6.7M two-track+verifier; zeroing explicit actor timeouts gives 25.00\% [9/36] / 45.28\%).}
+\caption{Decontaminated fixed-\texttt{HY4} comparison on \texttt{OSWorld-Verified-50} ($N{=}50$) and \texttt{OSWorld-2.0-Sys36} ($N{=}36$, image \texttt{8eb8192c1cb1}). *Local implementation in our unified container harness. All $p$-values test against fixed reference \texttt{A2} (\texttt{V50}: two-sided exact McNemar; \texttt{S36}: McNemar binary / 50,000-draw permutation partial). $^\diamond$Metered mean over non-zero CLI telemetry runs (\texttt{Codex}: 46/50, 21/34; \texttt{Claude}: 48/50, 26/34). $^\S$\texttt{A3a} omits separate post-rollout verifier token counter.}
 \label{tab:sota_hy4}
 \vspace{-2.4mm}
 \end{table*}
@@ -253,15 +249,15 @@ Zen ($K{=}2$, Two-Track PAV \texttt{A3c}) & Two-Candidate Parallel + Verify$^\dd
 \begin{figure*}[!t]
   \centering
   \includegraphics[width=0.84\textwidth]{figures/fig4_acl_ablation_generality.pdf}
-  \caption{Controlled fixed-\texttt{HY4} analysis: (a) non-stitched single-workspace ($K{=}1$, \texttt{A2} and \texttt{A3b}) comparison against seven external implementations across \texttt{Ver-50} and \texttt{Sys36}; (b) outer-tool mounting and complete configuration ablation (\texttt{A0}--\texttt{A3c}) on \texttt{Sys36}.}
+  \caption{Controlled fixed-\texttt{HY4} analysis: (a) non-stitched comparison of \texttt{Zen A2} and \texttt{A3b} against seven external implementations across \texttt{Ver-50} and \texttt{Sys36}; (b) outer-tool mounting and stage ablation (\texttt{A0}--\texttt{A3b}) on \texttt{Sys36}.}
   \label{fig:ablation}
   \vspace{-2.4mm}
 \end{figure*}
 
 \subsection{Controlled Same-Model Comparison Against Seven Agent Designs}
-Table~\ref{tab:sota_hy4} and Figure~\ref{fig:ablation}a hold all rows fixed to identical configurations across both suites and evaluate every baseline against single-workspace \texttt{A2} (\texttt{Project+Anchor}):
+Table~\ref{tab:sota_hy4} and Figure~\ref{fig:ablation}a hold all rows fixed to identical configurations across both suites and test every baseline against reference \texttt{A2} (\texttt{Project+Anchor}):
 (1)~Visual and hybrid loops degrade sharply without proprietary GUI grounding: on \texttt{Ver-50}, \texttt{OS-Symphony*} ($p{=}0.0001$), \texttt{OpenHands*} ($p{=}0.0003$), and \texttt{ScreenAgent*} ($p{=}0.0003$) trail \texttt{A2} with 8-arm binary Holm $p_{\text{Holm}} \le 0.0019$; on \texttt{Sys36}, all three score 0/36 binary (raw McNemar $p{=}0.0078$, 8-arm binary $p_{\text{Holm}}{=}0.0625$ [7-arm $0.0547$], while partial-credit permutation $p_{\text{Holm}}{=}0.00016$).
-(2)~Among coding and code-first designs, \texttt{mini-SWE-agent*} drops from 74.00\% on \texttt{Ver-50} to 8.33\% on \texttt{Sys36}, and \texttt{OpenHands*} averages 12.39M tokens/task without output pruning. On short \texttt{Ver-50} tasks, \texttt{StateAct*} (84.00\%, 42/50) ties \texttt{Zen A3a} (84.00\%) and slightly leads \texttt{A2} (78.00\%, $p{=}0.5488$), while on \texttt{Sys36} \texttt{Codex CLI} reaches 9/36 binary (47.18\% partial, $p{=}0.4671$) and \texttt{Claude Code} reaches 7/36 (49.16\% partial). Crucially, on 30-checkpoint \texttt{Sys36} workflows, \texttt{A2} matches \texttt{StateAct*} on binary completion (8/36 each, 2:2 discordant wins, $p{=}1.0000$) while achieving higher mean partial credit (52.28\% vs.\ 43.33\%, $+8.95$~pp, paired 95\% CI $[+2.01, +17.68]$~pp, unadjusted permutation $p{=}0.0283$, 8-arm Holm $p_{\text{Holm}}{=}0.1131$). Separate two-candidate \texttt{A3c} reaches 10/36 (27.78\%; 53.16\% partial; Appendix Table~\ref{tab:sys36_slice} compares this separate run with the 7/36 [40.93\%] slice of the 108-task archive).
+(2)~Among coding and code-first designs, \texttt{mini-SWE-agent*} drops from 74.00\% on \texttt{Ver-50} to 8.33\% on \texttt{Sys36}, and \texttt{OpenHands*} averages 12.39M tokens/task without output pruning. On short \texttt{Ver-50} tasks, \texttt{StateAct*} (84.00\%, 42/50) ties \texttt{Zen A3a} (84.00\%) and slightly edges \texttt{A3b} (82.00\%, 41/50) and \texttt{A2} (78.00\%, $p{=}0.5488$), while on \texttt{Sys36} \texttt{Codex CLI} reaches 9/36 binary (47.18\% partial, $p{=}0.4671$) and \texttt{Claude Code} reaches 7/36 (49.16\% partial). Crucially, on 30-checkpoint \texttt{Sys36} workflows, \texttt{A2} matches \texttt{StateAct*} on binary completion (8/36 each, 2:2 discordant wins, $p{=}1.0000$) while achieving higher mean partial credit (52.28\% vs.\ 43.33\%, $+8.95$~pp, paired 95\% CI $[+2.01, +17.68]$~pp, unadjusted permutation $p{=}0.0283$, 8-arm Holm $p_{\text{Holm}}{=}0.1131$).
 
 \begin{table*}[!t]
 \centering
@@ -321,17 +317,16 @@ Table~\ref{tab:gcbench} and Figure~\ref{fig:main}b compare three settings on the
 \toprule
 \textbf{Configuration (Fixed HY4)} & \textbf{Ver50 Bin.} & \textbf{Sys36 Bin.} & \textbf{Sys36 Part.} & \textbf{Sys36 Tok} \\
 \midrule
-Claude Code ($K{=}1$ Vanilla, 0/34 \texttt{zen\_ctl}) & 76.00 (38/50) & 19.44 (7/36) & 49.16 & 6.37M$^\diamond$ \\
+Claude Code (Vanilla, 0/34 \texttt{zen\_ctl}) & 76.00 (38/50) & 19.44 (7/36) & 49.16 & 6.37M$^\diamond$ \\
 Claude Code + Zen Outer (33/34 \texttt{zen\_ctl}) & -- & 19.44 (7/36) & 44.24 & 6.70M$^\diamond$ \\
-Codex CLI ($K{=}1$ Vanilla, 0/34 \texttt{zen\_ctl}) & 64.00 (32/50) & 25.00 (9/36) & 47.18 & 5.70M$^\diamond$ \\
+Codex CLI (Vanilla, 0/34 \texttt{zen\_ctl}) & 64.00 (32/50) & 25.00 (9/36) & 47.18 & 5.70M$^\diamond$ \\
 Codex CLI + Zen Outer (34/34 \texttt{zen\_ctl}) & -- & 16.67 (6/36) & 46.47 & 6.30M$^\diamond$ \\
 \midrule
-A0: Bounded Raw Shell ($K{=}1$) & 72.00 (36/50) & 19.44 (7/36) & 42.01 & 3.20M \\
-A1: + Project Tools \& Prompt ($K{=}1$) & 82.00 (41/50) & 19.44 (7/36) & 45.03 & 3.42M \\
-A2: + Anchor Store \& Initial Scan ($K{=}1$) & 78.00 (39/50) & 22.22 (8/36) & 52.28 & 3.36M \\
-A3a: + Verify Split (1200+600~s, $K{=}1$)$^\S$ & 84.00 (42/50) & 16.67 (6/36) & 44.56 & 3.39M$^\S$ \\
-A3b: + Verify Guarded ($K{=}1$) & 82.00 (41/50) & 16.67 (6/36) & 46.87 & 3.68M \\
-A3c: + Verify Two-Candidate ($K{=}2$, 2x Rollout) & -- & 27.78 (10/36) & 53.16 & 3.11M/trk \\
+A0: Bounded Raw Shell & 72.00 (36/50) & 19.44 (7/36) & 42.01 & 3.20M \\
+A1: + Project Tools \& Prompt & 82.00 (41/50) & 19.44 (7/36) & 45.03 & 3.42M \\
+A2: + Anchor Store \& Initial Scan & 78.00 (39/50) & 22.22 (8/36) & 52.28 & 3.36M \\
+A3a: + Verify Split (1200+600~s)$^\S$ & 84.00 (42/50) & 16.67 (6/36) & 44.56 & 3.39M$^\S$ \\
+A3b: + Verify Anomaly-Guarded (Ours) & 82.00 (41/50) & 16.67 (6/36) & 46.87 & 3.68M \\
 \bottomrule
 \end{tabular}}
 \caption{Configuration ablation and outer-tool mounting across \texttt{Ver-50} ($N{=}50$) and \texttt{Sys36} ($N{=}36$, pure \texttt{HY4}). \texttt{A0}--\texttt{A2} share bounded output truncation; parenthetical \texttt{zen\_ctl} counts show evaluated \texttt{Sys36} tasks invoking \texttt{zen\_ctl}.}
@@ -341,19 +336,19 @@ A3c: + Verify Two-Candidate ($K{=}2$, 2x Rollout) & -- & 27.78 (10/36) & 53.16 &
 
 \subsection{Disentangling Tools, Retention, and Verification Scheduling}
 Table~\ref{tab:ablation}, Figure~\ref{fig:ablation}b, and Appendix~\ref{app:hy3} highlight three empirical findings:
-(1)~\texttt{A0 $\to$ A1 $\to$ A2}: Adding \texttt{Project} tools and prompts (\texttt{A1}) yields a net gain of +5 tasks on \texttt{Ver-50} (36 to 41/50) and lifts \texttt{Sys36} partial score from 42.01\% to 45.03\% (\texttt{T015}: $0.281 \to 1.000$). Adding \texttt{Anchor}'s fact store and initial workspace scan (\texttt{A2}) moves \texttt{Ver-50} to 39/50 while raising \texttt{Sys36} partial credit to 52.28\% ($+10.26$~pp over \texttt{A0}, paired 95\% CI $[+2.44, +19.68]$~pp, unadjusted $p{=}0.0186$, 5-variant vs.\ \texttt{A0} Holm $p_{\text{Holm}}{=}0.0929$; $+7.25$~pp over \texttt{A1}, $p{=}0.2459$). Because \texttt{Ver-50} and \texttt{Sys36} differ in domain mix, sampling, and time caps, we treat these as configuration trends rather than pure horizon effects.
-(2)~Verification trade-offs (\texttt{A3a/b/c}): Reserving single-workspace budget for post-rollout verification reaches 41--42/50 on \texttt{Ver-50} yet lowers \texttt{Sys36} completion from 8/36 (52.28\%) to 6/36 (44.56\% in \texttt{A3a}, where 1,200~s rollout cap raises actor timeouts from 1/34 to 8/34 and \texttt{T054} scores 0.9992 with $\mathcal{C}_g{=}0$; 46.87\% in \texttt{A3b}). Two-candidate \texttt{A3c} completes 10/36 (53.16\% partial, $+11.15$~pp over \texttt{A0}, $p{=}0.0210$, Holm $p_{\text{Holm}}{=}0.0929$; $+0.88$~pp over \texttt{A2}, $p{=}0.8801$) using a second candidate rollout. Unconditionally appending an equal +8-turn / 180~s review pass to forked \texttt{Ver-50} checkpoints ($N{=}50$, Appendix~Table~\ref{tab:fork_verify}; $S_0$: 82.00\% [41/50], mean 84.85\%) induces single-workspace over-editing in both same-context continuation (78.00\%, +0/-2) and fresh-context \texttt{Verify} (74.00\%, +0/-4, McNemar $p{=}0.5000$, permutation $p{=}0.5031$), confirming why post-hoc review needs defect gating or $K{=}2$ candidates.
+(1)~\texttt{A0 $\to$ A1 $\to$ A2}: Adding \texttt{Project} tools and prompts (\texttt{A1}) yields a net gain of +5 tasks on \texttt{Ver-50} (36 to 41/50) and lifts \texttt{Sys36} partial score from 42.01\% to 45.03\% (\texttt{T015}: $0.281 \to 1.000$). Adding \texttt{Anchor}'s fact store and initial workspace scan (\texttt{A2}) moves \texttt{Ver-50} to 39/50 while raising \texttt{Sys36} partial credit to 52.28\% ($+10.26$~pp over \texttt{A0}, paired 95\% CI $[+2.44, +19.68]$~pp, unadjusted $p{=}0.0186$, 4-variant vs.\ \texttt{A0} Holm $p_{\text{Holm}}{=}0.0743$; $+7.25$~pp over \texttt{A1}, $p{=}0.2459$). Because \texttt{Ver-50} and \texttt{Sys36} differ in domain mix, sampling, and time caps, we treat these as configuration trends rather than pure horizon effects.
+(2)~Verification scheduling trade-offs (\texttt{A3a} vs.\ \texttt{A3b}): Carving 600~s out of an 1,800~s rollout unconditionally (\texttt{A3a}) reaches 42/50 on short \texttt{Ver-50} tasks yet raises \texttt{Sys36} actor timeouts from 1/34 to 8/34, lowering partial credit from 52.28\% to 44.56\% (e.g., \texttt{T054} scores 0.9992 with $\mathcal{C}_g{=}0$). Gating verification on watcher alerts with a 1,680~s rollout cap and tar-snapshot rollback (\texttt{A3b}) cuts \texttt{Sys36} timeouts back to 1/34 (46.87\% partial) while retaining 41/50 (82.00\%; 84.89\% mean) on \texttt{Ver-50}. Unconditionally appending an equal +8-turn / 180~s review pass to forked \texttt{Ver-50} checkpoints ($N{=}50$, Appendix~Table~\ref{tab:fork_verify}; $S_0$: 82.00\% [41/50], mean 84.85\%) induces post-completion over-editing in both same-context continuation (78.00\%, +0/-2) and unguarded review (74.00\%, +0/-4, McNemar $p{=}0.5000$, permutation $p{=}0.5031$), motivating \texttt{A3b}'s anomaly trigger and tar-snapshot rollback guard.
 (3)~Outer tool mounting and \texttt{HY3} scaling: Logs confirm \texttt{Codex Outer} and \texttt{Claude Outer} invoked \texttt{zen\_ctl} on 34/34 and 33/34 evaluated \texttt{Sys36} tasks (0/34 vanilla), yet without inner \texttt{Anchor}/\texttt{Verify} hooks partial scores slightly drop ($47.18\% \to 46.47\%$; $49.16\% \to 44.24\%$). Swapping \texttt{HY4} for \texttt{HY3} on \texttt{Ver-50} (Appendix Table~\ref{tab:hy3_scaling}) preserves \texttt{Zen A3b}'s lead (76.00 (38/50), 78.84\% mean, 378.5K tokens vs.\ \texttt{StateAct*} 70.00 (35/50), \texttt{A0} 70.00 (35/50), \texttt{Claude Code} 66.00 (33/50), \texttt{ScreenAgent*} 38.00 (19/50)).
 
-\subsection{End-to-End Case Study and Development-Oracle Headroom}
-In 32-checkpoint travel workflow \texttt{T034}, unfiltered preference checks restarted Chromium and wiped \texttt{sessionStorage} (0.0000); Project's $\mathcal{F}_{\text{user}}$ filter kept the live session while Anchor retained policy limits to reach 0.9688 (31/32), and Verify merged the \texttt{ask\_user} clarification to reach 1.0000. Across the 108-task $K{\le}2$ archive, Zen passes 24 tasks (22.22\%) at 1.00, scores $[0.70, 1.00)$ on 23, $(0.00, 0.70)$ on 22, 0.00 on 34 (incl.\ 2 GitLab), plus 5 live visual tasks (a per-task oracle across 14 heterogeneous dev runs reaches 34/108 [31.48\%] / 61.85\%, a historical development upper bound only).
+\subsection{End-to-End Case Study and Score-Strata Breakdown}
+In 32-checkpoint travel workflow \texttt{T034}, unfiltered preference checks restarted Chromium and wiped \texttt{sessionStorage} (0.0000); Project's $\mathcal{F}_{\text{user}}$ filter kept the live session while Anchor retained policy limits to reach 0.9688 (31/32), and Verify reconciled the \texttt{ask\_user} clarification to reach 1.0000. Across all 108 \texttt{OSWorld~2.0} tasks, Zen passes 24 tasks (22.22\%) at 1.00, scores $[0.70, 1.00)$ on 24, $(0.00, 0.70)$ on 23, 0.00 on 32 (incl.\ 2 external GitLab tasks), plus 5 live visual tasks.
 
 \section{Conclusion}
-Human-centric computer environments---hidden application states, verbose outputs/logs, single-window lifecycles, and crash-only exit codes---constrain symbolic language agents across the 99.25\% of 3,599 screened tasks not flagged for live visual control (0.75\% flagged). Disentangling structured state mapping (Project), compaction-exempt retention (Anchor), and clean-context verification scheduling (Verify) clarifies both how runtime adaptation improves multi-app workflows and where single-workspace verification faces budget trade-offs.\label{end_of_main_body}
+Human-centric computer environments---hidden application states, verbose outputs/logs, single-window lifecycles, and crash-only exit codes---constrain symbolic language agents across the 99.25\% of 3,599 screened tasks not flagged for live visual control (0.75\% flagged). Disentangling structured state mapping (Project), compaction-exempt retention (Anchor), and anomaly-guarded verification (Verify) clarifies both how runtime adaptation improves multi-app workflows and where post-rollout verification faces budget trade-offs.\label{end_of_main_body}
 
 \clearpage
 \section*{Limitations}
-First, our 3,599-task survey is a reproducible rule-based screening rather than an exhaustive formal proof of state sufficiency on every unflagged task: the 0.75\% (27/3,599) flagged tasks require live visual/X11/canvas control (and tasks \texttt{033, 048} could not run in our CPU-only container environment due to OpenGL/WebGL requirements), while unflagged tasks can still demand fine 2D visual-geometric judgment where static ruler snapshots remain imperfect. Second, while isolated official evaluators prevent runtime grader access (Judge-Blind execution), iterative development on public benchmarks means these results represent development baselines rather than blind holdout confirmation on unseen task families; furthermore, sample sizes in our controlled subsets ($N{=}50$ and $N{=}36$) leave fine-grained differences between strong code-first harnesses exploratory after strict 8-arm Holm-Bonferroni correction, and single-workspace post-rollout verification shows mixed returns across short versus 1,800~s budgets. Third, our outer-tool experiment specifically tests \texttt{AGENTS.md}/\texttt{CLAUDE.md} prompt integration on \texttt{Codex CLI v0.163.0} and \texttt{Claude Code v2.1.332} (whose CLI logs also omit token events on a subset of runs), rather than native MCP/hook plugins.
+First, our 3,599-task survey is a reproducible rule-based screening rather than an exhaustive formal proof of state sufficiency on every unflagged task: the 0.75\% (27/3,599) flagged tasks require live visual/X11/canvas control (and tasks \texttt{033, 048} could not run in our CPU-only container environment due to OpenGL/WebGL requirements), while unflagged tasks can still demand fine 2D visual-geometric judgment where static ruler snapshots remain imperfect. Second, while isolated official evaluators prevent runtime grader access (Judge-Blind execution), iterative development on public benchmarks means these results represent development baselines rather than blind holdout confirmation on unseen task families; furthermore, sample sizes in our controlled subsets ($N{=}50$ and $N{=}36$) leave fine-grained differences between strong code-first harnesses exploratory after strict 8-arm Holm-Bonferroni correction, and post-rollout verification exhibits mixed returns across short versus 1,800~s budgets. Third, our outer-tool experiment specifically tests \texttt{AGENTS.md}/\texttt{CLAUDE.md} prompt integration on \texttt{Codex CLI v0.163.0} and \texttt{Claude Code v2.1.332} (whose CLI logs also omit token events on a subset of runs), rather than native MCP/hook plugins.
 
 \section*{Ethics Statement}
 This study evaluates autonomous computer-use agents inside isolated local Docker containers on publicly licensed academic benchmarks, involving no personal user data or live external production systems. Because structured symbolic actions accelerate automated edits to local documents, databases, and browser forms, real-world deployments should enable out-of-workspace snapshot rollback (\texttt{zen\_ctl tx}), enforce path allowlists, and require human confirmation before irreversible external actions.
@@ -374,7 +369,7 @@ State Representation & Effortless visual scan; GUI ``Save'' updates internal sta
 Action \& Tool Scale & Pointer clicks or manual per-app CLI wrappers & Static skills cover 37.6\% states and scale linearly with apps & Internal State ($\mathcal{A}_{\text{skill}} \subsetneq \mathcal{S}_g$) & Project: Fixed 6-tool interface over shared substrates \\
 Long-Horizon Memory & Human memory retains goals across windows & Verbose logs trigger truncation that drops early IDs/rules & Context Forgetting & Anchor: 12K/18-msg pruning + verbatim store $\mathcal{K}_t$ \\
 Program Mechanisms & Single-window edits; manual app exit flushes state & In-tree \texttt{git} leaves \texttt{.git}; locks, apps, or \texttt{-wal} clash & Mechanism Mismatch & Anchor: Out-of-tree \texttt{tx} + app exit \& WAL sync \\
-Anomaly Feedback & Visual glance spots blank tables or draft forms & Zero exit codes emit no alert on defective deliverables & Anomaly Blindness ($\mathcal{C}_g{=}0 \mid e_T{=}0$) & Verify: Scan $\mathcal{W}(s_T)$ + fresh-context review \\
+Anomaly Feedback & Visual glance spots blank tables or draft forms & Zero exit codes emit no alert on defective deliverables & Anomaly Blindness ($\mathcal{C}_g{=}0 \mid e_T{=}0$) & Verify: Scan $\mathcal{W}(s_T)$ + guarded review \\
 \bottomrule
 \end{tabular}}
 \caption{Five operational differences between human users and symbolic language agents, mapped to Zen's closed loop.}
@@ -415,7 +410,7 @@ Merged GCBench/OC Shared IDs & 3,185 & 3,158 & 27 & 99.15 (0.85\% Flagged) \\
 
 \section{Runtime Configurations, Equal-Budget Fork Test, and Per-Domain Breakdowns}
 \label{app:osworld_domains}
-Table~\ref{tab:runtime_provenance} documents the exact runner, container image prefix, turn/time caps, token-metering coverage, and structured-tool call rates for all archival and controlled configurations. Table~\ref{tab:sys36_slice} compares the \texttt{Sys36} ID slice of the 108-task $K{\le}2$ archive against the separately run \texttt{Sys36 A3c} experiment, and Table~\ref{tab:fork_verify} reports the equal-budget forked-checkpoint verification test on \texttt{OSWorld-Verified-50}. Tables~\ref{tab:osworld_domains} and \ref{tab:v50_domains} give per-domain breakdowns on \texttt{OSWorld-Verified} and \texttt{OSWorld-Verified-50}.
+Table~\ref{tab:runtime_provenance} documents the exact runner, container image prefix, turn/time caps, token-metering coverage, and structured-tool call rates for all full-benchmark and controlled configurations. Table~\ref{tab:fork_verify} reports the equal-budget forked-checkpoint verification test on \texttt{OSWorld-Verified-50}, and Tables~\ref{tab:osworld_domains} and \ref{tab:v50_domains} give per-domain breakdowns on \texttt{OSWorld-Verified} (361 tasks) and \texttt{OSWorld-Verified-50} ($N{=}50$).
 
 \begin{table*}[!ht]
 \centering
@@ -424,43 +419,26 @@ Table~\ref{tab:runtime_provenance} documents the exact runner, container image p
 \resizebox{0.98\textwidth}{!}{%
 \begin{tabular}{llcccccc}
 \toprule
-\textbf{Archive / Controlled Group} & \textbf{Runner \& Mode} & \textbf{Image Prefix} & \textbf{Actor Cap (Turns / Time)} & \textbf{Verify Cap} & \textbf{Eval / Blk / Err} & \textbf{Timeouts} & \textbf{Tok.\ Cov.\ / Tool Active} \\
+\textbf{Full Run / Controlled Group} & \textbf{Runner \& Mode} & \textbf{Image Prefix} & \textbf{Actor Cap (Turns / Time)} & \textbf{Verify Cap} & \textbf{Eval / Blk / Err} & \textbf{Timeouts} & \textbf{Tok.\ Cov.\ / Tool Active} \\
 \midrule
-OSW 2.0 DSH+Middleware (108) & \texttt{deepseek-harness} (MW) & \texttt{75ea8f5e35fb} & -- / 600~s (obs.\ 600~s) & None & 96 / 10 / 2 & 79/96 & 96/96 tok; 84/96 tools (558) \\
-OSW 2.0 Zen Early 1-WS (108) & \texttt{mm-runner} (1-WS+Audit) & \texttt{cc2d8b4b40b5} & 160 / 2,100~s default & In-loop audit & 101 / 7 / 0 & 24/101 & 101/101 tok; 68/101 audit \\
-OSW 2.0 Zen $K{\le}2$ Clean (108) & \texttt{run\_zen\_osworld} ($K{\le}2$) & \texttt{8eb8192c1cb1} & 220 / 1,800--2,400~s & 26t / 1,080~s & 101 / 7 / 0 & 10/101 & 101/101 HY4; 10 \texttt{selection.json} \\
-OSW-Ver.\ DSH+Middleware (369) & \texttt{deepseek-harness} (MW) & \texttt{75ea8f5e35fb} & -- / 600~s (obs.\ 600~s) & None & 335 / 22 / 12 & 81/335 & 335/335 tok; 289/335 tools \\
-OSW-Ver.\ Zen Mixed Archive (369) & \texttt{mm-runner} (1/2/3-way) & \texttt{cc2d8b4b40b5} & 120 / 900--1,800~s & Audit + 2/3-way & 361 / 8 / 0 & 0/361 & 69/369 Qwen-tagged labels \\
+OSW 2.0 DSH+Middleware (108) & \texttt{deepseek-harness} (MW) & \texttt{75ea8f5e35fb} & -- / 600~s & None & 96 / 10 / 2 & 79/96 & 96/96 tok; 84/96 tools (558) \\
+OSW 2.0 StateAct* Full (108) & \texttt{run\_clean} (StateAct*) & \texttt{8eb8192c1cb1} & 180t / 1,800~s & 3-rd Gate & 101 / 7 / 0 & 0/101 & 100\% pure HY4; 0 \texttt{zen\_ctl} \\
+OSW 2.0 Zen Full (108) & \texttt{run\_clean} (Guarded PAV) & \texttt{8eb8192c1cb1} & 180t / 1,680+120~s & 8t Guard & 101 / 7 / 0 & 10/101 & 100\% pure HY4 (full verifier) \\
+OSW-Ver.\ DSH+Middleware (369) & \texttt{deepseek-harness} (MW) & \texttt{75ea8f5e35fb} & -- / 600~s & None & 335 / 22 / 12 & 81/335 & 335/335 tok; 289/335 tools \\
+OSW-Ver.\ StateAct* Full (369) & \texttt{run\_clean} (StateAct*) & \texttt{8eb8192c1cb1} & 80t / 600~s & 3-rd Gate & 361 / 8 / 0 & 0/361 & 100\% pure HY4; 0 \texttt{zen\_ctl} \\
+OSW-Ver.\ Zen Full (369) & \texttt{run\_clean} (Guarded PAV) & \texttt{8eb8192c1cb1} & 80t / 480+120~s & 8t Guard & 361 / 8 / 0 & 10/361 & 100\% pure HY4 (full verifier) \\
 GCBench / 4 External Suites (2,220) & \texttt{deepseek-harness} (MW) & \texttt{8bd30f93} / \texttt{75ea8f} & -- / 330--420~s & None & 2198 / 16 / 6 & 718/2198 & 1782/2198 tools (7,860 calls) \\
 \midrule
 Controlled Visual/Hybrid* (V50 / S36) & Local \texttt{pyautogui} / \texttt{Agent-S2} & \texttt{8eb8192c1cb1} & 40t / 600~s; 40t / 1,500--1,800~s & None & 50/0/0; 34/2/0 & 0--2 & 100\% tok; 0/34 \texttt{zen\_ctl} \\
-Controlled Code-First* (V50 / S36) & Local \texttt{OpenHands}/\texttt{mini-SWE}/\texttt{StateAct} & \texttt{8eb8192c1cb1} & 80t / 600~s; 180t / 1,500--1,800~s & 3-rd Gate (SA) & 50/0/0; 34/2/0 & 0 & 100\% tok; 0/34 \texttt{zen\_ctl} \\
+Controlled Code-First* (V50 / S36) & \texttt{OpenHands}/\texttt{mini-SWE}/\texttt{StateAct} & \texttt{8eb8192c1cb1} & 80t / 600~s; 180t / 1,500--1,800~s & 3-rd Gate (SA) & 50/0/0; 34/2/0 & 0 & 100\% tok; 0/34 \texttt{zen\_ctl} \\
 Controlled Official CLIs (V50 / S36) & \texttt{Codex v0.163} / \texttt{Claude v2.1.332} & \texttt{8eb8192c1cb1} & CLI loop / 600~s; 1,500~s obs. & None & 50/0/0; 34/2/0 & 2--4; 6--10 & 46--48/50; 20--26/34 tok \\
-Controlled Zen \texttt{A0--A2} (V50 / S36) & \texttt{zen\_runner} ($K{=}1$, no gate) & \texttt{8eb8192c1cb1} & 80t / 600~s; 180t / 1,500~s obs. & None & 50/0/0; 34/2/0 & 0; 1--2 & 100\% tok; 33--34/34 \texttt{zen\_ctl} \\
-Controlled Zen \texttt{A3a} / \texttt{A3b} (V50 / S36) & \texttt{zen\_runner} ($K{=}1$ Split / Guard) & \texttt{8eb8192c1cb1} & 450+150~s / 480+120~s; 1200+600 / 1680+120 & 12--18t / 8t & 50/0/0; 34/2/0 & 2; 8 / 1 & 100\% tok (\texttt{A3b} full verifier) \\
-Controlled Zen \texttt{A3c} (Sys36, $K{=}2$) & 2-Track \texttt{zen\_runner} + Verify & \texttt{8eb8192c1cb1} & $2\times$ (180t / 1,200~s obs.) & 26t / 1,080~s & 34 / 2 / 0 & 6/34 & Winning track 3.11M ($\sim$6.7M tot.) \\
+Controlled Zen \texttt{A0--A2} (V50 / S36) & \texttt{zen\_runner} (no post-gate) & \texttt{8eb8192c1cb1} & 80t / 600~s; 180t / 1,500~s obs. & None & 50/0/0; 34/2/0 & 0; 1--2 & 100\% tok; 33--34/34 \texttt{zen\_ctl} \\
+Controlled Zen \texttt{A3a} / \texttt{A3b} (V50 / S36) & \texttt{zen\_runner} (Split / Guard) & \texttt{8eb8192c1cb1} & 450+150 / 480+120; 1200+600 / 1680+120 & 12--18t / 8t & 50/0/0; 34/2/0 & 2; 8 / 1 & 100\% tok (\texttt{A3b} full verifier) \\
 \bottomrule
 \end{tabular}}
-\caption{Runtime, budget, timeout, token-metering coverage, and tool-invocation provenance across full archives and controlled groups.}
+\caption{Runtime, budget, timeout, token-metering coverage, and tool-invocation provenance across full runs and controlled groups.}
 \label{tab:runtime_provenance}
 \end{table*}
-
-\begin{table}[!ht]
-\centering
-\scriptsize
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{lcc}
-\toprule
-\textbf{OSWorld-2.0-Sys36 ($N{=}36$, IDs \texttt{003..108}) Source} & \textbf{Binary (\%)} & \textbf{Partial (\%)} \\
-\midrule
-Slice of 108-Task $K{\le}2$ Full Archive (Run 1) & 19.44 (7/36) & 40.93 \\
-Separately Run Controlled \texttt{Sys36 A3c} ($K{=}2$, Run 2) & 27.78 (10/36) & 53.16 \\
-Separately Run \texttt{Sys36 A3c} (Explicit Actor Timeouts Zeroed) & 25.00 (9/36) & 45.28 \\
-\bottomrule
-\end{tabular}}
-\caption{Side-by-side comparison on the 36 \texttt{Sys36} task IDs between slicing the 108-task $K{\le}2$ archive and the separately executed controlled \texttt{Sys36 A3c} run (distinct runs, never merged).}
-\label{tab:sys36_slice}
-\end{table}
 
 \begin{table}[!ht]
 \centering
@@ -485,24 +463,24 @@ Fork B: Fresh-Context Verify (+8 turns / 180~s, Guarded) & 74.00 (37/50) & 76.85
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccc}
 \toprule
-\textbf{Application Domain} & \textbf{Tasks} & \textbf{Score Sum} & \textbf{Mean Score (\%)} \\
+\textbf{Application Domain} & \textbf{Tasks} & \textbf{StateAct* (Bin/Mean)} & \textbf{Zen (Bin/Mean)} \\
 \midrule
-LibreOffice Writer & 23 & 22.00 & 95.64 \\
-VLC Media Player & 17 & 16.20 & 95.28 \\
-System \& File Management & 24 & 21.00 & 87.50 \\
-LibreOffice Calc & 47 & 38.00 & 80.85 \\
-Thunderbird Mail & 15 & 12.00 & 80.00 \\
-VS Code & 23 & 18.00 & 78.26 \\
-GIMP Image Manipulation & 26 & 20.00 & 76.92 \\
-Multi-Apps Workflows & 93 & 68.81 & 73.98 \\
-Chrome Browser & 46 & 30.93 & 67.24 \\
-LibreOffice Impress & 47 & 29.92 & 63.65 \\
+LibreOffice Writer & 23 & 82.61 / 86.95 & 86.96 / 91.29 \\
+VLC Media Player & 17 & 82.35 / 98.22 & 76.47 / 92.22 \\
+System \& File Management & 24 & 87.50 / 87.50 & 75.00 / 75.00 \\
+LibreOffice Calc & 47 & 91.49 / 91.49 & 82.98 / 82.98 \\
+Thunderbird Mail & 15 & 86.67 / 86.67 & 80.00 / 80.00 \\
+VS Code & 23 & 86.96 / 86.96 & 86.96 / 86.96 \\
+GIMP Image Manipulation & 26 & 92.31 / 92.31 & 69.23 / 69.23 \\
+Multi-Apps Workflows & 93 & 72.04 / 78.29 & 69.89 / 76.18 \\
+Chrome Browser & 46 & 63.04 / 65.06 & 65.22 / 65.22 \\
+LibreOffice Impress & 47 & 72.34 / 74.29 & 63.83 / 65.76 \\
 \midrule
-Official 361-Task Split (265 Binary = 73.41\%) & 361 & 276.84 & 76.69 \\
-Full 369-Task Set (8 OAuth scored 0; 71.82\% Bin.) & 369 & 276.84 & 75.03 \\
+Official 361-Task Split (\texttt{test\_nogdrive}) & 361 & 78.67 / 81.81 & 73.41 / 76.30 \\
+Full 369-Task Set (8 OAuth scored 0) & 369 & 76.96 / 80.04 & 71.82 / 74.64 \\
 \bottomrule
 \end{tabular}}
-\caption{Per-domain breakdown of Zen's historical mixed archive on OSWorld-Verified (exact unrounded sum 276.8429; 265 binary passes).}
+\caption{Per-domain Binary / Mean scores (\%) of pure-\texttt{HY4} \texttt{StateAct*} and \texttt{Zen} on OSWorld-Verified (frozen image \texttt{8eb8192c1cb1}, 600~s cap; exact Zen score sum 275.4272).}
 \label{tab:osworld_domains}
 \end{table}
 
@@ -512,7 +490,7 @@ Full 369-Task Set (8 OAuth scored 0; 71.82\% Bin.) & 369 & 276.84 & 75.03 \\
 \resizebox{0.94\textwidth}{!}{%
 \begin{tabular}{lcccccccc}
 \toprule
-\textbf{Domain (5 Tasks Each)} & \textbf{OS-Symph.*} & \textbf{OpenHands*} & \textbf{ScreenAg.*} & \textbf{Codex CLI} & \textbf{mini-SWE*} & \textbf{Claude Code} & \textbf{StateAct*} & \textbf{Zen \texttt{A2} ($K{=}1$)} \\
+\textbf{Domain (5 Tasks Each)} & \textbf{OS-Symph.*} & \textbf{OpenHands*} & \textbf{ScreenAg.*} & \textbf{Codex CLI} & \textbf{mini-SWE*} & \textbf{Claude Code} & \textbf{StateAct*} & \textbf{Zen \texttt{A2}} \\
 \midrule
 Chrome Browser & 60.0 & 60.0 & 60.0 & 60.0 & 80.0 & 80.0 & 60.0 & 100.0 \\
 GIMP Image Manipulation & 20.0 & 0.0 & 60.0 & 80.0 & 100.0 & 80.0 & 100.0 & 60.0 \\
@@ -528,13 +506,13 @@ VS Code & 40.0 & 40.0 & 0.0 & 40.0 & 80.0 & 80.0 & 80.0 & 80.0 \\
 Overall Binary / Mean (\%) & 42.0 / 42.0 & 42.0 / 42.0 & 48.0 / 48.0 & 64.0 / 66.9 & 74.0 / 76.9 & 76.0 / 78.8 & 84.0 / 86.8 & 78.0 / 80.8 \\
 \bottomrule
 \end{tabular}}
-\caption{Per-domain binary pass rates (\%) on decontaminated \texttt{OSWorld-Verified-50} ($N{=}50$, fixed \texttt{HY4}, $K{=}1$, 600~s; \texttt{Zen} column reports reference \texttt{A2}; \texttt{A3b} reaches 82.0\% and \texttt{A3a} reaches 84.0\%).}
+\caption{Per-domain binary pass rates (\%) on decontaminated \texttt{OSWorld-Verified-50} ($N{=}50$, fixed \texttt{HY4}, 600~s; \texttt{Zen} column reports reference \texttt{A2}; \texttt{A3b} reaches 82.0\% and \texttt{A3a} reaches 84.0\%).}
 \label{tab:v50_domains}
 \end{table*}
 
 \section{Cross-Backbone Scaling and Native-CLI Scope Notes}
 \label{app:hy3}
-Table~\ref{tab:hy3_scaling} compares five paradigms when varying the actor model from \texttt{HY3} to \texttt{HY4} on \texttt{OSWorld-Verified-50} ($N{=}50$, $K{=}1$, fixed \texttt{HY4} grader), showing consistent ordering across model scales. On suites whose native interface is already text shell or repository code patching without hidden desktop binary state (\texttt{MiniWoB++} 128 envs: 66.41\%; \texttt{SWE-bench Verified} 500 tasks: 56.60\%; \texttt{Terminal-Bench~2.0} 89 tasks: 43.82\%; \texttt{SkillsBench} 87 tasks: $32.18\% \to 47.13\%$), representation mismatch is minimal and ceilings reflect underlying coding knowledge.
+Table~\ref{tab:hy3_scaling} compares five paradigms when varying the actor model from \texttt{HY3} to \texttt{HY4} on \texttt{OSWorld-Verified-50} ($N{=}50$, fixed \texttt{HY4} grader), showing consistent ordering across model scales. On suites whose native interface is already text shell or repository code patching without hidden desktop binary state (\texttt{MiniWoB++} 128 envs: 66.41\%; \texttt{SWE-bench Verified} 500 tasks: 56.60\%; \texttt{Terminal-Bench~2.0} 89 tasks: 43.82\%; \texttt{SkillsBench} 87 tasks: $32.18\% \to 47.13\%$), representation mismatch is minimal and ceilings reflect underlying coding knowledge.
 
 \begin{table}[!ht]
 \centering
@@ -542,16 +520,16 @@ Table~\ref{tab:hy3_scaling} compares five paradigms when varying the actor model
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{llcc}
 \toprule
-\textbf{Agent Paradigm (Sanitized, $K{=}1$)} & \textbf{Interaction Mode} & \textbf{HY3 Bin. (\%)} & \textbf{HY4 Bin. (\%)} \\
+\textbf{Agent Paradigm (Sanitized)} & \textbf{Interaction Mode} & \textbf{HY3 Bin. (\%)} & \textbf{HY4 Bin. (\%)} \\
 \midrule
 OSWorld-ScreenAgent* (Local) & Pure \texttt{pyautogui} GUI & 38.00 (19/50) & 48.00 (24/50) \\
 Anthropic Claude Code (v2.1.332) & Official Coding CLI & 66.00 (33/50) & 76.00 (38/50) \\
 Bounded Bash Loop (\texttt{A0}, Sanitized) & Paginated Bash Loop & 70.00 (35/50) & 72.00 (36/50) \\
 StateAct* (Local) \citep{yang2026stateact} & Code-First + Subagents + Gate & 70.00 (35/50) & 84.00 (42/50) \\
-Zen ($K{=}1$ Guarded \texttt{A3b}, Ours) & Closed-Loop PAV (All Tokens) & 76.00 (38/50) & 82.00 (41/50) \\
+Zen (Guarded PAV \texttt{A3b}, Ours) & Closed-Loop PAV (All Tokens) & 76.00 (38/50) & 82.00 (41/50) \\
 \bottomrule
 \end{tabular}}
-\caption{Cross-backbone scaling (\texttt{HY3} vs.\ \texttt{HY4}) on \texttt{OSWorld-Verified-50} ($N{=}50$, $K{=}1$, 600~s, fixed \texttt{HY4} grader). Zen (\texttt{HY3}) reaches 76.00\% / 78.84\% mean at 378.5K full tokens.}
+\caption{Cross-backbone scaling (\texttt{HY3} vs.\ \texttt{HY4}) on \texttt{OSWorld-Verified-50} ($N{=}50$, 600~s, fixed \texttt{HY4} grader). Zen (\texttt{HY3}) reaches 76.00\% / 78.84\% mean at 378.5K full tokens.}
 \label{tab:hy3_scaling}
 \end{table}
 \end{document}

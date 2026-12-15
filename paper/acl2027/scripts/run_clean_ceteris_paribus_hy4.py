@@ -1522,12 +1522,16 @@ def run_clean_zen_variant(arm: str, ctx: dict[str, Any], creds: dict[str, str], 
             # on 1800s multi-app workflows, preserve full rollout headroom and trigger repair only on watcher defects or timeout.
             if (timeout_s < 1800 or defects_before > 0 or bool(res.get("timed_out"))) and rem_s >= 75:
                 bak_tar = ctx["tmp_ep"] / "pre_verify_guard.tar"
-                subprocess.run(
-                    ["docker", "exec", "-u", "0", ctx["cname"], "tar", "-cf", "/tmp/_zen_guard.tar", "--ignore-failed-read", "/home/user", "/workspace"],
-                    capture_output=True, check=False, timeout=30,
-                )
-                subprocess.run(["docker", "cp", f"{ctx['cname']}:/tmp/_zen_guard.tar", str(bak_tar)], capture_output=True, check=False, timeout=30)
-                subprocess.run(["docker", "exec", "-u", "0", ctx["cname"], "rm", "-f", "/tmp/_zen_guard.tar"], capture_output=True, check=False, timeout=10)
+                try:
+                    subprocess.run(
+                        ["docker", "exec", "-u", "0", ctx["cname"], "tar", "-cf", "/tmp/_zen_guard.tar", "--ignore-failed-read", "/home/user", "/workspace"],
+                        capture_output=True, check=False, timeout=180,
+                    )
+                    subprocess.run(["docker", "cp", f"{ctx['cname']}:/tmp/_zen_guard.tar", str(bak_tar)], capture_output=True, check=False, timeout=180)
+                    subprocess.run(["docker", "exec", "-u", "0", ctx["cname"], "rm", "-f", "/tmp/_zen_guard.tar"], capture_output=True, check=False, timeout=30)
+                except subprocess.TimeoutExpired:
+                    subprocess.run(["docker", "exec", "-u", "0", ctx["cname"], "rm", "-f", "/tmp/_zen_guard.tar"], capture_output=True, check=False, timeout=30)
+                    bak_tar.unlink(missing_ok=True)
                 select_and_repair_best_candidate(
                     cands={"A": ctx},
                     verifier_creds=creds,
@@ -1538,9 +1542,12 @@ def run_clean_zen_variant(arm: str, ctx: dict[str, Any], creds: dict[str, str], 
                 )
                 w_after = run_pre_exit_watcher(ctx["cname"], default_workdir=ctx["default_workdir"])
                 if bak_tar.is_file() and _watcher_defect_score(w_after) > defects_before:
-                    subprocess.run(["docker", "cp", str(bak_tar), f"{ctx['cname']}:/tmp/_zen_guard.tar"], capture_output=True, check=False, timeout=30)
-                    subprocess.run(["docker", "exec", "-u", "0", ctx["cname"], "tar", "-xf", "/tmp/_zen_guard.tar", "-C", "/"], capture_output=True, check=False, timeout=30)
-                    subprocess.run(["docker", "exec", "-u", "0", ctx["cname"], "rm", "-f", "/tmp/_zen_guard.tar"], capture_output=True, check=False, timeout=10)
+                    try:
+                        subprocess.run(["docker", "cp", str(bak_tar), f"{ctx['cname']}:/tmp/_zen_guard.tar"], capture_output=True, check=False, timeout=180)
+                        subprocess.run(["docker", "exec", "-u", "0", ctx["cname"], "tar", "-xf", "/tmp/_zen_guard.tar", "-C", "/"], capture_output=True, check=False, timeout=180)
+                        subprocess.run(["docker", "exec", "-u", "0", ctx["cname"], "rm", "-f", "/tmp/_zen_guard.tar"], capture_output=True, check=False, timeout=30)
+                    except subprocess.TimeoutExpired:
+                        pass
                 bak_tar.unlink(missing_ok=True)
     finally:
         _EXTRA_USAGE_TLS.acc = None
@@ -1620,7 +1627,20 @@ def run_episode(
     ep_dir.mkdir(parents=True, exist_ok=True)
 
     # Full-denominator accounting: retain the 5 hardware-OpenGL/MuJoCo/WebGL real-time visual tasks
-    # (`V2_GUI_BOUND_TASKS`, unsupported in headless CPU Docker containers without GPU OpenGL) scored as 0.0 across all arms.
+    # (`V2_GUI_BOUND_TASKS`, unsupported in headless CPU Docker containers without GPU OpenGL) scored as 0.0 across all arms,
+    # as well as the 8 private Google Drive OAuth tasks in OSWorld 1.0 (`test_all` 369 vs. OSWorld-Verified `test_nogdrive` 361).
+    if bmark == "osworld" and catalog["tasks"].get(tid, {}).get("blocker_status"):
+        t_info = catalog["tasks"][tid]
+        rec = {
+            "suite": suite_name, "benchmark": bmark, "task_id": tid, "domain": t_info.get("domain", "multi_apps"),
+            "agent": out_arm, "model": model_name, "status": str(t_info["blocker_status"]),
+            "blocker_reason": str(t_info.get("blocker_reason") or "External Google OAuth required"),
+            "final_score": 0.0, "passed": False, "wall_time_s": 0.0, "total_tokens": 0,
+            "recorded_at_utc": utc_now(),
+        }
+        rec_file.write_text(json.dumps(rec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return rec
+
     if bmark == "osworld_v2" and tid in V2_GUI_BOUND_TASKS:
         rec = {
             "suite": suite_name, "benchmark": bmark, "task_id": tid, "domain": "osworld_v2",
@@ -1759,7 +1779,10 @@ def run_episode(
             passed = abs(final_score - 1.0) < 1e-9
             judge_msg = str(jres.get("judge_error") or "")
         else:
-            jres = judge_osworld_task(catalog["tasks"][tid], ctx["cname"], ar, ctx["tmp_ep"], image_id, judge_creds)
+            try:
+                jres = judge_osworld_task(catalog["tasks"][tid], ctx["cname"], ar, ctx["tmp_ep"], image_id, judge_creds)
+            except subprocess.TimeoutExpired as j_exc:
+                jres = {"score": 0.0, "passed": False, "message": f"postconfig_timeout: {j_exc}"}
             final_score = float(jres["score"])
             passed = bool(jres["passed"])
             judge_msg = str(jres.get("message") or "")
@@ -1819,7 +1842,7 @@ def run_episode(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", required=True, choices=["osworld_v50", "osworld_v2_sys36", "osworld_v2_all"])
+    parser.add_argument("--suite", required=True, choices=["osworld_v50", "osworld_all369", "osworld_v2_sys36", "osworld_v2_all"])
     parser.add_argument("--agents", nargs="+", required=True, choices=ALL_ARMS)
     parser.add_argument("--task-ids", nargs="*", default=None)
     parser.add_argument("--workers", type=int, default=4)
@@ -1838,6 +1861,10 @@ def main() -> int:
         bmark = "osworld"
         catalog = load_osworld_369_catalog()
         all_tids = load_osworld_v50(catalog)
+    elif args.suite == "osworld_all369":
+        bmark = "osworld"
+        catalog = load_osworld_369_catalog()
+        all_tids = list(catalog["order"])
     elif args.suite == "osworld_v2_sys36":
         bmark = "osworld_v2"
         all_tids = list(OSWORLD_V2_SYS36)

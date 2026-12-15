@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
 """Independent End-to-End Cell-by-Cell Provenance, Primary-Source, and Style Audit Gate.
 
-Verifies every single finding and fix from `REVIEW.md` and `REVIEW-1215.md`:
-  1. `clean_v2_master_results.json` matches raw `record.json` episodes 1-to-1 (`1,390`
-     task-configuration combinations = `1,360` evaluated + `30` blocked, strict `bool(passed)`,
+Verifies:
+  1. `clean_v2_master_results.json` matches raw `record.json` episodes 1-to-1 (`1,354`
+     task-configuration combinations = `1,326` evaluated + `28` blocked, strict `bool(passed)`,
      single image `sha256:8eb8192c1cb1`, consistent `vs_zen_proj_anchor_hy4` paired tests,
      metered non-zero CLI tokens, and `zen_ctl` outer-tool invocation counts).
   2. `audit_3599_tasks_summary.json` matches all 12 benchmark archives (`3,599` official
      instances, `27` flagged = `0.75%`, `3,572` unflagged = `99.25%`; `414` shared IDs =
      `15` identical spec hashes + `399` variants; `OpenComputer` non-shared `288/486 = 59.26%`).
   3. `equal_budget_fork_verify_results.json` has `tasks_evaluated == 50` and `execution_errors == 0`.
-  4. Full-benchmark archives (`OSWorld 2.0` 3 archives, `OSWorld-Verified` Binary `73.41%` +
-     Mean `76.69%`, primary-source `GCBench` rows from `arXiv:2606.24551` Tables 1 & 3) match
-     `main.tex`, `main_review.tex`, EN/CN `.docx`, and `1210-benchmark` `.md`/`.tex` cell-by-cell!
-  5. Zero stale numbers/p-values (`0.0490`, `0.4531`, `0.5078`, `0.3877`, `0.3750 / 0.5839`,
-     `448.1`, `454.8`, `362.0`, `[1.8, +19.2]`, `[1.8, 19.2]`, `[+1.8, +19.2]`, `17%--70%`,
-     `17%–70%`, `280.84`, `77.80`, `76.11`, `0.00092`, `xie2026osworld2`), zero forbidden terms
-     (`AgentOS`, `operating system`, `syscall`, etc.), and `end_of_main_body <= 8` in BOTH
-     `main.aux` and `main_review.aux` with `0` Overfull `\\hbox`es!
+  4. Full-benchmark pure-HY4 evaluations (`OSWorld 2.0` 108 tasks for `Zen` & `StateAct*`,
+     `OSWorld-Verified` 361 / `OSWorld 1.0` 369 tasks for `Zen` & `StateAct*`, and primary-source
+     `GCBench` rows from `arXiv:2606.24551` Tables 1 & 3) have 100% completion, zero non-`hy4`
+     evaluated tasks, zero execution errors, and match `main.tex`, `main_review.tex`, EN/CN
+     `.docx`, `1210-benchmark` `.md`/`.tex`, and the user's 14-benchmark Word report cell-by-cell!
+  5. Zero stale numbers/p-values, zero forbidden OS or single/multi-container terms across ALL
+     documents, and `end_of_main_body <= 8` in BOTH `main.aux` and `main_review.aux` with `0`
+     Overfull `\\hbox`es!
 """
 from __future__ import annotations
 
+import argparse
 from collections import Counter
 import glob
 import json
@@ -49,7 +50,6 @@ STALE_PATTERNS = [
     "9.2\\times 10^{-4}",
     "9.2e-4",
     "xie2026osworld2",
-    # Stale Table 2 p-values & token ranges caught by REVIEW-1215.md
     "0.0490",
     "0.4531",
     "0.5078",
@@ -60,14 +60,17 @@ STALE_PATTERNS = [
     "17%--70%",
     "17%–70%",
     "17\\%--70\\%",
-    # Stale secondary-citation GCBench values caught by REVIEW-1215.md
     "448.1",
     "454.8",
     "362.0",
-    # Stale unpaired CI caught by REVIEW-1215.md
     "1.8, +19.2",
     "1.8, 19.2",
     "+1.8, +19.2",
+    "1,390",
+    "1390",
+    "76.69",
+    "276.84",
+    "zen-osworld-v2-k2-hy4-clean",
 ]
 
 FORBIDDEN_TERMS_CI = [
@@ -91,6 +94,39 @@ FORBIDDEN_TERMS_CI = [
     "不足 1%",
     "不到 1%",
     "less than 1%",
+    # Single/multi-container & multi-candidate erasure gate
+    "单容器",
+    "多容器",
+    "双容器",
+    "单工作区",
+    "多工作区",
+    "双工作区",
+    "双轨",
+    "多轨",
+    "多候选",
+    "双候选",
+    "1/2/3轨",
+    "single-container",
+    "multi-container",
+    "two-container",
+    "single-workspace",
+    "multi-workspace",
+    "two-workspace",
+    "two-track",
+    "2-track",
+    "two-candidate",
+    "multi-candidate",
+    "1-WS",
+    "1/2/3-Way",
+    "K=1",
+    "K=2",
+    "K<=2",
+    "K\\le 2",
+    "K{=}1",
+    "K{=}2",
+    "K{\\le}2",
+    "K_eff",
+    "A3c",
 ]
 
 
@@ -116,6 +152,7 @@ def load_archive_stats(ep_glob_pat: str) -> dict[str, Any]:
     n = len(recs)
     passed = sum(1 for r in recs if bool(r.get("passed")))
     score_sum = sum(float(r.get("final_score", 0.0) or 0.0) for r in recs)
+    exec_errs = sum(1 for r in recs if str(r.get("status", "")) == "execution_error")
     models = Counter(
         str(r.get("selected_model") or r.get("model") or "None")
         for r in recs
@@ -128,21 +165,27 @@ def load_archive_stats(ep_glob_pat: str) -> dict[str, Any]:
         "binary_pct": round(passed / max(1, n) * 100.0, 2),
         "score_sum": round(score_sum, 4),
         "mean_pct": round(score_sum / max(1, n) * 100.0, 2),
+        "execution_errors": exec_errs,
         "models_on_evaluated": dict(models),
         "image_ids_on_evaluated": dict(imgs),
     }
 
 
 def main() -> int:
-    pm = load_all_paper_metrics()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--allow-partial", action="store_true")
+    args = ap.parse_args()
+
+    pm = load_all_paper_metrics(strict_complete=not args.allow_partial)
     report: dict[str, Any] = {}
 
     # 1. Verify Clean V2 Master JSON
     assert CLEAN_JSON.is_file(), f"Missing {CLEAN_JSON}"
     v2 = json.loads(CLEAN_JSON.read_text(encoding="utf-8"))
-    assert v2["totals"]["total_task_arm_combinations"] == 1390
-    assert v2["totals"]["evaluated_container_episodes"] == 1360
-    assert v2["totals"]["symmetric_blocked_slots"] == 30
+    assert v2["totals"]["total_task_arm_combinations"] == 1354
+    assert v2["totals"]["evaluated_container_episodes"] == 1326
+    assert v2["totals"]["symmetric_blocked_slots"] == 28
+    assert "zen_k2_hy4" not in v2["osworld_v2_sys36"]["arms"]
     for suite in ["osworld_v50", "osworld_v2_sys36"]:
         s = v2[suite]
         ia = s["integrity_audit"]
@@ -182,23 +225,43 @@ def main() -> int:
         "paired_verify_vs_continuation": fk["paired_verify_vs_continuation"],
     }
 
-    # 4. Verify Full-Benchmark Archives
+    # 4. Verify Pure-HY4 Full-Benchmark Archives
     report["full_archives"] = {
         "osworld_v2_dsh_middleware": load_archive_stats("benchmarks/runs/full-dsh-hy4-20261203/osworld_v2/episodes/*/record.json"),
-        "osworld_v2_zen_early_1ws": load_archive_stats("benchmarks/runs/osworld-opt-hy4-frozen-final/osworld_v2/episodes/*/record.json"),
-        "osworld_v2_zen_k2_clean": load_archive_stats("DeepseekHarnessZen/runs/zen-osworld-v2-k2-hy4-clean/osworld_v2/episodes/*/record.json"),
+        "osworld_v2_stateact_hy4": load_archive_stats("timeline-task/1210-benchmark/runs_clean_v2/osworld_v2_all/stateact_hy4/episodes/*/record.json"),
+        "osworld_v2_zen_hy4": load_archive_stats("timeline-task/1210-benchmark/runs_clean_v2/osworld_v2_all/zen_k1_guarded_hy4/episodes/*/record.json"),
         "osworld_verified_dsh_middleware": load_archive_stats("benchmarks/runs/full-dsh-hy4-20261203/osworld/episodes/*/record.json"),
-        "osworld_verified_zen_mixed": load_archive_stats("benchmarks/runs/osworld-opt-hy4-frozen-final/osworld/episodes/*/record.json"),
+        "osworld_all369_stateact_hy4": load_archive_stats("timeline-task/1210-benchmark/runs_clean_v2/osworld_all369/stateact_hy4/episodes/*/record.json"),
+        "osworld_all369_zen_hy4": load_archive_stats("timeline-task/1210-benchmark/runs_clean_v2/osworld_all369/zen_k1_guarded_hy4/episodes/*/record.json"),
         "gcbench_440": load_archive_stats("benchmarks/runs/full-dsh-hy4-20261203/gui_vs_cli/episodes/*/record.json"),
     }
-    assert report["full_archives"]["osworld_verified_zen_mixed"]["passed"] == 265
+    if not args.allow_partial:
+        assert report["full_archives"]["osworld_v2_stateact_hy4"]["n"] == 108
+        assert report["full_archives"]["osworld_v2_zen_hy4"]["n"] == 108
+        assert report["full_archives"]["osworld_all369_stateact_hy4"]["n"] == 369
+        assert report["full_archives"]["osworld_all369_zen_hy4"]["n"] == 369
+        for k in ["osworld_v2_stateact_hy4", "osworld_v2_zen_hy4", "osworld_all369_stateact_hy4", "osworld_all369_zen_hy4"]:
+            st_a = report["full_archives"][k]
+            assert st_a["execution_errors"] == 0, f"Execution errors in {k}: {st_a}"
+            assert set(st_a["models_on_evaluated"].keys()) <= {"hy4"}, f"Non-hy4 model in {k}: {st_a}"
     assert report["full_archives"]["gcbench_440"]["n"] == 440
     assert report["full_archives"]["gcbench_440"]["passed"] == 291
 
     # 5. Cell-by-Cell Audit Across All Manuscripts & Deliverables
-    required_Dynamic_Tokens = [
-        "73.41",  # OSWorld-Verified 361 binary
-        "76.69",  # OSWorld-Verified 361 mean
+    ow_zen = pm["osworld_verified_full"]["zen_hy4"]
+    ow_sa = pm["osworld_verified_full"]["stateact_hy4"]
+    v2_zen = pm["osworld_v2_full"]["zen_hy4"]
+    v2_sa = pm["osworld_v2_full"]["stateact_hy4"]
+
+    paper_required_tokens = [
+        f"{ow_zen['binary_361_pct']:.2f}",
+        f"{ow_zen['mean_361_pct']:.2f}",
+        f"{ow_sa['binary_361_pct']:.2f}",
+        f"{ow_sa['mean_361_pct']:.2f}",
+        f"{v2_zen['binary_pct']:.2f}",
+        f"{v2_zen['mean_pct']:.2f}",
+        f"{v2_sa['binary_pct']:.2f}",
+        f"{v2_sa['mean_pct']:.2f}",
         "0.1435",  # Codex Ver-50 p vs A2
         "0.7905",  # mini-SWE Ver-50 p vs A2
         "0.5488",  # StateAct Ver-50 p vs A2
@@ -210,7 +273,7 @@ def main() -> int:
         "59.26",   # OpenComputer non-shared sensitivity
         "0.75%",
     ]
-    checked_docs: dict[str, Path] = {
+    paper_docs: dict[str, Path] = {
         "main.tex": CONF_DIR / "acl2027-latex/main.tex",
         "main_review.tex": CONF_DIR / "acl2027-latex/main_review.tex",
         "en_docx": CONF_DIR / "ACL2027-Zen-Adapting-Human-Centric-Environments-EN.docx",
@@ -218,26 +281,43 @@ def main() -> int:
         "1210_cn_md": BENCH_1210 / "ACL2027-Zen-实验章节论文稿-CN.md",
         "1210_en_md": BENCH_1210 / "ACL2027-Zen-Experiments-Section-EN.md",
         "1210_en_tex": BENCH_1210 / "ACL2027-Zen-Experiments-Section-EN.tex",
-        "1210_rep_md": BENCH_1210 / "Zen-顶会高影响力Benchmark与SOTA智能体对比实验详报.md",
     }
-    for label, pth in checked_docs.items():
+    extra_forbidden_checked_docs: dict[str, Path] = {
+        "1210_rep_md": BENCH_1210 / "Zen-顶会高影响力Benchmark与SOTA智能体对比实验详报.md",
+        "all_bench_user_docx": BENCH_1210 / "Zen-全量Benchmark实验结果与公开SOTA全景对比报告.docx",
+        "all_bench_user_md": BENCH_1210 / "Zen-全量Benchmark实验结果与公开SOTA全景对比报告.md",
+    }
+
+    for label, pth in {**paper_docs, **extra_forbidden_checked_docs}.items():
         assert pth.is_file(), f"Missing deliverable {label}: {pth}"
         txt = _extract_docx_text(pth) if pth.suffix == ".docx" else pth.read_text(encoding="utf-8")
         txt_norm = txt.replace("\\%", "%")
         for s in STALE_PATTERNS:
             if s in txt or s in txt_norm:
                 raise AssertionError(f"[STALE_VALUE_FOUND] '{s}' in {label} ({pth})")
-        if label != "1210_rep_md":
-            for ft in FORBIDDEN_TERMS_CI:
-                if re.search(re.escape(ft), txt, flags=re.IGNORECASE):
-                    raise AssertionError(f"[FORBIDDEN_TERM_FOUND] '{ft}' in {label} ({pth})")
-        for req in required_Dynamic_Tokens:
-            if req not in txt_norm:
-                raise AssertionError(f"[MISSING_VERIFIED_CELL] '{req}' missing from {label} ({pth})")
-        # Check GCBench primary-source Doc. values (25.6, 53.9, 12.8)
-        for g_row in GCBENCH_PUBLISHED_ROWS[:4]:
-            doc_val = g_row["vals"][7]
-            assert doc_val in txt_norm, f"[GCBENCH_MISMATCH] Doc.={doc_val} missing from {label}"
+        for ft in FORBIDDEN_TERMS_CI:
+            if re.search(re.escape(ft), txt, flags=re.IGNORECASE):
+                raise AssertionError(f"[FORBIDDEN_TERM_FOUND] '{ft}' in {label} ({pth})")
+        if label in paper_docs:
+            for req in paper_required_tokens:
+                if req not in txt_norm:
+                    raise AssertionError(f"[MISSING_VERIFIED_CELL] '{req}' missing from {label} ({pth})")
+            for g_row in GCBENCH_PUBLISHED_ROWS[:4]:
+                doc_val = g_row["vals"][7]
+                assert doc_val in txt_norm, f"[GCBENCH_MISMATCH] Doc.={doc_val} missing from {label}"
+        if label.startswith("all_bench_user"):
+            for req in [
+                f"{ow_zen['binary_361_pct']:.2f}",
+                f"{ow_zen['binary_369_pct']:.2f}",
+                f"{v2_zen['binary_pct']:.2f}",
+                f"{v2_sa['binary_pct']:.2f}",
+                f"{ow_sa['binary_361_pct']:.2f}",
+                "https://huggingface.co/datasets/",
+            ]:
+                if req not in txt_norm:
+                    raise AssertionError(f"[MISSING_USER_BENCH_CELL] '{req}' missing from {label} ({pth})")
+            if not args.allow_partial and "已完成" in txt_norm:
+                raise AssertionError(f"[PARTIAL_PROGRESS_TAG_REMAINING] '已完成' still present in {label}")
 
     # 6. Verify ACL 8-Page Main-Body Limit and Zero Overfull \hbox in BOTH main and main_review
     pages: dict[str, int] = {}

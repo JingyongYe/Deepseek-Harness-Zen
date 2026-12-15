@@ -4,15 +4,15 @@
 Computes and binds every number in Table 2, Table 5, Figure 4, and Appendix Tables 9–11:
   1. Strict `bool(record["passed"])` binary completion (never `>= 0.999` float rounding) and
      partial-credit mean score across `osworld_v50` (N=50) and `osworld_v2_sys36` (N=36).
-  2. Exact task-arm accounting: 1,390 total task-arm combinations = 1,360 evaluated container
-     runs (850 on `Ver-50` + 510 on `Sys36`) + 30 symmetric CPU/OpenGL-blocked slots (`033, 048`
-     across 15 `Sys36` arms).
+  2. Exact task-arm accounting: 1,354 total task-arm combinations = 1,326 evaluated container
+     runs (850 on `Ver-50` + 476 on `Sys36`) + 28 symmetric CPU/OpenGL-blocked slots (`033, 048`
+     across 14 `Sys36` arms).
   3. Token metering coverage (`metered_token_episodes / evaluated_episodes`, separating missing
      CLI telemetry events `total_tokens == 0` on `Codex CLI` / `Claude Code` from metered means),
      `zen_ctl` invocation coverage on outer-tool arms, `config_sha256` receipt coverage, and
      observed wall-clock bounds.
   4. Paired tests against fixed reference arms (`zen_proj_anchor_hy4` [A2], `raw_shell_hy4` [A0],
-     `zen_proj_only_hy4` [A1], `zen_k1_hy4` [A3a], `zen_k1_guarded_hy4` [A3b], `zen_k2_hy4` [A3c]),
+     `zen_proj_only_hy4` [A1], `zen_k1_hy4` [A3a], `zen_k1_guarded_hy4` [A3b]),
      with step-down Holm-Bonferroni adjustments strictly bound to identical reference arms and
      endpoint metrics across both suites (`external7_vs_A2`, `all8_vs_A2`, `zen_variants_vs_A0`).
 """
@@ -132,6 +132,8 @@ def load_suite_records(suite: str) -> tuple[dict[str, dict[str, dict[str, Any]]]
         return out, {}
 
     for arm in sorted(os.listdir(sp)):
+        if arm == "zen_k2_hy4":
+            continue
         ep_glob = sorted(glob.glob(str(sp / arm / "episodes/*/record.json")))
         if not ep_glob:
             continue
@@ -303,8 +305,6 @@ def summarize_suite(
         token_scope = "full_actor_plus_verifier"
         if arm == "zen_k1_hy4" and avg_vtok == 0:
             token_scope = "actor_plus_auditor_rollout_only_missing_separate_verifier_counter"
-        elif arm == "zen_k2_hy4" and not any("all_candidates_total_tokens" in recs[t] for t in tids):
-            token_scope = "selected_winning_track_only_k2"
         elif zero_tok_ev > 0:
             token_scope = f"cli_telemetry_partial_{len(metered_tids)}_of_{n_ev}_evaluated"
 
@@ -370,7 +370,6 @@ def summarize_suite(
         "zen_proj_anchor_hy4",
         "zen_k1_hy4",
         "zen_k1_guarded_hy4",
-        "zen_k2_hy4",
     ]
 
     # Bind Holm families identically across BOTH suites to `zen_proj_anchor_hy4` (A2) and `raw_shell_hy4` (A0)
@@ -404,7 +403,6 @@ def main() -> int:
     ref_list_s36 = [
         "zen_proj_anchor_hy4",
         "zen_proj_only_hy4",
-        "zen_k2_hy4",
         "zen_k1_guarded_hy4",
         "zen_k1_hy4",
         "raw_shell_hy4",

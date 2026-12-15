@@ -3,14 +3,13 @@
 
 Evaluates the frozen `Deepseek-Harness-Zen v1.0.0` runtime (zero modifications to the
 `DeepseekHarnessZen` repository) on a deterministic 16-task stratified diagnostic suite
-(`OSWorld-2.0-Diag16`, 4 tasks x 4 workflow strata) across 6 controlled single-container
-(`K=1`) conditions:
-  - `raw_hy4`         : Unadapted bash-only shell agent (HY4, K=1)
+(`OSWorld-2.0-Diag16`, 4 tasks x 4 workflow strata) across 6 controlled conditions:
+  - `raw_hy4`         : Unadapted bash-only shell agent (HY4)
   - `proj_only_hy4`   : + Stage 1 Symbolic State Projection (`zen_ctl` + `view_image --grid`, no Anchor, no Verify)
-  - `proj_anchor_hy4` : + Stage 2 Horizon Anchoring (Phase-0 Recon + `pin_fact`/`update_plan` + Dual-Axis Commit, no Verify)
-  - `full_k1_hy4`     : + Stage 3 Judge-Blind Verification (Tier-1 Invariant Watcher + Tier-2 Fresh-Context Auditor, HY4-only, K=1)
-  - `raw_hy3`         : Unadapted bash-only shell agent on second backbone (HY3, K=1)
-  - `full_k1_hy3`     : Full PAV Single-Container Zen on second backbone (HY3-only, K=1)
+  - `proj_anchor_hy4` : + Stage 2 Horizon Anchoring (Initial Workspace Scan + `pin_fact`/`update_plan`, no Verify)
+  - `full_k1_hy4`     : + Stage 3 Judge-Blind Verification (Invariant Watcher + Fresh-Context Auditor, HY4-only)
+  - `raw_hy3`         : Unadapted bash-only shell agent on second backbone (HY3)
+  - `full_k1_hy3`     : Full PAV Zen on second backbone (HY3-only)
 """
 from __future__ import annotations
 

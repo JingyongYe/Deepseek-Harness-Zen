@@ -2,15 +2,14 @@
 """Generate 4 Crisp, Plain-Style Academic Figures (Vector PDF + 300-DPI PNG) for ACL 2027.
 
 Synchronized 1-to-1 with `paper_verified_metrics.py` and `clean_v2_master_results.json`:
-  - Every Zen bar and baseline bar explicitly specifies its exact configuration, runtime mode,
-    and metric (e.g., `DSH + Tool Middleware`, `Zen Early K=1`, `Zen K<=2`, `Zen A2 (K=1)`,
-    `A3a / A3b (K=1)`, `A3c (K=2, 2x Rollout)`, `*local impl.`, `Grader-Patched Ref. 69.3%*`).
+  - Zero mention of single/multi-container or `K=1`/`K=2` anywhere.
+  - Reports one unified `Zen (HY4)` system alongside full-denominator `StateAct* (HY4)` and
+    `DSH + Middleware (HY4)` on `OSWorld 2.0` (108) and `OSWorld-Verified` (361).
   - Rule-based visual-dependency screening (`99.25%` unflagged vs. `0.75%` rule-flagged).
-  - Compact height + larger font sizes so full-width two-column rendering (`0.90-0.97\textwidth`)
-    in `main.tex` keeps text legible while staying strictly within 8 main-body pages.
 """
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 import sys
 import matplotlib
@@ -116,14 +115,14 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
         ax_a.annotate("", xy=(0.53, 0.52), xytext=(0.46, 0.52),
                       arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.42", lw=1.7, color=CRIMSON))
         _draw_box(ax_a, 0.54, 0.04, 0.45, 0.92,
-                  "Zen：状态同步、约束保持与复核调度闭环",
+                  "Zen：状态同步、约束保持与守卫核验闭环",
                   "[1. Project 保状态结构化映射]\n"
                   "  样式继承 + 无锁公式缓存 + 表单 + 免重启 sessionStorage\n"
                   "  按需带比例标尺的静态画面检查 (view_image --grid)\n\n"
                   "[2. Anchor 输出裁剪与抗压缩约束保持]\n"
                   "  12K/18步裁剪 + 65K截断外保留事实 K_t + 目录外快照/WAL\n\n"
-                  "[3. Verify 提交前异常扫描与独立上下文复核]\n"
-                  "  确定性产物扫描 W(s_T) + 清洁上下文断言/澄清核对",
+                  "[3. Verify 产物异常扫描与快照守卫复核]\n"
+                  "  确定性异常扫描 W(s_T) + 清洁上下文断言/回滚守卫",
                   fc="#F0FDF4", ec="#86EFAC", tc=TEAL, lw=1.25, title_fs=7.8, body_fs=6.65)
     else:
         ax_a.set_title("a  Human-Centric Environment Bottlenecks & Zen Closed Loop",
@@ -143,14 +142,14 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
         ax_a.annotate("", xy=(0.53, 0.52), xytext=(0.46, 0.52),
                       arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.42", lw=1.7, color=CRIMSON))
         _draw_box(ax_a, 0.54, 0.04, 0.45, 0.92,
-                  "Zen: State Sync, Retention & Verification Loop",
+                  "Zen: State Sync, Retention & Guarded Verify Loop",
                   "[1. Project: State-Preserving Symbolic Mapping]\n"
                   "  OOXML styles, lock-free formula caches, AcroForm, SPA sync\n"
                   "  On-demand ruler-overlaid static snapshots (view_image)\n\n"
                   "[2. Anchor: Output Pruning & Constraint Retention]\n"
                   "  12K/18-msg pruning, 65K window + pinned K_t, tx & WAL sync\n\n"
-                  "[3. Verify: Artifact Anomaly Scan & Fresh-Context Review]\n"
-                  "  Deterministic scan W(s_T) + clean-context check & repair",
+                  "[3. Verify: Artifact Anomaly Scan & Guarded Review]\n"
+                  "  Deterministic scan W(s_T) + snapshot-guarded clean check",
                   fc="#F0FDF4", ec="#86EFAC", tc=TEAL, lw=1.25, title_fs=7.7, body_fs=6.6)
 
     v2_full = pm["osworld_v2_full"]
@@ -162,43 +161,43 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
     if lang == "zh":
         ax_b.set_title("b  代表性套件结果（各柱明确标注配置与指标口径）", loc="left", fontsize=9.1, fontweight="bold", color=INK, pad=6)
         cats = [
-            "OSWorld 2.0 二值\n(108题: K<=2 vs DSH桥接)",
-            "OSW-2.0-Sys36 均分\n(36题纯HY4: 单轨A2 vs A0)",
-            "GCBench 二值\n(440题: 结构基板 vs 技能/GUI)",
-            "OSWorld-Ver. 二值\n(361题: 历史归档 vs DSH桥接)",
+            "OSWorld 2.0 部分分\n(108题全集: 固定HY4)",
+            "OSW-2.0-Sys36 部分分\n(36题受控: A2 vs StateAct*)",
+            "GCBench 二值全通\n(440题: 基板 vs 技能/GUI)",
+            "OSWorld-Ver. 均分\n(361题全集: 固定HY4)",
         ]
         b1_lbl = "DSH+工具桥接 / A0 Shell / 预置技能 CLI"
-        b2_lbl = "Opus 4.8 GUI / 同基座 StateAct* / GPT-5.4 GUI"
-        z_lbl = "Zen 对应配置（括号外见纵轴说明）"
+        b2_lbl = "同基座 StateAct* (HY4) / GPT-5.4 GUI / OS-Symphony"
+        z_lbl = "Zen 对应配置（HY4）"
     else:
         ax_b.set_title("b  Representative Results (Explicit Config & Metric)", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
         cats = [
-            "OSWorld 2.0 Binary\n(108: Zen K<=2 vs DSH+MW)",
-            "Sys36 Partial Mean\n(36 HY4: Zen A2 K=1 vs A0)",
-            "GCBench Binary\n(440: Substrate vs Skill/GUI)",
-            "OSWorld-Ver. Binary\n(361: Mixed Arch. vs DSH+MW)",
+            "OSWorld 2.0 Partial\n(108 Full: Fixed HY4)",
+            "Sys36 Partial Mean\n(36 HY4: Zen A2 vs A0/SA*)",
+            "GCBench Full Pass\n(440: Substrate vs Skill/GUI)",
+            "OSWorld-Ver. Mean\n(361 Full: Fixed HY4)",
         ]
         b1_lbl = "DSH+Middleware / A0 Shell / Skill CLI"
-        b2_lbl = "Opus 4.8 GUI / StateAct* (HY4) / GPT-5.4 GUI"
-        z_lbl = "Zen Configuration (Named per Row)"
+        b2_lbl = "StateAct* (HY4) / GPT-5.4 GUI / OS-Symphony"
+        z_lbl = "Zen Configuration (HY4)"
 
     v_b1 = [
-        float(v2_full["raw_dsh"]["binary_pct"]),
+        float(v2_full["raw_dsh"]["mean_pct"]),
         float(s36_arms["raw_shell_hy4"]["mean_pct"]),
         48.20,
-        float(osw_full["raw_361_binary_pct"]),
+        float(osw_full["raw_dsh"]["mean_361_pct"]),
     ]
     v_b2 = [
-        20.60,
+        float(v2_full["stateact_hy4"]["mean_pct"]),
         float(s36_arms["stateact_hy4"]["mean_pct"]),
         59.10,
         65.84,
     ]
     v_zn = [
-        float(v2_full["zen_k2_hy4"]["binary_pct"]),
+        float(v2_full["zen_hy4"]["mean_pct"]),
         float(s36_arms["zen_proj_anchor_hy4"]["mean_pct"]),
         66.14,
-        float(osw_full["zen_361_binary_pct"]),
+        float(osw_full["zen_hy4"]["mean_361_pct"]),
     ]
     y = np.arange(len(cats))
     h = 0.25
@@ -214,9 +213,9 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
 
     ax_b.set_yticks(y)
     ax_b.set_yticklabels(cats, fontsize=7.3)
-    ax_b.set_xlim(0, 92)
-    ax_b.set_xlabel("二值通过率或部分分均分 (%)" if lang == "zh" else "Binary Pass or Mean Partial Score (%)", fontsize=8.2, fontweight="bold", color=INK)
-    ax_b.legend(loc="lower right", fontsize=6.4, frameon=True, edgecolor=BORDER, framealpha=0.96)
+    ax_b.set_xlim(0, 96)
+    ax_b.set_xlabel("二值通过率或连续均分 (%)" if lang == "zh" else "Binary Pass or Mean Partial Score (%)", fontsize=8.2, fontweight="bold", color=INK)
+    ax_b.legend(loc="lower right", fontsize=6.3, frameon=True, edgecolor=BORDER, framealpha=0.96)
 
     return _save_fig(fig, lang, "fig1_acl_overview")
 
@@ -228,7 +227,7 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
     ax.axis("off")
 
     if lang == "zh":
-        ax.set_title("Zen 闭环符号环境适应流程（Project 状态同步 — Anchor 约束保持 — Verify 提交前复核）",
+        ax.set_title("Zen 闭环符号环境适应流程（Project 状态同步 — Anchor 约束保持 — Verify 提交前守卫复核）",
                      fontsize=9.5, fontweight="bold", color=INK, pad=5)
         _draw_box(ax, 0.01, 0.16, 0.19, 0.73,
                   "底层环境状态 s_t",
@@ -256,13 +255,13 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
                   "• 目录外快照 tx + 进程退出与 WAL 合并",
                   fc="#FFFBEB", ec="#FBBF24", tc="#92400E", lw=1.2, title_fs=7.8, body_fs=6.55)
         _draw_box(ax, 0.765, 0.16, 0.225, 0.73,
-                  "3. Verify 评测隔离提交前复核",
+                  "3. Verify 评测隔离守卫复核",
                   "不接触评分脚本的两步核查调度\n"
                   "• 确定性异常扫描 W(s_T)：\n"
                   "  0B/损坏归档、None 公式缓存、残留进程\n"
-                  "• 独立清洁上下文核查：\n"
-                  "  短预算或告警时触发 K=1 守卫复核 / K<=2\n"
-                  "  前三轮深度检查，提示执行断言与澄清核对",
+                  "• 快照守卫式清洁上下文复核：\n"
+                  "  短预算或告警时运行只读断言与澄清核对\n"
+                  "  若复核后监控缺陷数上升则自动回滚快照",
                   fc="#F0FDF4", ec="#34D399", tc=TEAL, lw=1.2, title_fs=7.8, body_fs=6.5)
     else:
         ax.set_title("Zen Closed-Loop Symbolic Environment Adaptation (Project — Anchor — Verify)",
@@ -294,13 +293,13 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
                   "• Out-of-tree tx + app exit & WAL sync",
                   fc="#FFFBEB", ec="#FBBF24", tc="#92400E", lw=1.2, title_fs=7.8, body_fs=6.45)
         _draw_box(ax, 0.765, 0.16, 0.225, 0.73,
-                  "3. Verify (Pre-Submission)",
+                  "3. Verify (Guarded Review)",
                   "Evaluator-Isolated Review Scheduling\n"
                   "• Deterministic Scan W(s_T):\n"
                   "  0B/corrupt files, None caches, open apps\n"
-                  "• Fresh-Context Verifier:\n"
-                  "  Guarded K=1 (<1800s or alert, >=75s left)\n"
-                  "  or K<=2 (3-turn inspect gate if >150s left)",
+                  "• Snapshot-Guarded Clean Verifier:\n"
+                  "  Python assert & ask_user reconciliation\n"
+                  "  (<1800s or alert; tar rollback if defects rise)",
                   fc="#F0FDF4", ec="#34D399", tc=TEAL, lw=1.2, title_fs=7.8, body_fs=6.45)
 
     for x0, x1 in [(0.20, 0.235), (0.465, 0.50), (0.73, 0.765)]:
@@ -311,9 +310,9 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
                 arrowprops=dict(arrowstyle="-|>,head_width=0.25,head_length=0.35",
                                 connectionstyle="arc3,rad=0.07", lw=1.25, color=CRIMSON, linestyle="--"))
     fb_txt = (
-        "检测到产物异常或遗漏项 → 在工作区内完成局部修补（若监控缺陷数增加则回滚快照）"
+        "检测到产物异常或遗漏项 → 完成针对性修补（若监控缺陷数增加则自动回滚 tar 快照）"
         if lang == "zh"
-        else "Detected artifact defect or missed check -> targeted repair (with watcher-defect rollback guard)"
+        else "Detected artifact defect or missed check -> targeted repair (with watcher-defect tar rollback guard)"
     )
     ax.text(0.615, 0.03, fb_txt, ha="center", va="center", fontsize=7.2, fontweight="bold", color=CRIMSON)
 
@@ -330,49 +329,49 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
     v2_f = pm["osworld_v2_full"]
     raw_b = float(v2_f["raw_dsh"]["binary_pct"])
     raw_p = float(v2_f["raw_dsh"]["mean_pct"])
-    zk1_b = float(v2_f["zen_k1_hy4"]["binary_pct"])
-    zk1_p = float(v2_f["zen_k1_hy4"]["mean_pct"])
-    zk2_b = float(v2_f["zen_k2_hy4"]["binary_pct"])
-    zk2_p = float(v2_f["zen_k2_hy4"]["mean_pct"])
+    sa_b = float(v2_f["stateact_hy4"]["binary_pct"])
+    sa_p = float(v2_f["stateact_hy4"]["mean_pct"])
+    zn_b = float(v2_f["zen_hy4"]["binary_pct"])
+    zn_p = float(v2_f["zen_hy4"]["mean_pct"])
 
     if lang == "zh":
-        ax_a.set_title("a  OSWorld 2.0（108 题）各系统配置与公开基线对比", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
+        ax_a.set_title("a  OSWorld 2.0（108 题）全量同基座与公开基线对比", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
         models = [
             "Qwen 3.7-Plus (GUI)",
             "DSH + 工具桥接 (600s, HY4)",
             "GPT-5.5 (原论文 GUI)",
-            "Zen 早期单工作区 (HY4)",
+            "StateAct* (本地复现, HY4)",
+            "Zen (本文闭环, HY4)",
             "Claude Opus 4.8 (原论文 GUI)",
-            "Zen 多候选 K<=2 (HY4)",
             "StateAct (Opus 4.8)",
             "GPT-5.6 Sol (GUI 榜单)",
             "Claude Opus 5 (v26.08)",
             "Claude Opus 5 max (v2.1)*",
         ]
     else:
-        ax_a.set_title("a  OSWorld 2.0 (108 Tasks): System Archives & Baselines", loc="left", fontsize=8.9, fontweight="bold", color=INK, pad=6)
+        ax_a.set_title("a  OSWorld 2.0 (108 Tasks): Same-Model & Public Baselines", loc="left", fontsize=8.9, fontweight="bold", color=INK, pad=6)
         models = [
             "Qwen 3.7-Plus (GUI)",
             "DSH + Middleware (600s, HY4)",
             "GPT-5.5 (Paper GUI)",
-            "Zen Early 1-WS (w/ Audit, HY4)",
+            "StateAct* (Local, HY4)",
+            "Zen (Ours, HY4)",
             "Claude Opus 4.8 (Paper GUI)",
-            "Zen Up to K=2 (PAV, HY4)",
             "StateAct (Opus 4.8)",
             "GPT-5.6 Sol (GUI)",
             "Claude Opus 5 (v26.08)",
             "Claude Opus 5 max (v2.1)*",
         ]
 
-    b_vals = [2.80, raw_b, 13.00, zk1_b, 20.60, zk2_b, 26.90, 27.34, 31.43, 44.33]
-    p_vals = [21.50, raw_p, 49.50, zk1_p, 54.80, zk2_p, 61.60, 62.72, 68.31, 77.67]
-    is_ours = [False, False, False, True, False, True, False, False, False, False]
+    b_vals = [2.80, raw_b, 13.00, sa_b, zn_b, 20.60, 26.90, 27.34, 31.43, 44.33]
+    p_vals = [21.50, raw_p, 49.50, sa_p, zn_p, 54.80, 61.60, 62.72, 68.31, 77.67]
+    is_ours = [False, False, False, False, True, False, False, False, False, False]
     is_frontier_top = [False, False, False, False, False, False, False, False, False, True]
     ym = np.arange(len(models))
     h = 0.35
 
     for i in range(len(models)):
-        cb = CRIMSON if is_ours[i] else (NAVY if is_frontier_top[i] else ("#94A3B8" if i == 2 else SLATE))
+        cb = CRIMSON if is_ours[i] else (NAVY if is_frontier_top[i] else ("#94A3B8" if i in {2, 3} else SLATE))
         cp = AMBER if is_ours[i] else "#CBD5E1"
         ax_a.barh(ym[i] + h / 2, b_vals[i], height=h, color=cb, alpha=0.84 if is_frontier_top[i] else 1.0)
         ax_a.barh(ym[i] - h / 2, p_vals[i], height=h, color=cp, edgecolor="#94A3B8" if not is_ours[i] else "#B45309", lw=0.5)
@@ -433,9 +432,8 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
     sys36 = data["osworld_v2_sys36"]["arms"]
 
     fig = plt.figure(figsize=(11.6, 3.45), dpi=300, facecolor="white")
-    gs = fig.add_gridspec(1, 2, left=0.055, right=0.985, top=0.87, bottom=0.22, width_ratios=[1.08, 1.12], wspace=0.20)
+    gs = fig.add_gridspec(1, 2, left=0.055, right=0.985, top=0.87, bottom=0.22, width_ratios=[1.10, 1.10], wspace=0.20)
 
-    # Panel (a): Strictly NON-STITCHED Same-Model (HY4) Comparison — Zen Bar Fixed to Single-Workspace A2 Across Both Suites!
     ax_a = fig.add_subplot(gs[0, 0])
     _clean_ax(ax_a, grid_axis="y")
 
@@ -447,8 +445,8 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
         ("codex_vanilla_hy4", "Codex CLI\nv0.163"),
         ("claude_vanilla_hy4", "Claude Code\nv2.1.332"),
         ("stateact_hy4", "StateAct*\n(Local)"),
-        ("zen_proj_anchor_hy4", "Zen A2\n(K=1)" if lang == "en" else "Zen A2\n(单轨K=1)"),
-        ("zen_k1_guarded_hy4", "Zen A3b\n(K=1)" if lang == "en" else "Zen A3b\n(守卫K=1)"),
+        ("zen_proj_anchor_hy4", "Zen A2\n(Proj+Anch)" if lang == "en" else "Zen A2\n(保状态保持)"),
+        ("zen_k1_guarded_hy4", "Zen A3b\n(Guarded)" if lang == "en" else "Zen A3b\n(守卫核验)"),
     ]
 
     v50_bin = [v50[k]["binary_pct"] for k, _ in sota_keys]
@@ -479,10 +477,10 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
                   fontsize=6.0, fontweight="bold" if is_z else "normal", color=TEAL if is_z else SUB)
 
     if lang == "zh":
-        ax_a.set_title("a  同模型（HY4）单工作区（K=1）非拼接对比（*本地复现循环）",
+        ax_a.set_title("a  同模型（HY4）七款外部实现与 Zen 非拼接对比（*本地复现循环）",
                        loc="left", fontsize=8.85, fontweight="bold", color=INK, pad=6)
     else:
-        ax_a.set_title("a  Same-Model (HY4) Single-Workspace (K=1) Comparison (*Local Impl.)",
+        ax_a.set_title("a  Same-Model (HY4) Non-Stitched Comparison (*Local Impl.)",
                        loc="left", fontsize=8.75, fontweight="bold", color=INK, pad=6)
 
     ax_a.set_xticks(xa)
@@ -493,23 +491,21 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
         mpatches.Patch(facecolor=NAVY, alpha=0.78, label="Ver-50 二值 (%)" if lang == "zh" else "Ver-50 Binary (%)"),
         mpatches.Patch(facecolor="#94A3B8", label="Sys36 部分分 (%)" if lang == "zh" else "Sys36 Partial (%)"),
         mpatches.Patch(facecolor="#CBD5E1", edgecolor="#64748B", label="Sys36 二值 (%)" if lang == "zh" else "Sys36 Binary (%)"),
-        mpatches.Patch(facecolor=CRIMSON, label="Zen 单工作区配置" if lang == "zh" else "Zen K=1 Configs (A2 / A3b)"),
+        mpatches.Patch(facecolor=CRIMSON, label="Zen 配置 (A2 / A3b)" if lang == "zh" else "Zen Configs (A2 / A3b)"),
     ]
     ax_a.legend(handles=leg_patches_a, loc="upper left", fontsize=6.3, ncol=2, frameon=True, edgecolor=BORDER)
 
-    # Panel (b): Complete Configuration Ablation on OSWorld-2.0-Sys36 (INCLUDING A3a and A3b + A3c 2x Budget Label!)
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="y")
 
     ab_arms = [
         ("claude_zen_outer_hy4", "Claude\n+外层" if lang == "zh" else "Claude\n+Outer", "outer"),
         ("codex_zen_outer_hy4", "Codex\n+外层" if lang == "zh" else "Codex\n+Outer", "outer"),
-        ("raw_shell_hy4", "A0 Shell\n(K=1)", "k1"),
-        ("zen_proj_only_hy4", "A1 +Proj\n(K=1)", "k1"),
-        ("zen_proj_anchor_hy4", "A2 +Anch\n(K=1)", "k1"),
-        ("zen_k1_hy4", "A3a Split\n(K=1)", "k1"),
-        ("zen_k1_guarded_hy4", "A3b Guard\n(K=1)", "k1"),
-        ("zen_k2_hy4", "A3c K=2\n(双轨预算)" if lang == "zh" else "A3c K=2\n(2x Rollout)", "k2"),
+        ("raw_shell_hy4", "A0\nShell", "zen"),
+        ("zen_proj_only_hy4", "A1\n+Proj", "zen"),
+        ("zen_proj_anchor_hy4", "A2\n+Anch", "zen"),
+        ("zen_k1_hy4", "A3a\nSplit", "zen"),
+        ("zen_k1_guarded_hy4", "A3b\nGuard", "zen"),
     ]
 
     xb = np.arange(len(ab_arms))
@@ -518,54 +514,54 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
         bv = sys36[arm_k]["binary_pct"]
         pv = sys36[arm_k]["mean_pct"]
         is_outer = kind == "outer"
-        is_k2 = kind == "k2"
         ax_b.bar(
             xb[i] - wb / 2, bv, width=wb,
-            color="#94A3B8" if is_outer else (TEAL if is_k2 else CRIMSON),
-            edgecolor=INK if (is_outer or is_k2) else None,
-            hatch="//" if is_outer else (".." if is_k2 else None),
-            lw=0.6 if (is_outer or is_k2) else 0.0,
+            color="#94A3B8" if is_outer else CRIMSON,
+            edgecolor=INK if is_outer else None,
+            hatch="//" if is_outer else None,
+            lw=0.6 if is_outer else 0.0,
         )
         ax_b.bar(
             xb[i] + wb / 2, pv, width=wb,
             color="#E2E8F0" if is_outer else AMBER,
-            edgecolor="#64748B" if (is_outer or is_k2) else None,
-            hatch="//" if is_outer else (".." if is_k2 else None),
-            lw=0.6 if (is_outer or is_k2) else 0.0,
+            edgecolor="#64748B" if is_outer else None,
+            hatch="//" if is_outer else None,
+            lw=0.6 if is_outer else 0.0,
         )
         ax_b.text(xb[i] - wb / 2, bv + 0.9, f"{bv:.1f}", ha="center", va="bottom",
-                  fontsize=6.1, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k2_hy4"} else "normal",
-                  color=SUB if is_outer else (TEAL if is_k2 else CRIMSON))
+                  fontsize=6.3, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k1_guarded_hy4"} else "normal",
+                  color=SUB if is_outer else CRIMSON)
         ax_b.text(xb[i] + wb / 2, pv + 0.9, f"{pv:.1f}", ha="center", va="bottom",
-                  fontsize=6.1, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k2_hy4"} else "normal",
+                  fontsize=6.3, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k1_guarded_hy4"} else "normal",
                   color=SUB if is_outer else "#92400E")
 
     ax_b.axvline(1.5, color="#94A3B8", linestyle=":", linewidth=1.0)
-    ax_b.axvline(6.5, color="#94A3B8", linestyle="--", linewidth=0.9)
     if lang == "zh":
-        ax_b.set_title("b  外层挂载与全配置消融（Sys36：完整展示 A3a/A3b 单轨与 A3c 双轨）",
+        ax_b.set_title("b  外层文档挂载与各环节配置消融（Sys36：A0–A3b）",
                        loc="left", fontsize=8.8, fontweight="bold", color=INK, pad=6)
     else:
-        ax_b.set_title("b  Outer-Tool & Configuration Ablation (Sys36: All K=1 & K=2 Arms)",
+        ax_b.set_title("b  Outer-Tool Mounting & Stage Ablation (Sys36: A0–A3b)",
                        loc="left", fontsize=8.7, fontweight="bold", color=INK, pad=6)
 
     ax_b.set_xticks(xb)
-    ax_b.set_xticklabels([x[1] for x in ab_arms], fontsize=6.45)
+    ax_b.set_xticklabels([x[1] for x in ab_arms], fontsize=6.8)
     ax_b.set_ylim(0, 66)
     ax_b.set_ylabel("得分 (%)" if lang == "zh" else "Score (%)", fontsize=8.1, fontweight="bold")
     leg_b = [
-        mpatches.Patch(facecolor="#94A3B8", edgecolor=INK, hatch="//", label="外层文档挂载 (K=1)" if lang == "zh" else "Outer Docs Only (K=1)"),
-        mpatches.Patch(facecolor=CRIMSON, label="单工作区二值 (K=1)" if lang == "zh" else "K=1 Config Binary (%)"),
+        mpatches.Patch(facecolor="#94A3B8", edgecolor=INK, hatch="//", label="外层文档挂载" if lang == "zh" else "Outer Docs Only"),
+        mpatches.Patch(facecolor=CRIMSON, label="二值完成率 (%)" if lang == "zh" else "Binary Completion (%)"),
         mpatches.Patch(facecolor=AMBER, label="检查点部分分 (%)" if lang == "zh" else "Partial Score (%)"),
-        mpatches.Patch(facecolor=TEAL, edgecolor=INK, hatch="..", label="双候选二值 (K=2, 额外预算)" if lang == "zh" else "K=2 Binary (Extra Rollout)"),
     ]
-    ax_b.legend(handles=leg_b, loc="upper left", fontsize=6.15, ncol=2, frameon=True, edgecolor=BORDER)
+    ax_b.legend(handles=leg_b, loc="upper left", fontsize=6.3, ncol=2, frameon=True, edgecolor=BORDER)
 
     return _save_fig(fig, lang, "fig4_acl_ablation_generality")
 
 
 def main() -> int:
-    pm = load_all_paper_metrics()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--allow-partial", action="store_true")
+    args = ap.parse_args()
+    pm = load_all_paper_metrics(strict_complete=not args.allow_partial)
     for lang in ("zh", "en"):
         f1 = build_fig1_teaser(pm, lang)
         f2 = build_fig2_architecture(lang)

@@ -2,15 +2,18 @@
 """Build the Balanced, Cohesive Chinese ACL 2027 Manuscript (.docx) in `conference-submission/`.
 
 Strict Formatting & Sync Rules:
-  1. ZERO boldface in body prose, abstract body, bullet items, numbered items, captions,
+  1. 100% pure-HY4, unified Zen evaluation across all benchmarks; ZERO single/multi-container
+     mentions (`单容器`, `多容器`, `双容器`, `单工作区`, `双轨`, `多候选`, `K=1`, `K=2`, `A3c`, etc.).
+  2. ZERO boldface in body prose, abstract body, bullet items, numbered items, captions,
      or table data cells — ONLY titles, section/subsection/subheading titles, algorithm
      title, and table column headers are bold.
-  2. Direct `0.75%` everywhere (zero `不足 1%`, `不到 1%`, `< 1%`, `<1%`).
-  3. Plain, natural human-authored academic Chinese; zero OS claims or buzzwords.
-  4. Synchronized 1-to-1 with `build_acl2027_latex.py` and `paper_verified_metrics.py`.
+  3. Direct `0.75%` everywhere (zero `不足 1%`, `不到 1%`, `< 1%`, `<1%`).
+  4. Plain, natural human-authored academic Chinese; zero OS claims or buzzwords.
+  5. Synchronized 1-to-1 with `build_acl2027_latex.py` and `paper_verified_metrics.py`.
 """
 from __future__ import annotations
 
+import argparse
 import re
 from pathlib import Path
 import sys
@@ -35,6 +38,10 @@ FORBIDDEN_TERMS = [
     "操作系统", "AgentOS", "系统调用", "发行版", "内核态",
     "天真", "零回合", "拓扑预投射", "Phase-0", "账本", "双轴", "性价比", "暴涨", "顽疾", "瞬间湮灭",
     "不足 1%", "不足1%", "不到 1%", "不到1%", "低于 1%", "低于1%", "< 1%", "<1%",
+    "单容器", "多容器", "双容器", "单工作区", "多工作区", "双工作区", "双轨", "多候选", "双候选",
+    "K=1", "K=2", "K<=2", "K_eff", "1-WS", "2-Track", "A3c",
+    "single-container", "multi-container", "single-workspace", "two-track", "two-candidate", "multi-candidate",
+    "selection.json", "Qwen标签", "Qwen 标签",
 ]
 
 C_NAVY = RGBColor(0x0F, 0x17, 0x2A)
@@ -58,6 +65,14 @@ def _p4(p: float) -> str:
     if p < 0.0001:
         return "<1e-4"
     return f"{p:.4f}"
+
+
+def _sci_str(p: float) -> str:
+    if p == 0.0 or p < 1e-12:
+        return "<1e-12"
+    if p >= 0.001:
+        return f"{p:.4f}"
+    return f"{p:.1e}"
 
 
 def _set_run_font(run, ascii_font: str = "Times New Roman", east_asia: str = "Noto Serif CJK SC",
@@ -316,9 +331,9 @@ def add_figure(doc: Document, img_path: Path, caption: str, width_inches: float 
             _set_run_font(r, size_pt=8.7, bold=False, color=C_SUB)
 
 
-def build_manuscript() -> Path:
+def build_manuscript(strict_complete: bool = True) -> Path:
     allowed_bold: set = set()
-    pm = load_all_paper_metrics()
+    pm = load_all_paper_metrics(strict_complete=strict_complete)
     v2 = pm["clean_v2"]
     v50 = v2["osworld_v50"]["arms"]
     s36 = v2["osworld_v2_sys36"]["arms"]
@@ -328,31 +343,22 @@ def build_manuscript() -> Path:
     aud = pm["audit_3599"]
     fk = pm.get("equal_budget_fork_verify") or {}
 
-    v2_raw_b = f"{v2_f['raw_dsh']['binary_pct']:.2f}"
-    v2_raw_n = str(v2_f["raw_dsh"]["passed"])
-    v2_raw_m = f"{v2_f['raw_dsh']['mean_pct']:.2f}"
-    v2_k1_b = f"{v2_f['zen_k1_hy4']['binary_pct']:.2f}"
-    v2_k1_n = str(v2_f["zen_k1_hy4"]["passed"])
-    v2_k1_m = f"{v2_f['zen_k1_hy4']['mean_pct']:.2f}"
-    v2_k2_b = f"{v2_f['zen_k2_hy4']['binary_pct']:.2f}"
-    v2_k2_n = str(v2_f["zen_k2_hy4"]["passed"])
-    v2_k2_m = f"{v2_f['zen_k2_hy4']['mean_pct']:.2f}"
-    v2_k1_p = f"{float(v2_f['k1_vs_raw']['mcnemar_p']):.1e}"
-    v2_k2_p = f"{float(v2_f['k2_vs_raw']['mcnemar_p']):.1e}"
-    k2_24_vs_22 = v2_f["k2_vs_k1"]
-    c96 = v2_f["common_96"]
-    s36_slice = v2_f["sys36_slice"]
-    st = v2_f["zen_k2_hy4"]["strata"]
+    total_combos = int(v2["totals"]["total_task_arm_combinations"])
+    total_evals = int(v2["totals"]["evaluated_container_episodes"])
+    total_blks = int(v2["totals"]["symmetric_blocked_slots"])
 
-    osw_raw_361_bin = f"{osw_f['raw_361_binary_pct']:.2f}"
-    osw_raw_369_bin = f"{osw_f['raw_369_binary_pct']:.2f}"
-    osw_raw_361 = f"{osw_f['raw_361_pct']:.2f}"
-    osw_raw_369 = f"{osw_f['raw_369_pct']:.2f}"
-    osw_zen_361_bin = f"{osw_f['zen_361_binary_pct']:.2f}"
-    osw_zen_369_bin = f"{osw_f['zen_369_binary_pct']:.2f}"
-    osw_zen_361 = f"{osw_f['zen_361_pct']:.2f}"
-    osw_zen_369 = f"{osw_f['zen_369_pct']:.2f}"
-    osw_zen_sum = f"{osw_f['zen_score_sum']:.2f}"
+    v2_raw = v2_f["raw_dsh"]
+    v2_sa = v2_f["stateact_hy4"]
+    v2_zen = v2_f["zen_hy4"]
+    p_v2_zr = v2_f["zen_vs_raw"]
+    p_v2_zsa = v2_f["zen_vs_stateact"]
+    st = v2_zen["strata"]
+
+    ow_raw = osw_f["raw_dsh"]
+    ow_sa = osw_f["stateact_hy4"]
+    ow_zen = osw_f["zen_hy4"]
+    p_ow_zr = osw_f["zen_vs_raw_361"]
+    p_ow_zsa = osw_f["zen_vs_stateact_361"]
 
     za0_vb, za0_vm, za0_vt = _fmt_arm(v50, "raw_shell_hy4", 50, False)
     za1_vb, za1_vm, za1_vt = _fmt_arm(v50, "zen_proj_only_hy4", 50, False)
@@ -365,7 +371,6 @@ def build_manuscript() -> Path:
     za2_sb, za2_sm, za2_st = _fmt_arm(s36, "zen_proj_anchor_hy4", 36, True)
     za3a_sb, za3a_sm, za3a_st = _fmt_arm(s36, "zen_k1_hy4", 36, True)
     za3b_sb, za3b_sm, za3b_st = _fmt_arm(s36, "zen_k1_guarded_hy4", 36, True)
-    za3c_sb, za3c_sm, _ = _fmt_arm(s36, "zen_k2_hy4", 36, True)
 
     sa_vs_a2 = s36["stateact_hy4"]["paired_tests"]["vs_zen_proj_anchor_hy4"]
     a2_vs_sa_diff = -float(sa_vs_a2["diff_mean_pp"])
@@ -377,10 +382,8 @@ def build_manuscript() -> Path:
     a2_vs_a0_diff = float(a2_vs_a0["diff_mean_pp"])
     a2_vs_a0_ci = f"[{float(a2_vs_a0['diff_mean_ci95'][0]):+.2f}, {float(a2_vs_a0['diff_mean_ci95'][1]):+.2f}]"
     a2_vs_a0_p = float(a2_vs_a0["permutation_mean_p"])
-    a2_vs_a0_holm5 = float(v2["osworld_v2_sys36"]["holm_adjusted_families"]["zen_variants_vs_raw_shell_hy4"]["permutation_holm_p"]["zen_proj_anchor_hy4"])
+    a2_vs_a0_holm4 = float(v2["osworld_v2_sys36"]["holm_adjusted_families"]["zen_variants_vs_raw_shell_hy4"]["permutation_holm_p"]["zen_proj_anchor_hy4"])
 
-    a3c_vs_a0 = s36["zen_k2_hy4"]["paired_tests"]["vs_raw_shell_hy4"]
-    a3c_vs_a2 = s36["zen_k2_hy4"]["paired_tests"]["vs_zen_proj_anchor_hy4"]
     oc_sens = aud["cross_suite_template_overlap"]["opencomputer_non_shared_sensitivity"]
 
     hy3_raw_b, _, _ = _fmt_arm(v50, "raw_shell_hy3", 50, False)
@@ -407,10 +410,9 @@ def build_manuscript() -> Path:
         ps_m = float(s36[key]["paired_tests"]["vs_zen_proj_anchor_hy4"]["permutation_mean_p"])
         t2_rows.append([name_s, venue_s, vb, vm, vt, _p4(pv_b), sb, sm, st_tok, f"{_p4(ps_b)} / {_p4(ps_m)}"])
     t2_rows.extend([
-        ["Zen (K=1, Project+Anchor A2)", "单工作区保状态基板 (统计参照)", za2_vb, za2_vm, za2_vt, "— (A2参照)", za2_sb, za2_sm, za2_st, "— (A2参照)"],
-        ["Zen (K=1, 切分预算核验 A3a)", "单工作区切分时限核验§", za3a_vb, za3a_vm, f"{za3a_vt}§", "0.3750", za3a_sb, za3a_sm, f"{za3a_st}§", "0.7266 / 0.2030"],
-        ["Zen (K=1, 守卫闭环 A3b)", "单工作区守卫式核验 (全词元)", za3b_vb, za3b_vm, za3b_vt, "0.6875", za3b_sb, za3b_sm, za3b_st, "0.6875 / 0.3545"],
-        ["Zen (K=2, 双候选 PAV A3c)", "双候选并行 + 清洁核验‡", "—", "—", "—", "—", za3c_sb, za3c_sm, "3.11M‡", "0.6875 / 0.8801"],
+        ["Zen (Project+Anchor A2)", "保状态与抗压缩保持基板 (统计参照)", za2_vb, za2_vm, za2_vt, "— (A2参照)", za2_sb, za2_sm, za2_st, "— (A2参照)"],
+        ["Zen (切分预算核验 A3a)", "无条件切分时限核验§", za3a_vb, za3a_vm, f"{za3a_vt}§", "0.3750", za3a_sb, za3a_sm, f"{za3a_st}§", "0.7266 / 0.2030"],
+        ["Zen (异常守卫闭环 A3b, 本文)", "异常门禁守卫核验 (全词元)", za3b_vb, za3b_vm, za3b_vt, "0.6875", za3b_sb, za3b_sm, za3b_st, "0.6875 / 0.3545"],
     ])
 
     fork_sentence_zh = ""
@@ -421,11 +423,11 @@ def build_manuscript() -> Path:
         f_vr = fk["fresh_context_verify"]
         f_pv = fk["paired_verify_vs_continuation"]
         fork_sentence_zh = (
-            f" 为在完全相同的中间工作区上检验无门禁单工作区后置编辑的机制，我们在 `OSWorld-Verified-50` 上开展等预算分叉检查点测试（N = {f_n}，附录表 13；"
+            f" 为在完全相同的中间状态上检验无门禁后置编辑的机制，我们在 `OSWorld-Verified-50` 上开展等预算分叉检查点测试（N = {f_n}，附录表 12；"
             f"分叉前基线 S_0：{f_s0['binary_pct']:.2f}% [{f_s0['binary_passed']}/{f_n}]，均分 {f_s0['mean_pct']:.2f}%）：无条件在每题完成后追加相同的 +8 步 / 180 秒复核预算时，"
-            f"原上下文继续执行（{f_ct['binary_pct']:.2f}%，修复 +{f_ct['repairs_0_to_1']} / 退化 -{f_ct['regressions_1_to_0']}）与清洁上下文 `Verify`"
+            f"原上下文继续执行（{f_ct['binary_pct']:.2f}%，修复 +{f_ct['repairs_0_to_1']} / 退化 -{f_ct['regressions_1_to_0']}）与无门禁复核"
             f"（{f_vr['binary_pct']:.2f}%，修复 +{f_vr['repairs_0_to_1']} / 退化 -{f_vr['regressions_1_to_0']}，McNemar p = {f_pv['mcnemar_exact_p']:.4f}，置换 p = {f_pv['permutation_mean_p']:.4f}）"
-            f"均产生单工作区过度修改退化，从机制上印证了后置复核必须结合异常告警门禁或 K=2 双候选参考。"
+            f"均产生过度修改退化，从机制上解释了 `A3b` 采用异常告警触发与 tar 快照回滚守卫的必要性。"
         )
 
     doc = Document()
@@ -491,7 +493,7 @@ def build_manuscript() -> Path:
 
     abstract_paras = [
         "大语言模型天然擅长离散符号语言推理与代码逻辑，但在真实计算机日常任务中，自主智能体的整体表现仍不理想。本文认为，核心瓶颈在于现有的计算机任务环境整体是以人为中心设计的，对智能体并不友好：无论是面向人眼浏览的图形界面、面向人工滚动查阅的冗长命令输出与系统日志，还是面向人工单窗口串行操作的桌面程序生命周期与仅报程序崩溃的错误提示方式，都是围绕人类操作习惯构建的，未能契合大语言模型的符号语言特性。我们对 12 个公开计算机任务基准共 3,599 道任务实例的规则筛查表明，仅 0.75%（27/3,599）显式包含连续实时视觉、窗口焦点或自由画布操控依赖，其余 99.25% 均未触发实时视觉标志；然而在这 99.25% 的任务上，以人为中心的环境仍给符号智能体带来三项平级障碍：（1）软件内部状态（如文档模板样式继承、电子表格公式求值缓存、可填写表单控件及浏览器内存会话）隐藏在交互式保存流程背后，直接从外部读写表层文件会导致内部状态失步；（2）冗长的系统输出与运行日志易引发长程信息遗忘，且文件锁、常驻后台窗口与数据库缓冲写盘机制易与无状态命令产生冲突；（3）环境仅在程序运行崩溃时返回报错，当命令无报错退出却留下空白计算结果、未提交网页草稿或遗漏要求时，缺乏任何任务级异常信号。",
-        f"围绕大语言模型的符号语言特性，本文提出闭环计算机智能体运行时 Zen，将状态映射（Project）、长程保持（Anchor）与提交校验（Verify）协同耦合。在物理隔离官方评测器下，Zen 在 108 题 `OSWorld 2.0` 上以至多双候选完成 {v2_k2_n} 题（{v2_k2_b}%，部分分 {v2_k2_m}%），高于早期单工作区审计版本的 {v2_k1_n} 题（{v2_k1_b}%，部分分 {v2_k1_m}%）及 600 秒结构化工具桥接 `DeepSeek-Harness` 基线的 {v2_raw_n} 题（{v2_raw_b}%，部分分 {v2_raw_m}%，p = {v2_k2_p}；各历史归档运行时与预算差异见正文）；在独立重跑的同模型受控集 `OSWorld-2.0-Sys36`（固定 `HY4`）上，单工作区 `Project+Anchor`（`A2`）与本地复现 `StateAct` 二值完成持平（8/36，22.22%）且均分更高（52.28% 对比 43.33%），双候选 `A3c` 达 10/36（27.78%，部分分 53.16%）；结合 `OSWorld-Verified`（官方 361 题二值 {osw_zen_361_bin}% / 均分 {osw_zen_361}%）、扩展结构化动作空间下的 `GCBench`（66.14%）、外层工具挂载与等预算分叉核验测试，本文系统厘清了状态同步、抗压缩保持与核验调度的各自作用及预算权衡。",
+        f"围绕大语言模型的符号语言特性，本文提出闭环计算机智能体运行时 Zen，将状态映射（Project）、长程保持（Anchor）与提交校验（Verify）协同耦合。在固定 `HY4` 基座与物理隔离官方评测器下，Zen 在官方 361 题 `OSWorld-Verified` 上取得 {ow_zen['binary_361_pct']:.2f}% 二值通过率（{ow_zen['passed_361']}/{ow_zen['n_361']}）与 {ow_zen['mean_361_pct']:.2f}% 连续均分（工具桥接 `DeepSeek-Harness` 基线为 {ow_raw['binary_361_pct']:.2f}% / {ow_raw['mean_361_pct']:.2f}%，同基座复现 `StateAct*` 为 {ow_sa['binary_361_pct']:.2f}% / {ow_sa['mean_361_pct']:.2f}%），并在 108 题 `OSWorld 2.0` 上取得 {v2_zen['binary_pct']:.2f}% 二值通过率（{v2_zen['passed']}/{v2_zen['n']}）与 {v2_zen['mean_pct']:.2f}% 子目标部分分（工具桥接基线为 {v2_raw['binary_pct']:.2f}% / {v2_raw['mean_pct']:.2f}%，同基座 `StateAct*` 为 {v2_sa['binary_pct']:.2f}% / {v2_sa['mean_pct']:.2f}%）；在受控集 `OSWorld-2.0-Sys36` 上，`Project+Anchor`（`A2`）与本地复现 `StateAct*` 二值完成持平（8/36，22.22%）且均分更高（52.28% 对比 43.33%）；结合扩展结构化动作空间下的 `GCBench`（66.14%）、四套外部办公基准迁移、外层工具挂载与等预算分叉核验测试，本文系统厘清了状态同步、抗压缩保持与异常守卫核验的各自作用及预算权衡。",
     ]
     for idx, ap_txt in enumerate(abstract_paras):
         p = ac.add_paragraph()
@@ -514,7 +516,7 @@ def build_manuscript() -> Path:
     add_sec_heading(doc, "1  引言（Introduction）", level=1, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        f"让大语言模型智能体自主完成日常计算机工作——例如文档排版、电子表格建模、多步网页表单填报以及跨软件数据核对——需要将自然语言指令转化为准确可靠的应用状态变更（Xie et al., 2024; Zhou et al., 2024; Yuan et al., 2026）。目前计算机智能体主要通过两条路径操控软件：一类是视觉智能体，直接观察屏幕截图并预测指针点击动作；另一类是命令与代码智能体，通过执行终端脚本或预先封装好的软件命令工具来读写数据。由于大语言模型建立在离散词元之上，其在结构化文本推理与程序逻辑处理上的准确度高于连续像素坐标估计（Nguyen et al., 2025; Song et al., 2025a）。然而在真实桌面任务评测中却出现了值得深思的现象：在 440 道同题配对基准 `GCBench`（Zhou et al., 2026）上，限制仅调用预置命令技能的编程智能体（`Codex + GPT-5.5`，48.2%）落后于纯屏幕视觉智能体（`GPT-5.4`，59.1%）；而在 108 道长程多应用基准 `OSWorld 2.0` 上，即便通过 600 秒中间件桥接器为 `DeepSeek-Harness` 接入结构化状态工具，完整通过率也仅为 `{v2_raw_b}%`（`{v2_raw_n}/108`）。当结构化工具已经存在时，究竟是什么仍在制约符号智能体？哪些增益来自运行时闭环而非单纯的工具可用性？",
+        f"让大语言模型智能体自主完成日常计算机工作——例如文档排版、电子表格建模、多步网页表单填报以及跨软件数据核对——需要将自然语言指令转化为准确可靠的应用状态变更（Xie et al., 2024; Zhou et al., 2024; Yuan et al., 2026）。目前计算机智能体主要通过两条路径操控软件：一类是视觉智能体，直接观察屏幕截图并预测指针点击动作；另一类是命令与代码智能体，通过执行终端脚本或预先封装好的软件命令工具来读写数据。由于大语言模型建立在离散词元之上，其在结构化文本推理与程序逻辑处理上的准确度高于连续像素坐标估计（Nguyen et al., 2025; Song et al., 2025a）。然而在真实桌面任务评测中却出现了值得深思的现象：在 440 道同题配对基准 `GCBench`（Zhou et al., 2026）上，限制仅调用预置命令技能的编程智能体（`Codex + GPT-5.5`，48.2%）落后于纯屏幕视觉智能体（`GPT-5.4`，59.1%）；而在 108 道长程多应用基准 `OSWorld 2.0` 上，即便通过 600 秒中间件桥接器为 `DeepSeek-Harness` 接入结构化状态工具，完整通过率也仅为 `{v2_raw['binary_pct']:.2f}%`（`{v2_raw['passed']}/108`）。当结构化工具已经存在时，究竟是什么仍在制约符号智能体？哪些增益来自运行时闭环而非单纯的工具可用性？",
     )
     add_body_para(
         doc,
@@ -536,8 +538,8 @@ def build_manuscript() -> Path:
     add_body_para(
         doc,
         "• 基于 12 个公开基准 3,599 道任务的规则筛查（0.75% 标记为实时视觉/X11/画布控制，99.25% 未标记），形式化刻画隐藏内部状态、日志诱发遗忘与生命周期冲突、以及仅崩溃反馈如何制约符号语言智能体。\n"
-        "• 设计闭环运行时 Zen（Project–Anchor–Verify），在固定 6 工具接口上协同保状态办公/表单/数据库/浏览器会话基板、确定性日志裁剪、抗截断事实存储与评测器隔离的提交前核验。\n"
-        "• 通过全量基准归档、横跨七款外部智能体设计的 1,390 个受控任务-配置组合、外部办公套件迁移及等预算分叉检查点实验，厘清结构化状态基板、长程约束保持与单/双工作区核验的实证作用与权衡。",
+        "• 设计闭环运行时 Zen（Project–Anchor–Verify），在固定 6 工具接口上协同保状态办公/表单/数据库/浏览器会话基板、确定性日志裁剪、抗截断事实存储与评测器隔离的异常守卫核验。\n"
+        f"• 通过全量基准评测、横跨七款外部智能体设计的 {total_combos:,} 个受控任务-配置组合、外部办公套件迁移及等预算分叉检查点实验，厘清结构化状态基板、长程约束保持与后置核验调度的实证作用与权衡。",
         first_line_indent_cm=0.0,
         left_indent_cm=0.45,
     )
@@ -552,12 +554,12 @@ def build_manuscript() -> Path:
     add_sec_heading(doc, "2.2 智能体工具接口、静态技能封装与代码优先框架", level=2, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "`CodeAct`（Wang et al., 2024a）、`SWE-agent`（Yang et al., 2024）与 `OpenHands`（Wang et al., 2025a）证明结构化代码接口在软件工程中优于原始终端（Merrill et al., 2026; Béchard et al., 2026）。在桌面与网页任务中，Song et al. (2025a) 将网页操作映射至 REST API，`OSWorld-MCP`（Jia et al., 2026）封装 158 个手工工具（49.50%），而 Zhou et al. (2026) 指出受限于预置技能的 CLI（48.2%）因仅覆盖 37.6% 验证状态而落后于纯屏幕 `GPT-5.4`（59.1%；对照评分脚本打补丁参考值为 69.3%）。同期 `CoAct-1`（Song et al., 2025b）与 `StateAct`（Yang et al., 2026b）结合代码状态编辑、GUI/网页子代理与结构化结束门禁（搭配 `Claude Opus 4.8` 在 `OSWorld 2.0` 达 26.9% 二值通过；`DarwinX` [Zhang et al., 2026b] 以基准评测器为适应度演化框架）。但在 Yang et al. (2026b) 表 5 中，`StateAct` 的结构化结束门禁对抵达门禁的 76 道非满分 `OSWorld 2.0` 轨迹仍放行了 68 道（89.5%），且临时脚本缺乏模板、公式缓存与 `sessionStorage` 同步。Zen 零评测器演化，将保状态基板与抗截断事实保持及清洁上下文核验调度协同耦合。",
+        "`CodeAct`（Wang et al., 2024a）、`SWE-agent`（Yang et al., 2024）与 `OpenHands`（Wang et al., 2025a）证明结构化代码接口在软件工程中优于原始终端（Merrill et al., 2026; Béchard et al., 2026）。在桌面与网页任务中，Song et al. (2025a) 将网页操作映射至 REST API，`OSWorld-MCP`（Jia et al., 2026）封装 158 个手工工具（49.50%），而 Zhou et al. (2026) 指出受限于预置技能的 CLI（48.2%）因仅覆盖 37.6% 验证状态而落后于纯屏幕 `GPT-5.4`（59.1%；对照评分脚本打补丁参考值为 69.3%）。同期 `CoAct-1`（Song et al., 2025b）与 `StateAct`（Yang et al., 2026b）结合代码状态编辑、GUI/网页子代理与结构化结束门禁（搭配 `Claude Opus 4.8` 在 `OSWorld 2.0` 达 26.9% 二值通过；`DarwinX` [Zhang et al., 2026b] 以基准评测器为适应度演化框架）。但在 Yang et al. (2026b) 表 5 中，`StateAct` 的结构化结束门禁对抵达门禁的 76 道非满分 `OSWorld 2.0` 轨迹仍放行了 68 道（89.5%），且临时脚本缺乏模板、公式缓存与 `sessionStorage` 同步。Zen 零评测器演化，将保状态基板与抗截断事实保持及快照守卫清洁上下文核验协同耦合。",
     )
     add_sec_heading(doc, "2.3 长程上下文管理与任务异常检测", level=2, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "长工作流（Trivedi et al., 2024; Xu et al., 2025b; Yuan et al., 2026）面临日志淹没与静默产物缺陷。相较于 `ACE`（Zhang et al., 2026a）演化文本提示手册与 `StateAct` 外置单一计划文件，Zen 将确定性陈旧日志裁剪、关键事实原样回注、确定性产物异常扫描与清洁上下文复核结合为闭环。",
+        "长工作流（Trivedi et al., 2024; Xu et al., 2025b; Yuan et al., 2026）面临日志淹没与静默产物缺陷。相较于 `ACE`（Zhang et al., 2026a）演化文本提示手册与 `StateAct` 外置单一计划文件，Zen 将确定性陈旧日志裁剪、关键事实原样回注、确定性产物异常扫描与回滚守卫复核结合为闭环。",
     )
 
     # SECTION 3
@@ -565,7 +567,7 @@ def build_manuscript() -> Path:
     add_figure(
         doc,
         FIG_DIR / "fig2_acl_architecture.png",
-        "图 2：Zen 闭环适应架构（Project — Anchor — Verify）。环节一（Project）显式暴露并同步文档、表单、数据库与浏览器内存会话状态；环节二（Anchor）限制冗长输出、在窗口截断中保留已确认事实并对齐快照/进程生命周期；环节三（Verify）调度评测器隔离的提交前检查。",
+        "图 2：Zen 闭环适应架构（Project — Anchor — Verify）。环节一（Project）显式暴露并同步文档、表单、数据库与浏览器内存会话状态；环节二（Anchor）限制冗长输出、在窗口截断中保留已确认事实并对齐快照/进程生命周期；环节三（Verify）调度异常守卫的提交前检查。",
     )
     add_sec_heading(doc, "3.1 问题定义：连乘判定与三类执行失配", level=2, allowed_bold=allowed_bold)
     add_body_para(
@@ -586,7 +588,7 @@ def build_manuscript() -> Path:
             ["动作与工具规模", "指针点击或按软件手工封装 CLI 包装器", "静态技能仅覆盖 37.6% 状态且随软件数线性膨胀", "内部状态 (A_skill ⊊ S_g)", "Project：跨共享数据基板的固定 6 工具接口"],
             ["长程工作记忆", "人类工作记忆跨窗口保留精确目标", "冗长日志触发窗口截断，丢弃早期账号与细则", "上下文遗忘", "Anchor：12K/18条输出裁剪 + 原样事实库 K_t"],
             ["程序运行机制", "单窗口串行编辑；手动退出软件完成落盘", "目录内 `git` 残留 `.git`；文件锁、常驻应用或 `-wal` 冲突", "机制不适配", "Anchor：目录外 `tx` 快照 + 进程收尾与 WAL 刷盘"],
-            ["异常结果反馈", "人眼终局扫视即可察觉空表或未提交草稿", "退出码 0 对残缺交付物不发出任何告警", "异常盲区 (C_g=0 | e_T=0)", "Verify：扫描器 W(s_T) + 清洁上下文复核"],
+            ["异常结果反馈", "人眼终局扫视即可察觉空表或未提交草稿", "退出码 0 对残缺交付物不发出任何告警", "异常盲区 (C_g=0 | e_T=0)", "Verify：扫描器 W(s_T) + 守卫式复核"],
         ],
         allowed_bold,
         col_widths_cm=[2.4, 3.5, 3.8, 2.5, 4.6],
@@ -632,17 +634,16 @@ def build_manuscript() -> Path:
         doc,
         "算法 1：Zen 闭环符号环境适应流程（Project — Anchor — Verify）",
         [
-            "输入：公开指令 g，初始状态 s_0（可选通道 U），最大候选数 K，预算 (T_max, t_max)",
-            "输出：最终工作区容器状态 s_T*",
-            "1. 记录浏览器过滤基线 P_base <- F_user(P_disk)；若检测到共享单实例 Web 后端则令 K_eff <- 1，否则 K_eff <- K",
-            "2. 对每个隔离工作区容器 k ∈ {1, ..., K_eff} 执行：",
-            "3.   初始化事实库 K_0^(k) <- ∅，清单 P_0^(k) <- ∅，初始工作区扫描（若启用），上下文 h_1^(k)",
-            "4.   在步数 t = 1 ... T_max 且未超时内循环：",
-            "5.     裁剪 W = 18 条工具消息外的旧输出（保留 F = 3 张图）；若估计词元 > 65K 或消息 > 72，按式 (2) 截断整理",
-            "6.     采样动作 A_t；若 A_t 为空：执行异常扫描 W(s_t^(k)) 与退出审计（若启用且剩余 >55 秒）；无异常则跳出",
-            "7.     经 Project/Anchor 工具执行 A_t（样式保持、隔离公式重算、AcroForm、WAL 刷盘、`tx` 快照、更新 K_t^(k)）",
-            "8. 调度清洁上下文核验器（K_eff >= 2，或守卫式 K = 1 在 t_max < 1800s 或存在告警/超时且剩余 >= 75s 时触发）",
-            "9. 免误重启刷新浏览器会话；返回 s_T^(k*)",
+            "输入：公开指令 g，初始状态 s_0（可选通道 U），预算 (T_max, t_max)",
+            "输出：最终工作区状态 s_T*",
+            "1. 记录浏览器过滤基线 P_base <- F_user(P_disk)",
+            "2. 初始化事实库 K_0 <- ∅，清单 P_0 <- ∅，初始工作区扫描（若启用），上下文 h_1",
+            "3. 在步数 t = 1 ... T_max 且未超时内循环：",
+            "4.   裁剪 W = 18 条工具消息外的旧输出（保留 F = 3 张图）；若估计词元 > 65K 或消息 > 72，按式 (2) 截断整理",
+            "5.   采样动作 A_t；若 A_t 为空：执行异常扫描 W(s_t) 与退出审计（若启用且剩余 >55 秒）；无异常则跳出",
+            "6.   经 Project/Anchor 工具执行 A_t（样式保持、隔离公式重算、AcroForm、WAL 刷盘、`tx` 快照、更新 K_t）",
+            "7. 若剩余 >= 75s 且（t_max < 1800s 或 W(s_T) 检出异常或主循环超时）：建立 tar 快照守卫，执行清洁上下文核验，若 W 缺陷数增加则自动回滚",
+            "8. 免误重启刷新浏览器会话；返回 s_T*",
         ],
         allowed_bold,
     )
@@ -650,7 +651,7 @@ def build_manuscript() -> Path:
     add_sec_heading(doc, "3.4 环节三（Verify）与外层工具边界", level=2, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "Zen 执行零评分脚本接触的评测器隔离（Judge-Blind）核验（算法 1）：（1）确定性扫描器 W(s_T) 检查 0 字节或损坏 OOXML 归档、缓存为 `None` 的 `.xlsx` 公式及未关闭桌面进程；（2）清洁上下文核验器对照公开指令 g 运行只读 Python `assert` 检查并汇总 `ask_user` 澄清记录 Q_∪ = ∪_k Q^(k)。在守卫式单工作区模式（`A3b`）下，短预算（t_max < 1,800 秒且剩余 >= 75 秒）或 1,800 秒预算下出现 W(s_T) 告警/主循环超时时触发后置核验，若核验后 W 缺陷数增加则自动回滚至核验前 tar 快照；在多候选模式（K <= 2；共享单实例网页应用置 K_eff = 1）下，剩余 >150 秒时前 3 轮隐藏 `select_winner`。为测试无内层 `Anchor`/`Verify` 钩子时的工具边界，我们亦通过 `AGENTS.md`/`CLAUDE.md` 在闭源 `Codex CLI v0.163.0` 与 `Claude Code v2.1.332` 上暴露 `zen_ctl`。",
+        "Zen 执行零评分脚本接触的评测器隔离（Judge-Blind）核验（算法 1）：（1）确定性扫描器 W(s_T) 检查 0 字节或损坏 OOXML 归档、缓存为 `None` 的 `.xlsx` 公式及未关闭桌面进程；（2）清洁上下文核验器对照公开指令 g 运行只读 Python `assert` 检查并核对 `ask_user` 澄清记录 Q。在异常守卫模式（`A3b`）下，短预算（t_max < 1,800 秒且剩余 >= 75 秒）或 1,800 秒预算下出现 W(s_T) 告警/主循环超时时触发后置核验，若核验后 W 缺陷数增加则自动回滚至核验前 tar 快照（第 6 节将其与无条件切分预算核验 `A3a` 对照）。为测试无内层 `Anchor`/`Verify` 钩子时的工具边界，我们亦通过 `AGENTS.md`/`CLAUDE.md` 在闭源 `Codex CLI v0.163.0` 与 `Claude Code v2.1.332` 上暴露 `zen_ctl`。",
     )
 
     # SECTION 4
@@ -658,65 +659,64 @@ def build_manuscript() -> Path:
     add_sec_heading(doc, "评测基准与确定性受控子集", level=3, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "我们在三套核心基准与四套外部基准上评测：（1）`OSWorld 2.0`（108 道跨应用工作流，15–35 个检查点，含 `ask_user` 与不可行任务检测；Yuan et al., 2026）及 `OSWorld-Verified`（10 领域共 369 全集 / 剔除 8 道外部 OAuth 后的 361 官方标准集；Xie et al., 2024）；（2）`GCBench`（18 款应用、12 类工作流共 440 题；Zhou et al., 2026）；（3）`OfficeBench`（300 题；Wang et al., 2024b）、`OfficeWorld`（180 题）、`SpreadsheetBench`（400 题；Ma et al., 2024）与 `OpenComputer`（900 题；Wei et al., 2026）。在冻结镜像 `sha256:8eb8192c1cb1` 上的同模型受控对比采用两套确定性子集：`OSWorld-Verified-50`（按官方目录顺序每领域取前 5 道合格题，N = 50，600 秒上限）与独立运行的系统抽样集 `OSWorld-2.0-Sys36`（严格 1-in-3 抽样 `003, 006, ..., 108`，N = 36；其中 `033` 与 `048` 因 OpenGL/WebGL 依赖无法在纯 CPU Xvfb 容器中运行，在全部 15 组中对称记 0.0 分，乘 36/34 可折算 N = 34 已执行比率）。跨全部 32 个受控组别共计 1,390 个任务-配置组合（1,360 次真实容器评测 + 30 个对称阻塞槽位）。",
+        f"我们在三套核心基准与四套外部基准上评测：（1）`OSWorld 2.0`（108 道跨应用工作流，15–35 个检查点，含 `ask_user` 与不可行任务检测；Yuan et al., 2026）及 `OSWorld-Verified`（10 领域共 369 全集 / 剔除 8 道外部 OAuth 后的 361 官方标准集；Xie et al., 2024）；（2）`GCBench`（18 款应用、12 类工作流共 440 题；Zhou et al., 2026）；（3）`OfficeBench`（300 题；Wang et al., 2024b）、`OfficeWorld`（180 题）、`SpreadsheetBench`（400 题；Ma et al., 2024）与 `OpenComputer`（900 题；Wei et al., 2026）。除 `OSWorld 2.0`（108 题）与 `OSWorld-Verified`（361/369 题）全量同基座评测外，我们在冻结镜像 `sha256:8eb8192c1cb1` 上构建两套确定性子集开展七款外部智能体与各环节消融对比：`OSWorld-Verified-50`（按官方目录顺序每领域取前 5 道合格题，N = 50，600 秒上限）与系统抽样集 `OSWorld-2.0-Sys36`（严格 1-in-3 抽样 `003, 006, ..., 108`，N = 36；其中 `033` 与 `048` 因 OpenGL/WebGL 依赖无法在纯 CPU Xvfb 容器中运行，在全部 14 组中对称记 0.0 分，乘 36/34 可折算 N = 34 已执行比率）。跨全部 31 个受控子集组别共计 {total_combos:,} 个任务-配置组合（{total_evals:,} 次真实容器评测 + {total_blks} 个对称阻塞槽位）。",
     )
     add_sec_heading(doc, "固定基座、各组运行上限与统计检验协议", level=3, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "受控实验将智能体基座（跨基座实验另测 `HY3`）、模拟用户与隔离评测器统一固定为 `HY4`，外部基线运行前物理清除容器内全部 Zen 文件。五款外部方法为适配统一 API 与容器环境的本地复现（表 3 标 *）：`OSWorld-ScreenAgent*`（40 步 `pyautogui`）、`OS-Symphony / Agent-S2*`（40 步视觉/OCR + 12 步 `CodeAgent`）、`StateAct*`（80/180 步代码优先 + GUI/网页子代理 + 3 轮结束门禁）、`OpenHands CodeAct*`（80/180 步）与 `mini-SWE-agent*`（80/180 步），另测官方商业 CLI 客户端 `OpenAI Codex CLI v0.163.0` 与 `Anthropic Claude Code v2.1.332`（各组时限与词元计量覆盖率见附录表 9）。评分均在回合结束后由未修改上游评测器执行（passed iff C_g=1），汇报 10,000 次配对 Bootstrap 95% CI、双侧精确 McNemar p 值、50,000 次配对置换 p 值以及统一绑定参照组 `A2` 的 Holm-Bonferroni 校正。",
+        "受控实验将智能体基座（跨基座实验另测 `HY3`）、模拟用户与隔离评测器统一固定为 `HY4`，外部基线运行前物理清除容器内全部 Zen 文件。五款外部方法为适配统一 API 与容器环境的本地复现（表 3 标 *）：`OSWorld-ScreenAgent*`（40 步 `pyautogui`）、`OS-Symphony / Agent-S2*`（40 步视觉/OCR + 12 步 `CodeAgent`）、`StateAct*`（80/180 步代码优先 + GUI/网页子代理 + 3 轮结束门禁）、`OpenHands CodeAct*`（80/180 步）与 `mini-SWE-agent*`（80/180 步），另测官方商业 CLI 客户端 `OpenAI Codex CLI v0.163.0` 与 `Anthropic Claude Code v2.1.332`（各组时限与词元计量覆盖率见附录表 8）。评分均在回合结束后由未修改上游评测器执行（passed iff C_g=1），汇报 10,000 次配对 Bootstrap 95% CI、双侧精确 McNemar p 值、50,000 次配对置换 p 值以及统一绑定参照组 `A2` 的 Holm-Bonferroni 校正。",
     )
 
     # SECTION 5
     add_sec_heading(doc, "5  主实验结果（Main Results）", level=1, allowed_bold=allowed_bold)
     add_booktabs_table(
         doc,
-        "表 2：`OSWorld-Verified`（官方 361 题 / 括号内全集 369 题）与 `OSWorld 2.0`（全集 108 题）全分母归档结果（%），严格区分二值全通率（Binary, C_g=1）与连续均分/部分分（Mean/Partial, C̄_g）。",
-        ["系统 / 归档配置", "环境交互模式与运行时限", "智能体模型", "OSW-Ver. 二值", "OSW-Ver. 均分", "OSW 2.0 二值", "OSW 2.0 部分分"],
+        "表 2：`OSWorld-Verified`（官方 361 题 / 括号内全集 369 题）与 `OSWorld 2.0`（全集 108 题）全分母结果（%），严格区分二值全通率（Binary, C_g=1）与连续均分/部分分（Mean/Partial, C̄_g）。",
+        ["系统 / 评测配置", "环境交互模式与运行时限", "智能体模型", "OSW-Ver. 二值", "OSW-Ver. 均分", "OSW 2.0 二值", "OSW 2.0 部分分"],
         [
             ["OSWorld-MCP (Jia et al., ICLR'26)", "屏幕 GUI + 158 个手工软件工具", "Claude-4-Sonnet", "49.50", "—", "—", "—"],
             ["OS-Symphony (Yang et al., ACL'26)", "屏幕 GUI + 记忆 + 检索 + 代码", "GPT-5 + UI-TARS", "—", "65.84§", "—", "—"],
-            ["Agent S3 (Best-of-10, Simular)", "多轨迹视觉采样 + 代码混合", "Opus 4.5 + GPT-5", "—", "72.58§", "—", "—"],
+            ["Agent S3 (Best-of-10, Simular)", "多次采样视觉 + 代码混合", "Opus 4.5 + GPT-5", "—", "72.58§", "—", "—"],
             ["Qwen 3.7-Plus (官方视觉基线)", "以人为中心屏幕像素交互", "Qwen 3.7-Plus", "—", "73.30§", "2.80", "21.50"],
             ["GPT-5.4 / GPT-5.5 (官方视觉基线)", "以人为中心屏幕像素交互", "GPT-5.4 / 5.5", "—", "75.00§", "13.00", "49.50"],
             ["Claude Opus 4.8 (参考 CUA 基线)", "以人为中心屏幕像素交互", "Claude Opus 4.8", "77.30", "80.90", "20.60", "54.80"],
             ["StateAct (Yang et al., 2026b)", "代码优先 + 视觉/网页子代理 + 门禁", "Claude Opus 4.8", "78.40", "81.90", "26.90", "61.60"],
             ["MiniMax M3.1 / GPT-5.6 Sol (v26.08)", "端到端屏幕视觉官方榜单", "M3.1 / GPT-5.6", "—", "75.19 / —", "26.85 / 27.34", "62.01 / 62.72"],
             ["Claude Opus 5 / Opus 5 max (v2.1)*", "前沿屏幕视觉 / 扩展思考*", "Claude Opus 5", "—", "— / 83.39", "31.43 / 44.33", "68.31 / 77.67"],
-            ["DSH + 工具桥接中间件 (基线归档)", "经 DSH 接入结构化工具桥 (600 秒)", "HY4", f"{osw_raw_361_bin} ({osw_raw_369_bin})", f"{osw_raw_361} ({osw_raw_369})", f"{v2_raw_b} ({v2_raw_n}/108)", v2_raw_m],
-            ["Zen 历史混合配置归档†", "多配置运行时 (1/2/3轨与退出审计)", "HY4 + Qwen标签†", f"{osw_zen_361_bin} ({osw_zen_369_bin})", f"{osw_zen_361} ({osw_zen_369})", "—", "—"],
-            ["Zen 早期单工作区审计版 (K=1)", "单工作区 + 退出前审计 (2,100 秒)", "HY4", "—", "—", f"{v2_k1_b} ({v2_k1_n}/108)", v2_k1_m],
-            ["Zen 多候选闭环版 (至多 K=2)‡", "并行 PAV + 清洁上下文核验", "HY4", "—", "—", f"{v2_k2_b} ({v2_k2_n}/108)", v2_k2_m],
+            ["DSH + 工具桥接中间件 (基线)", "经 DSH 接入结构化工具桥 (600 秒)", "HY4", f"{ow_raw['binary_361_pct']:.2f} ({ow_raw['binary_369_pct']:.2f})", f"{ow_raw['mean_361_pct']:.2f} ({ow_raw['mean_369_pct']:.2f})", f"{v2_raw['binary_pct']:.2f} ({v2_raw['passed']}/108)", f"{v2_raw['mean_pct']:.2f}"],
+            ["StateAct* (同基座本地复现)", "代码优先 + 子代理 + 门禁 (600 / 1,800 秒)", "HY4", f"{ow_sa['binary_361_pct']:.2f} ({ow_sa['binary_369_pct']:.2f})", f"{ow_sa['mean_361_pct']:.2f} ({ow_sa['mean_369_pct']:.2f})", f"{v2_sa['binary_pct']:.2f} ({v2_sa['passed']}/{v2_sa['n']})", f"{v2_sa['mean_pct']:.2f}"],
+            ["Zen (本文闭环 PAV)", "Project–Anchor–Verify (600 / 1,800 秒, 8eb8192c)", "HY4", f"{ow_zen['binary_361_pct']:.2f} ({ow_zen['binary_369_pct']:.2f})", f"{ow_zen['mean_361_pct']:.2f} ({ow_zen['mean_369_pct']:.2f})", f"{v2_zen['binary_pct']:.2f} ({v2_zen['passed']}/{v2_zen['n']})", f"{v2_zen['mean_pct']:.2f}"],
         ],
         allowed_bold,
-        shade_rows={10, 11, 12},
-        note=f"注：§为 OSWorld-Verified 官方连续任务得分口径；*为无同行评审智能体论文的榜单记录（调用原版评测器演化的 DarwinX [Zhang et al., 2026b] 为 44.44%）。†含 1/2/3 轨运行及 69/369 个带 Qwen 协同/回退标签的回合（其中 52 个为 hy4+qwen3.8-max），精确总分 {osw_zen_sum}。‡全部 101 道已执行 OSWorld 2.0 任务的入选轨迹均为 HY4（先前 10 道非 HY4 记录已使用带评分前 selection.json 凭证的纯 HY4 重测替换）。相对 DSH+中间件的双侧 McNemar p = {v2_k1_p}（K=1）与 p = {v2_k2_p}（K<=2）；相邻 24 对 22 为 p = {k2_24_vs_22['mcnemar_p']:.4f}。",
+        shade_rows={10, 11},
+        note=f"注：§为 OSWorld-Verified 官方连续任务得分口径；*为无同行评审智能体论文的榜单记录（调用原版评测器演化的 DarwinX [Zhang et al., 2026b] 为 44.44%）。StateAct* 与 Zen 均在冻结镜像 8eb8192c1cb1 上采用完全相同的纯 HY4 步数与时间预算（OSWorld-Verified：80 步 / 600 秒；OSWorld 2.0：180 步 / 1,800 秒）。Zen 相对 DSH+中间件的双侧 McNemar p 值：OSWorld-Verified 为 {_sci_str(float(p_ow_zr['mcnemar_p']))}，OSWorld 2.0 为 {_sci_str(float(p_v2_zr['mcnemar_p']))}。",
         font_pt=7.3,
     )
     add_figure(
         doc,
         FIG_DIR / "fig3_acl_main_results.png",
-        "图 3：全量基准对比。（a）`OSWorld 2.0`（108 题）各历史归档配置与公开基线对比；（b）`GCBench`（440 题，12 类工作流）：将动作空间扩展至 Zen 结构化状态基板与通用脚本（66.14%）超越受限 CLI 技能（48.2%）与纯屏幕 `GPT-5.4`（59.1%）；69.3%* 为对照评分器修补的技能参考值而非理论上界。",
+        "图 3：全量基准对比。（a）`OSWorld 2.0`（108 题）同基座 `HY4` 评测与公开基线对比；（b）`GCBench`（440 题，12 类工作流）：将动作空间扩展至 Zen 结构化状态基板与通用脚本（66.14%）超越受限 CLI 技能（48.2%）与纯屏幕 `GPT-5.4`（59.1%）；69.3%* 为对照评分器修补的技能参考值而非理论上界。",
     )
-    add_sec_heading(doc, "5.1 全量基准系统归档：OSWorld 2.0 与 OSWorld-Verified", level=2, allowed_bold=allowed_bold)
+    add_sec_heading(doc, "5.1 全量基准同基座评测：OSWorld 2.0 与 OSWorld-Verified", level=2, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        f"表 2 与图 3a 汇报了区分二值全通率与连续均分/部分分（参照 Yang et al., 2026b 表 4c）的全分母归档结果。工具调用日志确认，历史 `DeepSeek-Harness` 基线运行于 `middleware` 模式并实际调用了结构化工具（`OSWorld 2.0` 中 84/96 道已评任务共调用 558 次；`OSWorld-Verified` 中 289/335 道任务调用 1,969 次），在 600 秒时限下（`OSWorld 2.0` 有 79/96 超时）完成 {v2_raw_n}/108（{v2_raw_b}%；部分分 {v2_raw_m}%）。升级至带退出前审计的早期单工作区运行时（默认 2,100 秒时限，68/101 含非空 `auditor_verdict`）达到 {v2_k1_n}/108（{v2_k1_b}%；部分分 {v2_k1_m}%，较中间件基线净胜 15:0，p = {v2_k1_p}）；至多 K=2 多候选版本达到 {v2_k2_n}/108（{v2_k2_b}%；101 道已执行题为 23.76%；部分分 {v2_k2_m}%，净胜 17:0，p = {v2_k2_p}），超过 `GPT-5.4/5.5`（13.00%）与 `Claude Opus 4.8` 屏幕视觉基线（20.60%）。在三份 108 题归档共同完成评测的 {c96['n_common_evaluated']} 道交集任务上，通过数仍为 {c96['raw_passed']}、{c96['k1_passed']} 与 {c96['k2_passed']}。由于三份历史归档在镜像与时限上亦不同，比较相邻 K<=2（24/108）与早期单工作区（22/108）更接近隔离多候选合成效应：4 胜 2 负（二值 p = {k2_24_vs_22['mcnemar_p']:.4f}；部分分 +{k2_24_vs_22['diff_mean_pp']:.2f} pp，95% CI [{k2_24_vs_22['diff_mean_ci95'][0]:+.2f}, {k2_24_vs_22['diff_mean_ci95'][1]:+.2f}] pp，置换 p = {k2_24_vs_22['permutation_p']:.4f}），呈正向增益但单靠该差值本身不构成独立显著性证明。在 `OSWorld-Verified` 上，历史混合归档在官方 361 题上达 {osw_zen_361_bin}% 二值通过率与 {osw_zen_361}% 连续均分（369 全集为 {osw_zen_369_bin}% / {osw_zen_369}%）。",
+        f"表 2 与图 3a 汇报了区分二值全通率与连续均分/部分分（参照 Yang et al., 2026b 表 4c）的全分母结果。工具调用日志确认，`DeepSeek-Harness` 工具桥接基线运行于 `middleware` 模式并实际调用了结构化工具（`OSWorld 2.0` 中 84/96 道已评任务共调用 558 次；`OSWorld-Verified` 中 289/335 道任务调用 1,969 次），在 600 秒时限下分别完成 {v2_raw['passed']}/108（{v2_raw['binary_pct']:.2f}%；部分分 {v2_raw['mean_pct']:.2f}%）与 {ow_raw['binary_361_pct']:.2f}% 二值 / {ow_raw['mean_361_pct']:.2f}% 均分。在冻结镜像 `8eb8192c1cb1` 的统一纯 `HY4` 预算下，Zen 在官方 361 题 `OSWorld-Verified` 上取得 {ow_zen['binary_361_pct']:.2f}% 二值通过率（{ow_zen['passed_361']}/{ow_zen['n_361']}）与 {ow_zen['mean_361_pct']:.2f}% 连续均分（全集 369 题保留 8 道私人 OAuth 题记 0 分下为 {ow_zen['binary_369_pct']:.2f}% / {ow_zen['mean_369_pct']:.2f}%；较中间件基线均分提升 +{p_ow_zr['diff_mean_pp']:.2f} pp，McNemar p = {_sci_str(float(p_ow_zr['mcnemar_p']))}；同模型 `StateAct*` 为 {ow_sa['binary_361_pct']:.2f}% 二值 / {ow_sa['mean_361_pct']:.2f}% 均分，Δ均分 = {p_ow_zsa['diff_mean_pp']:+.2f} pp，置换 p = {p_ow_zsa['permutation_p']:.4f}），超越公开视觉/混合基线 `OS-Symphony`（65.84%）与 `GPT-5.4` CUA（75.00%）。在全部 108 道 `OSWorld 2.0` 工作流（1,800 秒上限）上，Zen 取得 {v2_zen['binary_pct']:.2f}% 二值通过率（{v2_zen['passed']}/{v2_zen['n']}）与 {v2_zen['mean_pct']:.2f}% 部分分（较中间件基线 +{p_v2_zr['diff_mean_pp']:.2f} pp，McNemar p = {_sci_str(float(p_v2_zr['mcnemar_p']))}；同模型 `StateAct*` 为 {v2_sa['binary_pct']:.2f}% 二值 / {v2_sa['mean_pct']:.2f}% 部分分，Δ部分分 = {p_v2_zsa['diff_mean_pp']:+.2f} pp，95% CI [{p_v2_zsa['diff_mean_ci95'][0]:+.2f}, {p_v2_zsa['diff_mean_ci95'][1]:+.2f}] pp，置换 p = {p_v2_zsa['permutation_p']:.4f}）。",
     )
 
     add_sec_heading(doc, "5.2 净化容器同模型（固定 HY4）下与七款智能体设计的受控对比", level=2, allowed_bold=allowed_bold)
     add_booktabs_table(
         doc,
-        "表 3：净化容器固定 `HY4` 下在 `OSWorld-Verified-50`（N = 50）与独立运行的 `OSWorld-2.0-Sys36`（N = 36，镜像 `8eb8192c1cb1`）上的头对头对比。",
+        "表 3：净化容器固定 `HY4` 下在 `OSWorld-Verified-50`（N = 50）与 `OSWorld-2.0-Sys36`（N = 36，镜像 `8eb8192c1cb1`）上的头对头对比。",
         ["智能体框架（固定 HY4）", "实现方式与出处", "Ver50 二值", "V50 均分", "V50 词元", "V50 p", "Sys36 二值", "S36 部分分", "S36 词元", "S36 p (二值/部分)"],
         t2_rows,
         allowed_bold,
-        shade_rows={7, 8, 9, 10},
-        note="注：*为统一容器与 API 环境下的本地复现实现。全部 p 值均相对固定单工作区参照组 A2 计算（V50：双侧精确 McNemar；S36：二值 McNemar / 部分分 50,000 次配对置换）。◊为非零 CLI 遥测回合的计量均值（Codex：46/50、21/34；Claude：48/50、26/34）。§A3a 未含独立核验计数器。‡胜出单轨词元（双轨+核验总计约 6.7M；将显式主循环超时计 0 分则为 25.00% [9/36] / 45.28%）。",
+        shade_rows={7, 8, 9},
+        note="注：*为统一容器与 API 环境下的本地复现实现。全部 p 值均相对固定参照组 A2 计算（V50：双侧精确 McNemar；S36：二值 McNemar / 部分分 50,000 次配对置换）。◊为非零 CLI 遥测回合的计量均值（Codex：46/50、21/34；Claude：48/50、26/34）。§A3a 未含独立核验词元计数器。",
         font_pt=6.9,
     )
     add_body_para(
         doc,
-        f"表 3 与图 4a 使每一行在两套子集上严格保持同一配置，并统一以单工作区 `A2`（`Project+Anchor`）为统计参照：（1）视觉与混合循环在脱离闭源专用视觉接地后显著退化：在 `Ver-50` 上，`OS-Symphony*`（p = 0.0001）、`OpenHands*`（p = 0.0003）与 `ScreenAgent*`（p = 0.0003）经 8 组二值 Holm 校正后均满足 p_Holm <= 0.0019；在 `Sys36` 上三者二值通过均为 0/36（原始 McNemar p = 0.0078，8 组二值 p_Holm = 0.0625 [7 组为 0.0547]，连续部分分置换 p_Holm = 0.00016）。（2）在代码与代码优先设计中，`mini-SWE-agent*` 从 `Ver-50` 的 74.00% 降至 `Sys36` 的 8.33%，`OpenHands*` 无输出裁剪单题达 12.39M 词元。在短程 `Ver-50` 上，`StateAct*`（84.00%，42/50）与 `Zen A3a`（84.00%）持平并略高于 `A2`（78.00%，p = 0.5488）；在 `Sys36` 上，`Codex CLI` 为 9/36（部分分 47.18%，p = 0.4671），`Claude Code` 为 7/36（部分分 49.16%）。关键在于 30 检查点的长程 `Sys36` 上，单工作区 `A2` 与 `StateAct*` 二值完成数完全持平（均为 8/36，2:2 互有胜负，p = 1.0000），同时取得更高子目标部分分（52.28% 对比 43.33%，+{a2_vs_sa_diff:.2f} pp，配对 95% CI {a2_vs_sa_ci} pp，未校正置换 p = {a2_vs_sa_p:.4f}，8 组 Holm p_Holm = {a2_vs_sa_holm8:.4f}）。独立运行的双候选 `A3c` 达到 10/36（27.78%，部分分 53.16%；附录表 10 将该独立实验与 108 题归档在相同 36 个 ID 上的 7/36 [40.93%] 切片并列对照）。",
+        f"表 3 与图 4a 使每一行在两套子集上严格保持同一配置，并统一以 `A2`（`Project+Anchor`）为统计参照：（1）视觉与混合循环在脱离闭源专用视觉接地后显著退化：在 `Ver-50` 上，`OS-Symphony*`（p = 0.0001）、`OpenHands*`（p = 0.0003）与 `ScreenAgent*`（p = 0.0003）经 8 组二值 Holm 校正后均满足 p_Holm <= 0.0019；在 `Sys36` 上三者二值通过均为 0/36（原始 McNemar p = 0.0078，8 组二值 p_Holm = 0.0625 [7 组为 0.0547]，连续部分分置换 p_Holm = 0.00016）。（2）在代码与代码优先设计中，`mini-SWE-agent*` 从 `Ver-50` 的 74.00% 降至 `Sys36` 的 8.33%，`OpenHands*` 无输出裁剪单题达 12.39M 词元。在短程 `Ver-50` 上，`StateAct*`（84.00%，42/50）与 `Zen A3a`（84.00%）持平并略高于 `A3b`（82.00%，41/50）与 `A2`（78.00%，p = 0.5488）；在 `Sys36` 上，`Codex CLI` 为 9/36（部分分 47.18%，p = 0.4671），`Claude Code` 为 7/36（部分分 49.16%）。关键在于 30 检查点的长程 `Sys36` 上，`A2` 与 `StateAct*` 二值完成数完全持平（均为 8/36，2:2 互有胜负，p = 1.0000），同时取得更高子目标部分分（52.28% 对比 43.33%，+{a2_vs_sa_diff:.2f} pp，配对 95% CI {a2_vs_sa_ci} pp，未校正置换 p = {a2_vs_sa_p:.4f}，8 组 Holm p_Holm = {a2_vs_sa_holm8:.4f}）。",
     )
 
     add_sec_heading(doc, "5.3 GCBench 扩展结构化动作空间与外部基板迁移", level=2, allowed_bold=allowed_bold)
@@ -729,78 +729,77 @@ def build_manuscript() -> Path:
         gcb_rows_zh,
         allowed_bold,
         shade_rows={6},
-        font_pt=7.2,
+        font_pt=7.1,
     )
     add_body_para(
         doc,
-        f"表 4 与图 3b 在相同 440 道 `GCBench` 任务与官方验证器上对比了三种接口设置。在 Zhou et al. (2026) 第 3 节中，CLI 基线被限制仅能调用预封装 `CLI-Anything` 技能而不直接编辑底层产物（`Codex GPT-5.5` 为 48.2%，对照评分脚本修补后为 69.3%*，纯屏幕 `GPT-5.4` 为 59.1%）。通过 `DeepSeek-Harness` 中间件开放 Zen 的 `Project` 结构化办公/PDF/DOM 基板与通用脚本（不含 `pin_fact` 或 `Verify`）后达到 66.14%（291/440，95% CI [61.59%, 70.45%]），增益集中在有状态类别 `Doc.`（82.1%）、`Gra.`（75.6%）、`Slide.`（78.1%）、`Sheet.`（58.3%）、`Comm.`（100.0%）与 `Web`（64.7%）。将同一结构化工具基板用于四套外部基准（表 5，每套记录 621–3,037 次基板工具调用）在 `OfficeBench` 达 62.67%、`OfficeWorld` 达 73.33%、`SpreadsheetBench` 达 72.50%、`OpenComputer` 达 63.78%（剔除与 `GCBench` 共享 ID 的 414 题后，486 道非共享题为 {oc_sens['non_shared_passed']}/{oc_sens['non_shared_total']} = {oc_sens['non_shared_binary_pct']:.2f}%）。",
+        f"表 4 与图 3b 在相同 440 道 `GCBench` 任务与官方验证器上对比了三种动作空间设置。Zhou et al. (2026)（§3）将 CLI 基线限制为仅调用预置 `CLI-Anything` 包装器而不直接改写产物文件（`Codex GPT-5.5` 为 48.2%，对照评分日志打补丁后为 69.3%*，纯屏幕 `GPT-5.4` 为 59.1%）。经 `DeepSeek-Harness` 中间件开放结构化状态基板与通用脚本（共享 Zen 的 `Project` 办公/PDF/DOM 工具，不含 `pin_fact` 或 `Verify`）后达到 66.14%（291/440，95% CI [61.59%, 70.45%]），优势集中在重内部状态的 `Doc.`（82.1%）、`Gra.`（75.6%）、`Slide.`（78.1%）、`Sheet.`（58.3%）、`Comm.`（100.0%）与 `Web`（64.7%）。将该基板部署至四套外部基准（表 5，每套件 621–3,037 次基板调用）分别在 `OfficeBench` 达 62.67%、`OfficeWorld` 达 73.33%、`SpreadsheetBench` 达 72.50%、`OpenComputer` 达 63.78%（486 道非共享 ID 上为 {oc_sens['non_shared_binary_pct']:.2f}%）。",
     )
     add_booktabs_table(
         doc,
-        f"表 5：Zen 的 `Project` 结构化状态基板经 `DeepSeek-Harness` 中间件在四套外部基准上的迁移结果（`HY4`，330–420 秒时限；第二个括号比例为调用结构化基板工具的已评任务占比；‡平均奖励 76.61%，含 15 道规范哈希完全相同而复用的任务，剔除全部 414 个共享 ID 后为 {oc_sens['non_shared_passed']}/{oc_sens['non_shared_total']} = {oc_sens['non_shared_binary_pct']:.2f}%）。",
-        ["评测基准", "题数", "公开参考基线", "Zen 结构化基板 (DSH+MW, HY4)"],
+        f"表 5：经 `DeepSeek-Harness` 中间件迁移 Zen Project 结构化状态基板至四套外部基准（HY4，330–420 秒上限；括号第二项为实际调用结构化基板工具的已评任务比）。†保留 OfficeBench 1 道运行错误及 OfficeWorld 16 道损坏 ZIP + 1 道运行错误计 0.0 分；‡均分奖励 76.61%，含 15 道规范哈希与 GCBench 完全一致的复用题，剔除全部 414 个共享 ID 后为 {oc_sens['non_shared_passed']}/{oc_sens['non_shared_total']}（{oc_sens['non_shared_binary_pct']:.2f}%）。",
+        ["外部评测基准", "官方题数", "公开代表性基线", "Zen 结构化基板 (DSH+MW, HY4)"],
         [
-            ["OfficeBench", "300", "GPT-4o Agent: 47.0%", "62.67% (188/300; 281/299 工具活跃)†"],
-            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (132/180; 122/163 工具活跃)†"],
-            ["SpreadsheetBench", "400", "ReAct: 45.5% / v2: 70.0%", "72.50% (290/400; 392/400 工具活跃)"],
-            ["OpenComputer", "900", "Kimi-K2.6: 58.8% / Sonnet: 64.4%", "63.78% (574/900; 705/896 工具活跃)‡"],
+            ["OfficeBench", "300", "GPT-4o Agent: 47.0%", "62.67% (188/300; 281/299)†"],
+            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (132/180; 122/163)†"],
+            ["SpreadsheetBench", "400", "ReAct: 45.5% / v2: 70.0%", "72.50% (290/400; 392/400)"],
+            ["OpenComputer", "900", "Kimi-K2.6: 58.8% / Sonnet: 64.4%", "63.78% (574/900; 705/896)‡"],
         ],
         allowed_bold,
-        font_pt=8.0,
+        font_pt=8.1,
     )
 
     # SECTION 6
-    add_sec_heading(doc, "6  配置消融与机制分析（Configuration Ablation & Analysis）", level=1, allowed_bold=allowed_bold)
+    add_sec_heading(doc, "6  配置消融与机制分析（Configuration Ablation and Analysis）", level=1, allowed_bold=allowed_bold)
     add_figure(
         doc,
         FIG_DIR / "fig4_acl_ablation_generality.png",
-        "图 4：固定 `HY4` 受控分析。（a）非拼接单工作区（K=1，`A2` 与 `A3b`）在 `Ver-50` 与 `Sys36` 上与七款外部智能体的对比；（b）`Sys36` 上的外层工具挂载与完整配置消融（`A0`–`A3c`）。",
+        "图 4：固定 `HY4` 受控机制分析：（a）`Zen A2` 与 `A3b` 同七款外部智能体在 `Ver-50` 与 `Sys36` 上的非拼接对比；（b）`Sys36` 上的外层工具文档挂载与 `A0`–`A3b` 完整环节消融。",
     )
     add_booktabs_table(
         doc,
-        "表 6：在 `Ver-50`（N = 50）与 `Sys36`（N = 36，纯 `HY4`）上的配置消融与外层工具挂载对比（`A0`–`A2` 共享有界输出截断；括号内 `zen_ctl` 计数为已评 `Sys36` 任务中实际调用 `zen_ctl` 的任务数）。",
-        ["受控配置（固定 HY4）", "Ver50 二值", "Sys36 二值", "Sys36 部分分", "Sys36 词元"],
+        "表 6：`Ver-50`（N = 50）与 `Sys36`（N = 36，纯 `HY4`）上的配置消融与外层工具挂载对比。A0–A2 共享有界输出截断；括号内 `zen_ctl` 比例为实际调用 `zen_ctl` 的已评 `Sys36` 任务数。",
+        ["受控实验配置（固定 HY4）", "Ver50 二值", "Sys36 二值", "Sys36 部分分", "Sys36 词元"],
         [
-            ["Claude Code (K=1 原生, 0/34 zen_ctl)", "76.00% (38/50)", "19.44% (7/36)", "49.16%", _fmt_arm(s36, "claude_vanilla_hy4", 36, True)[2]],
+            ["Claude Code (原生直连, 0/34 zen_ctl)", "76.00% (38/50)", "19.44% (7/36)", "49.16%", _fmt_arm(s36, "claude_vanilla_hy4", 36, True)[2]],
             ["Claude Code + Zen 外层挂载 (33/34 zen_ctl)", "—", "19.44% (7/36)", "44.24%", _fmt_arm(s36, "claude_zen_outer_hy4", 36, True)[2]],
-            ["OpenAI Codex CLI (K=1 原生, 0/34 zen_ctl)", "64.00% (32/50)", "25.00% (9/36)", "47.18%", _fmt_arm(s36, "codex_vanilla_hy4", 36, True)[2]],
-            ["OpenAI Codex CLI + Zen 外层挂载 (34/34 zen_ctl)", "—", "16.67% (6/36)", "46.47%", _fmt_arm(s36, "codex_zen_outer_hy4", 36, True)[2]],
-            ["A0: 有界输出裁剪基础终端 (K=1)", za0_vb, za0_sb, za0_sm, za0_st],
-            ["A1: + Project 保状态工具与提示 (K=1)", za1_vb, za1_sb, za1_sm, za1_st],
-            ["A2: + Anchor 抗压缩事实库与初始扫描 (K=1)", za2_vb, za2_sb, za2_sm, za2_st],
-            ["A3a: + Verify 单工作区切分时限 (1200+600s, K=1)§", za3a_vb, za3a_sb, za3a_sm, f"{za3a_st}§"],
-            ["A3b: + Verify 单工作区守卫核验 (K=1)", za3b_vb, za3b_sb, za3b_sm, za3b_st],
-            ["A3c: + Verify 双候选并行合成 (K=2, 2x Rollout)", "—", za3c_sb, za3c_sm, "3.11M/轨"],
+            ["Codex CLI (原生直连, 0/34 zen_ctl)", "64.00% (32/50)", "25.00% (9/36)", "47.18%", _fmt_arm(s36, "codex_vanilla_hy4", 36, True)[2]],
+            ["Codex CLI + Zen 外层挂载 (34/34 zen_ctl)", "—", "16.67% (6/36)", "46.47%", _fmt_arm(s36, "codex_zen_outer_hy4", 36, True)[2]],
+            ["A0: 有界输出裁剪基础终端", za0_vb, za0_sb, za0_sm, za0_st],
+            ["A1: + Project 保状态工具与提示", za1_vb, za1_sb, za1_sm, za1_st],
+            ["A2: + Anchor 抗压缩事实库与初始扫描", za2_vb, za2_sb, za2_sm, za2_st],
+            ["A3a: + Verify 切分时限核验 (1200+600s)§", za3a_vb, za3a_sb, za3a_sm, f"{za3a_st}§"],
+            ["A3b: + Verify 异常守卫核验 (本文)", za3b_vb, za3b_sb, za3b_sm, za3b_st],
         ],
         allowed_bold,
-        shade_rows={6, 8, 9},
-        font_pt=7.6,
+        shade_rows={6, 8},
+        font_pt=7.9,
     )
-    add_sec_heading(doc, "6.1 剥离工具基板、抗压缩保持与核验调度的各自作用", level=2, allowed_bold=allowed_bold)
+    add_sec_heading(doc, "6.1 工具基板、抗压缩保持与核验调度的解耦分析", level=2, allowed_bold=allowed_bold)
     add_body_para(
         doc,
         f"表 6、图 4b 与附录 C 揭示三项核心实证结论：\n"
-        f"1. `A0 -> A1 -> A2`：加入 `Project` 工具与提示（`A1`）在 `Ver-50` 上净增 +5 题（36 升至 41/50），并将 `Sys36` 部分分从 42.01% 升至 45.03%（`T015`：0.281 -> 1.000）；继续加入 `Anchor` 事实库与初始工作区扫描（`A2`）在 `Ver-50` 上为 39/50，同时将 `Sys36` 部分分推升至 52.28%（较 `A0` +{a2_vs_a0_diff:.2f} pp，配对 95% CI {a2_vs_a0_ci} pp，未校正 p = {a2_vs_a0_p:.4f}，5 变体对 `A0` 的 Holm p_Holm = {a2_vs_a0_holm5:.4f}；较 `A1` +7.25 pp，p = 0.2459）。由于 `Ver-50` 与 `Sys36` 在领域分布、抽样方式与时限上不同，我们将其表述为跨配置经验趋势而非纯粹步长效应。\n"
-        f"2. 核验预算权衡（`A3a/b/c`）：在单工作区预留后置核验预算在 `Ver-50` 上达 41–42/50，但在 1,800 秒 `Sys36` 上使完成率从 8/36（52.28%）降至 6/36（`A3a` 为 44.56%，1,200 秒主时限使主循环超时从 1/34 升至 8/34，`T054` 得分 0.9992 但 C_g=0；`A3b` 为 46.87%）。引入第二条候选轨迹的 `A3c` 完成 10/36（53.16% 部分分，较 `A0` +{float(a3c_vs_a0['diff_mean_pp']):.2f} pp，p = {float(a3c_vs_a0['permutation_mean_p']):.4f}，Holm p_Holm = 0.0929；较 `A2` +{float(a3c_vs_a2['diff_mean_pp']):.2f} pp，p = {float(a3c_vs_a2['permutation_mean_p']):.4f}）。{fork_sentence_zh}\n"
-        f"3. 外层工具挂载与 `HY3` 跨基座扩展：命令日志确认 `Codex Outer` 与 `Claude Outer` 分别在 34/34 与 33/34 道已评 `Sys36` 任务中实际调用了 `zen_ctl`（原生组为 0/34），但在缺乏内层 `Anchor`/`Verify` 协同时部分分反而微降（47.18% -> 46.47%；49.16% -> 44.24%）。反之，在 `Ver-50` 上将 `HY4` 换为 `HY3`（附录表 14）依然保持 `Zen A3b` 第一（{hy3_zn_b}，均分 {hy3_zn_m}，词元 {hy3_zn_t}，高于 `StateAct*` {hy3_sa_b}、`A0` {hy3_raw_b}、`Claude Code` {hy3_cl_b} 与 `ScreenAgent*` {hy3_scr_b}）。",
+        f"1. `A0 -> A1 -> A2`：加入 `Project` 工具与提示（`A1`）在 `Ver-50` 上净增 +5 题（36 升至 41/50），并将 `Sys36` 部分分从 42.01% 升至 45.03%（`T015`：0.281 -> 1.000）；继续加入 `Anchor` 事实库与初始工作区扫描（`A2`）在 `Ver-50` 上为 39/50，同时将 `Sys36` 部分分推升至 52.28%（较 `A0` +{a2_vs_a0_diff:.2f} pp，配对 95% CI {a2_vs_a0_ci} pp，未校正 p = {a2_vs_a0_p:.4f}，4 变体对 `A0` 的 Holm p_Holm = {a2_vs_a0_holm4:.4f}；较 `A1` +7.25 pp，p = 0.2459）。由于 `Ver-50` 与 `Sys36` 在领域分布、抽样方式与时限上不同，我们将其表述为跨配置经验趋势而非纯粹步长效应。\n"
+        f"2. 核验调度权衡（`A3a` vs. `A3b`）：无条件从 1,800 秒时限中切出 600 秒用于后置核验（`A3a`）虽在短程 `Ver-50` 上达 42/50，却使长程 `Sys36` 主循环超时从 1/34 升至 8/34、部分分降至 44.56%（例如 `T054` 得分 0.9992 但 C_g=0）。改用异常告警触发并保留 1,680 秒主时限及 tar 快照回滚守卫（`A3b`）将 `Sys36` 超时重新压回 1/34（部分分升至 46.87%），同时在 `Ver-50` 上保持 41/50（82.00%，均分 84.89%）。{fork_sentence_zh}\n"
+        f"3. 外层工具挂载与 `HY3` 跨基座扩展：命令日志确认 `Codex Outer` 与 `Claude Outer` 分别在 34/34 与 33/34 道已评 `Sys36` 任务中实际调用了 `zen_ctl`（原生组为 0/34），但在缺乏内层 `Anchor`/`Verify` 协同时部分分反而微降（47.18% -> 46.47%；49.16% -> 44.24%）。反之，在 `Ver-50` 上将 `HY4` 换为 `HY3`（附录表 13）依然保持 `Zen A3b` 第一（{hy3_zn_b}，均分 {hy3_zn_m}，词元 {hy3_zn_t}，高于 `StateAct*` {hy3_sa_b}、`A0` {hy3_raw_b}、`Claude Code` {hy3_cl_b} 与 `ScreenAgent*` {hy3_scr_b}）。",
         first_line_indent_cm=0.0,
     )
-    add_sec_heading(doc, "6.2 端到端任务实例分析与开发期 Oracle 空间", level=2, allowed_bold=allowed_bold)
+    add_sec_heading(doc, "6.2 端到端任务实例分析与得分分层统计", level=2, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        f"在含 32 项评分检查的企业差旅报销任务 `T034` 中，未过滤的浏览器配置检查会误重启 Chromium 并清空 `sessionStorage`（0.0000 分）；Project 的 F_user 过滤器保留活动会话、Anchor 留存制度限额达到 0.9688（31/32），Verify 合并 `ask_user` 澄清答复达到 1.0000。在 108 题 K<=2 归档中，Zen 满分通过 {st['pass_100']} 题（{v2_k2_b}%），{st['high_070_100']} 题处于 [0.70, 1.00)，{st['mid_000_070']} 题处于 (0.00, 0.70)，{st['zero_non_visual']} 题为 0.00（含 2 道 GitLab），另有 5 道实时视觉题（跨 14 次异构开发运行的事后逐题 Oracle 并集达 34/108 [31.48%] / 61.85%，仅作历史开发期参考上界）。",
+        f"在含 32 项评分检查的企业差旅报销任务 `T034` 中，未过滤的浏览器配置检查会误重启 Chromium 并清空 `sessionStorage`（0.0000 分）；Project 的 F_user 过滤器保留活动会话、Anchor 留存制度限额达到 0.9688（31/32），Verify 核对 `ask_user` 澄清答复达到 1.0000。在全部 {v2_zen['n']} 道 `OSWorld 2.0` 任务中，Zen 满分通过 {st['pass_100']} 题（{v2_zen['binary_pct']:.2f}%），{st['high_070_100']} 题处于 [0.70, 1.00)，{st['mid_000_070']} 题处于 (0.00, 0.70)，{st['zero_non_visual']} 题为 0.00（含 2 道外部 GitLab 题），另有 {st['realtime_visual']} 道实时视觉题。",
     )
 
     # SECTION 7
     add_sec_heading(doc, "7  结论（Conclusion）", level=1, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "以人为中心设计的计算机环境——隐藏的软件内部状态、冗长输出与日志、单窗口程序生命周期以及仅报崩溃的退出码——在经规则筛查未触发连续视觉标志的 99.25%（3,599 题中仅 0.75% 触发标志）任务上制约了符号语言智能体。通过系统剥离结构化状态映射（Project）、豁免截断的约束保持（Anchor）与清洁上下文核验调度（Verify），Zen 阐明了运行时环境适应在跨应用工作流中的有效机制以及单工作区核验的预算权衡。",
+        "以人为中心设计的计算机环境——隐藏的软件内部状态、冗长输出与日志、单窗口程序生命周期以及仅报崩溃的退出码——在经规则筛查未触发连续视觉标志的 99.25%（3,599 题中仅 0.75% 触发标志）任务上制约了符号语言智能体。通过系统剥离结构化状态映射（Project）、豁免截断的约束保持（Anchor）与异常守卫核验（Verify），Zen 阐明了运行时环境适应在跨应用工作流中的有效机制以及后置核验的预算权衡。",
     )
     add_sec_heading(doc, "局限性（Limitations）", level=1, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "第一，我们对 3,599 道任务的调查是基于可复现规则的筛查，而非对每道未标记任务状态完备性的穷尽形式化证明：标记出的 0.75%（27/3,599）任务确需实时视觉/X11/画布闭环控制（且 `033, 048` 因 OpenGL/WebGL 依赖无法在我们的纯 CPU 容器环境中运行），而未标记任务仍可能涉及精细二维视觉几何判断，静态标尺截图在此类场景下仍有局限。第二，尽管物理隔离的官方评测器杜绝了运行期接触评分脚本（Judge-Blind），但在公开基准上的迭代开发意味着本文结果属于开发基线而非未见任务家族上的盲测留出集确认；此外受控子集样本量（N = 50 与 N = 36）适中，强代码优先框架间的细粒度差异在严格 8 组 Holm-Bonferroni 校正后属探索性证据，且单工作区后置核验在短时限与 1,800 秒长时限间存在收益权衡。第三，外层工具实验特定测试了 `Codex CLI v0.163.0` 与 `Claude Code v2.1.332` 的 `AGENTS.md`/`CLAUDE.md` 文档提示集成（其 CLI 日志在部分回合亦省略了词元遥测事件），而非原生 MCP/钩子插件。",
+        "第一，我们对 3,599 道任务的调查是基于可复现规则的筛查，而非对每道未标记任务状态完备性的穷尽形式化证明：标记出的 0.75%（27/3,599）任务确需实时视觉/X11/画布闭环控制（且 `033, 048` 因 OpenGL/WebGL 依赖无法在我们的纯 CPU 容器环境中运行），而未标记任务仍可能涉及精细二维视觉几何判断，静态标尺截图在此类场景下仍有局限。第二，尽管物理隔离的官方评测器杜绝了运行期接触评分脚本（Judge-Blind），但在公开基准上的迭代开发意味着本文结果属于开发基线而非未见任务家族上的盲测留出集确认；此外受控子集样本量（N = 50 与 N = 36）适中，强代码优先框架间的细粒度差异在严格 8 组 Holm-Bonferroni 校正后属探索性证据，且后置核验在短时限与 1,800 秒长时限间存在收益权衡。第三，外层工具实验特定测试了 `Codex CLI v0.163.0` 与 `Claude Code v2.1.332` 的 `AGENTS.md`/`CLAUDE.md` 文档提示集成（其 CLI 日志在部分回合亦省略了词元遥测事件），而非原生 MCP/钩子插件。",
     )
     add_sec_heading(doc, "伦理声明（Ethics Statement）", level=1, allowed_bold=allowed_bold)
     add_body_para(
@@ -882,36 +881,24 @@ def build_manuscript() -> Path:
     add_sec_heading(doc, "附录 B  运行时配置溯源、等预算分叉检验与各应用领域分项表现", level=1, allowed_bold=allowed_bold)
     add_booktabs_table(
         doc,
-        "表 9：全量归档与受控实验组的运行器、容器镜像前缀、步数/时间上限、超时率、词元计量覆盖率与工具调用活跃度溯源总表。",
-        ["归档 / 受控实验组", "运行器与模式", "镜像前缀", "主循环上限", "核验上限", "已评/阻塞/错", "超时数", "词元覆盖 / 工具活跃"],
+        "表 8：全量运行与受控实验组的运行器、容器镜像前缀、步数/时间上限、超时率、词元计量覆盖率与工具调用活跃度溯源总表。",
+        ["全量运行 / 受控实验组", "运行器与模式", "镜像前缀", "主循环上限", "核验上限", "已评/阻塞/错", "超时数", "词元覆盖 / 工具活跃"],
         [
             ["OSW 2.0 DSH+中间件 (108)", "deepseek-harness (MW)", "75ea8f5e35fb", "600 s", "无", "96/10/2", "79/96", "96/96 词元; 84/96 工具 (558)"],
-            ["OSW 2.0 Zen 早期单工作区 (108)", "mm-runner (1-WS+审计)", "cc2d8b4b40b5", "160步/2,100s", "循环内审计", "101/7/0", "24/101", "101/101 词元; 68/101 审计"],
-            ["OSW 2.0 Zen K<=2 归档 (108)", "run_zen_osworld (K<=2)", "8eb8192c1cb1", "220步/1800-2400s", "26步/1080s", "101/7/0", "10/101", "101/101 HY4; 10 selection.json"],
+            [f"OSW 2.0 StateAct* 全量 ({v2_sa['n']})", "run_clean (StateAct*)", "8eb8192c1cb1", "180步/1800s", "3轮门禁", f"{v2_sa['evaluated']}/{v2_sa['blocked']}/{v2_sa['errors']}", f"{v2_sa['timed_out_in_evaluated']}/{v2_sa['evaluated']}", "100% 纯 HY4; 0 zen_ctl"],
+            [f"OSW 2.0 Zen 全量 ({v2_zen['n']})", "run_clean (守卫 PAV)", "8eb8192c1cb1", "180步/1680+120s", "8步守卫", f"{v2_zen['evaluated']}/{v2_zen['blocked']}/{v2_zen['errors']}", f"{v2_zen['timed_out_in_evaluated']}/{v2_zen['evaluated']}", "100% 纯 HY4 (含核验)"],
             ["OSW-Ver. DSH+中间件 (369)", "deepseek-harness (MW)", "75ea8f5e35fb", "600 s", "无", "335/22/12", "81/335", "335/335 词元; 289/335 工具"],
-            ["OSW-Ver. Zen 混合归档 (369)", "mm-runner (1/2/3轨)", "cc2d8b4b40b5", "120步/900-1800s", "审计+2/3轨", "361/8/0", "0/361", "69/369 Qwen 标签"],
+            [f"OSW-Ver. StateAct* 全量 ({ow_sa['n_369']})", "run_clean (StateAct*)", "8eb8192c1cb1", "80步/600s", "3轮门禁", f"{ow_sa['evaluated']}/{ow_sa['blocked']}/{ow_sa['errors']}", f"{ow_sa['timeouts']}/{ow_sa['evaluated']}", "100% 纯 HY4; 0 zen_ctl"],
+            [f"OSW-Ver. Zen 全量 ({ow_zen['n_369']})", "run_clean (守卫 PAV)", "8eb8192c1cb1", "80步/480+120s", "8步守卫", f"{ow_zen['evaluated']}/{ow_zen['blocked']}/{ow_zen['errors']}", f"{ow_zen['timeouts']}/{ow_zen['evaluated']}", "100% 纯 HY4 (含核验)"],
             ["GCBench 与四套外部基准 (2,220)", "deepseek-harness (MW)", "8bd30f / 75ea8f", "330-420 s", "无", "2198/16/6", "718/2198", "1782/2198 工具 (7,860 次)"],
             ["受控视觉/混合* (V50/S36)", "本地 pyautogui / Agent-S2", "8eb8192c1cb1", "40步/600-1800s", "无", "50/0/0; 34/2/0", "0-2", "100% 词元; 0/34 zen_ctl"],
             ["受控代码优先* (V50/S36)", "OpenHands/mini-SWE/StateAct", "8eb8192c1cb1", "80-180步/600-1800s", "3轮门禁(SA)", "50/0/0; 34/2/0", "0", "100% 词元; 0/34 zen_ctl"],
             ["受控官方商业 CLI (V50/S36)", "Codex v0.163 / Claude v2.1.332", "8eb8192c1cb1", "CLI/600; 1500s实测", "无", "50/0/0; 34/2/0", "2-4; 6-10", "46-48/50; 20-26/34 词元"],
-            ["受控 Zen A0-A2 (V50/S36)", "zen_runner (K=1, 无门禁)", "8eb8192c1cb1", "80-180步/600; 1500s", "无", "50/0/0; 34/2/0", "0; 1-2", "100% 词元; 33-34/34 zen_ctl"],
+            ["受控 Zen A0-A2 (V50/S36)", "zen_runner (无后置核验)", "8eb8192c1cb1", "80-180步/600; 1500s", "无", "50/0/0; 34/2/0", "0; 1-2", "100% 词元; 33-34/34 zen_ctl"],
             ["受控 Zen A3a / A3b (V50/S36)", "zen_runner (切分 / 守卫)", "8eb8192c1cb1", "450+150/1200+600; 480+120/1680+120", "8-18步", "50/0/0; 34/2/0", "2; 8 / 1", "100% 词元 (A3b 含核验)"],
-            ["受控 Zen A3c (Sys36, K=2)", "双轨 zen_runner + Verify", "8eb8192c1cb1", "2x (180步/1200s)", "26步/1080s", "34/2/0", "6/34", "胜出轨 3.11M (总约 6.7M)"],
         ],
         allowed_bold,
         font_pt=6.8,
-    )
-    add_booktabs_table(
-        doc,
-        "表 10：在相同 36 个 `Sys36` 任务 ID 上，108 题 K<=2 归档直接切片与独立执行的受控 `Sys36 A3c` 运行并列对照（两次独立运行，绝不混合）。",
-        ["OSWorld-2.0-Sys36 (N = 36, ID 003..108) 来源", "二值全通率 (%)", "子目标部分分 (%)"],
-        [
-            ["108 题 K<=2 全集归档在相同 36 个 ID 上的切片 (运行 1)", f"{s36_slice['archive_108_slice_binary_pct']:.2f}% ({s36_slice['archive_108_slice_passed']}/36)", f"{s36_slice['archive_108_slice_mean_pct']:.2f}%"],
-            ["独立重跑的受控 Sys36 A3c (K=2, 运行 2)", "27.78% (10/36)", "53.16%"],
-            ["独立重跑的受控 Sys36 A3c (显式主循环超时计 0 分)", "25.00% (9/36)", "45.28%"],
-        ],
-        allowed_bold,
-        font_pt=8.0,
     )
 
     def _dom_cell(dom_key: str, arm_key: str) -> str:
@@ -921,31 +908,39 @@ def build_manuscript() -> Path:
     sa_tot = f"{v50['stateact_hy4']['binary_pct']:.1f} / {v50['stateact_hy4']['mean_pct']:.1f}"
     zn_tot = f"{v50[zn_dom_key]['binary_pct']:.1f} / {v50[zn_dom_key]['mean_pct']:.1f}"
 
+    dom_labels_361 = [
+        ("libreoffice_writer", "LibreOffice Writer"),
+        ("vlc", "VLC Media Player"),
+        ("os", "System & File Management"),
+        ("libreoffice_calc", "LibreOffice Calc"),
+        ("thunderbird", "Thunderbird Mail"),
+        ("vs_code", "VS Code"),
+        ("gimp", "GIMP"),
+        ("multi_apps", "Multi-Apps"),
+        ("chrome", "Chrome Browser"),
+        ("libreoffice_impress", "LibreOffice Impress"),
+    ]
+    dom_361_rows = [
+        [dlbl, str(ow_zen["by_domain_361"][dk]["n"]), f"{ow_sa['by_domain_361'][dk]['binary_pct']:.2f}% / {ow_sa['by_domain_361'][dk]['mean_pct']:.2f}%", f"{ow_zen['by_domain_361'][dk]['binary_pct']:.2f}% / {ow_zen['by_domain_361'][dk]['mean_pct']:.2f}%"]
+        for dk, dlbl in dom_labels_361
+    ]
+    dom_361_rows.extend([
+        ["官方标准 361 题（二值 / 连续均分）", str(ow_zen["n_361"]), f"{ow_sa['binary_361_pct']:.2f}% / {ow_sa['mean_361_pct']:.2f}%", f"{ow_zen['binary_361_pct']:.2f}% / {ow_zen['mean_361_pct']:.2f}%"],
+        ["全量 369 题（8 道外部 OAuth 计 0 分）", str(ow_zen["n_369"]), f"{ow_sa['binary_369_pct']:.2f}% / {ow_sa['mean_369_pct']:.2f}%", f"{ow_zen['binary_369_pct']:.2f}% / {ow_zen['mean_369_pct']:.2f}%"],
+    ])
+
     add_booktabs_table(
         doc,
-        f"表 11：Zen 历史归档在 `OSWorld-Verified` 各应用领域的分项得分（精确总分 276.8429；二值通过 265/361 = {osw_zen_361_bin}%）。",
-        ["应用软件领域", "官方题数", "累计得分", "领域连续均分 (%)"],
-        [
-            ["LibreOffice Writer", "23", "22.00", "95.64%"],
-            ["VLC Media Player", "17", "16.20", "95.28%"],
-            ["System & File Management", "24", "21.00", "87.50%"],
-            ["LibreOffice Calc", "47", "38.00", "80.85%"],
-            ["Thunderbird Mail", "15", "12.00", "80.00%"],
-            ["VS Code", "23", "18.00", "78.26%"],
-            ["GIMP", "26", "20.00", "76.92%"],
-            ["Multi-Apps", "93", "68.81", "73.98%"],
-            ["Chrome Browser", "46", "30.93", "67.24%"],
-            ["LibreOffice Impress", "47", "29.92", "63.65%"],
-            ["官方标准 361 题（连续均分 / 二值通过）", "361", osw_zen_sum, f"{osw_zen_361}% / {osw_zen_361_bin}%"],
-            ["全量 369 题（8 道外部 OAuth 计 0 分）", "369", osw_zen_sum, f"{osw_zen_369}% / {osw_zen_369_bin}%"],
-        ],
+        f"表 9：纯 `HY4` 下 `StateAct*` 与 `Zen` 在 `OSWorld-Verified` 各应用领域的二值与连续均分对比（冻结镜像 `8eb8192c1cb1`，600 秒时限；Zen 精确总分 {ow_zen['score_sum_361_exact']:.4f}）。",
+        ["应用软件领域", "官方题数", "StateAct* (二值 / 均分)", "Zen (二值 / 均分)"],
+        dom_361_rows,
         allowed_bold,
         shade_rows={10},
         font_pt=8.0,
     )
     add_booktabs_table(
         doc,
-        "表 12：净化容器固定 `HY4`（K = 1，600 秒 / 80 步）下八款智能体配置在 `OSWorld-Verified-50` 各领域的二值通过率（%；Zen 列为统计参照组 A2）。",
+        "表 10：净化容器固定 `HY4`（600 秒 / 80 步）下八款智能体配置在 `OSWorld-Verified-50` 各领域的二值通过率（%；Zen 列为统计参照组 A2）。",
         ["软件领域（每域 5 题）", "OS-Symphony*", "OpenHands*", "ScreenAgent*", "Codex CLI", "mini-SWE*", "Claude Code", "StateAct*", "Zen A2"],
         [
             ["Chrome Browser", "60.0", "60.0", "60.0", "60.0", "80.0", "80.0", _dom_cell("chrome", "stateact_hy4"), _dom_cell("chrome", zn_dom_key)],
@@ -972,7 +967,7 @@ def build_manuscript() -> Path:
         f_pv = fk["paired_verify_vs_continuation"]
         add_booktabs_table(
             doc,
-            f"表 13：`OSWorld-Verified-50`（N = {f_n}）等预算分叉检查点核验对比。两条分支在运行任何评分器之前从字节完全一致的 S_0 `docker commit` 镜像分叉（Verify 独胜 {f_pv['verify_only_wins']} 题 vs. Continuation 独胜 {f_pv['continuation_only_wins']} 题；Δ均分 = {f_pv['diff_mean_pp']:+.2f} pp，McNemar p = {f_pv['mcnemar_exact_p']:.4f}，置换 p = {f_pv['permutation_mean_p']:.4f}）。",
+            f"表 11：`OSWorld-Verified-50`（N = {f_n}）等预算分叉检查点核验对比。两条分支在运行任何评分器之前从字节完全一致的 S_0 `docker commit` 镜像分叉（Verify 独胜 {f_pv['verify_only_wins']} 题 vs. Continuation 独胜 {f_pv['continuation_only_wins']} 题；Δ均分 = {f_pv['diff_mean_pp']:+.2f} pp，McNemar p = {f_pv['mcnemar_exact_p']:.4f}，置换 p = {f_pv['permutation_mean_p']:.4f}）。",
             ["分叉分支（固定 HY4）", "二值通过率", "连续均分", "修复 / 退化", "额外词元", "额外耗时"],
             [
                 ["分叉前基线检查点 (S_0, <=68 步 / 420s)", f"{f_s0['binary_pct']:.2f}% ({f_s0['binary_passed']}/{f_n})", f"{f_s0['mean_pct']:.2f}%", "—", "—", "—"],
@@ -987,18 +982,18 @@ def build_manuscript() -> Path:
     add_sec_heading(doc, "附录 C  跨底座模型扩展（HY3 vs. HY4）与原生纯终端基准边界", level=1, allowed_bold=allowed_bold)
     add_body_para(
         doc,
-        "表 14 汇报了在 `OSWorld-Verified-50`（N = 50，K = 1，评测器固定 `HY4`）上将五类智能体设计的基座由 `HY3` 扩展至 `HY4` 的对比结果。在原生环境本身已是纯文本终端或代码仓库补丁的基准上（`MiniWoB++` 128 环境 66.41%、`SWE-bench Verified` 500 题 56.60%、`Terminal-Bench 2.0` 89 题 43.82%、`SkillsBench` 87 题 32.18% -> 47.13%），隐藏桌面状态失配较小，性能上限主要取决于基座模型编程知识。",
+        "表 12 汇报了在 `OSWorld-Verified-50`（N = 50，评测器固定 `HY4`）上将五类智能体设计的基座由 `HY3` 扩展至 `HY4` 的对比结果。在原生环境本身已是纯文本终端或代码仓库补丁的基准上（`MiniWoB++` 128 环境 66.41%、`SWE-bench Verified` 500 题 56.60%、`Terminal-Bench 2.0` 89 题 43.82%、`SkillsBench` 87 题 32.18% -> 47.13%），隐藏桌面状态失配较小，性能上限主要取决于基座模型编程知识。",
     )
     add_booktabs_table(
         doc,
-        "表 14：净化容器单工作区（K = 1，600 秒 / 80 步，评测器固定 `HY4`；Zen 跨模型保持同一 A3b 守卫模式）下五类智能体在 `OSWorld-Verified-50` 上的跨底座模型（`HY3` vs. `HY4`）对比。",
-        ["智能体设计（净化容器，K = 1）", "环境交互方式", "HY3 二值通过率", "HY4 二值通过率"],
+        "表 12：净化容器（600 秒 / 80 步，评测器固定 `HY4`；Zen 跨模型保持同一 A3b 异常守卫模式）下五类智能体在 `OSWorld-Verified-50` 上的跨底座模型（`HY3` vs. `HY4`）对比。",
+        ["智能体设计（净化容器）", "环境交互方式", "HY3 二值通过率", "HY4 二值通过率"],
         [
             ["OSWorld-ScreenAgent* (本地复现)", "纯 pyautogui 像素点击", hy3_scr_b, "48.00% (24/50)"],
             ["Anthropic Claude Code (v2.1.332)", "官方商业终端客户端", hy3_cl_b, "76.00% (38/50)"],
             ["有界输出裁剪 Bash 循环 (A0)", "带输出裁剪的多轮 Bash 循环", hy3_raw_b, za0_vb],
             ["StateAct* (本地复现, Yang et al., 2026b)", "代码优先+子代理+结束门禁", hy3_sa_b, _fmt_arm(v50, "stateact_hy4", 50, False)[0]],
-            ["Zen (本文单工作区守卫闭环 K = 1, A3b)", "Project–Anchor–Verify 闭环 (全词元)", hy3_zn_b, za3b_vb],
+            ["Zen (本文异常守卫闭环 A3b)", "Project–Anchor–Verify 闭环 (全词元)", hy3_zn_b, za3b_vb],
         ],
         allowed_bold,
         shade_rows={4},
@@ -1031,4 +1026,7 @@ def build_manuscript() -> Path:
 
 
 if __name__ == "__main__":
-    build_manuscript()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--allow-partial", action="store_true")
+    args = ap.parse_args()
+    build_manuscript(strict_complete=not args.allow_partial)

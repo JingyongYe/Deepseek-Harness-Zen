@@ -3,7 +3,7 @@
 
 Note: `build_acl2027_docx.py` is self-contained and builds the full Chinese `.docx`
 dynamically from `paper_verified_metrics.py`; this module mirrors the finalized Title
-and dynamic Abstract generator for reference.
+and dynamic Abstract generator for reference (zero single/multi-container mentions).
 """
 from __future__ import annotations
 
@@ -19,10 +19,16 @@ TITLE_ZH = "Zen：面向以人为中心计算机环境的符号语言智能体"
 TITLE_EN = "Zen: Adapting Human-Centric Computer Environments for Symbolic Language Agents"
 
 
-def build_abstract_zh() -> str:
-    pm = load_all_paper_metrics()
+def build_abstract_zh(strict_complete: bool = True) -> str:
+    pm = load_all_paper_metrics(strict_complete=strict_complete)
     v2_f = pm["osworld_v2_full"]
     osw_f = pm["osworld_verified_full"]
+    v2_zen = v2_f["zen_hy4"]
+    v2_sa = v2_f["stateact_hy4"]
+    v2_raw = v2_f["raw_dsh"]
+    ow_zen = osw_f["zen_hy4"]
+    ow_sa = osw_f["stateact_hy4"]
+    ow_raw = osw_f["raw_dsh"]
     return (
         "大语言模型天然擅长离散符号语言推理与代码逻辑，但在真实计算机日常任务中，自主智能体的整体表现仍不理想。"
         "本文认为，核心瓶颈在于现有的计算机任务环境整体是以人为中心设计的，对智能体并不友好："
@@ -34,11 +40,10 @@ def build_abstract_zh() -> str:
         "（2）冗长的系统输出与运行日志易引发长程信息遗忘，且文件锁、常驻后台窗口与数据库缓冲写盘机制易与无状态命令产生冲突；"
         "（3）环境仅在程序运行崩溃时返回报错，当命令无报错退出却留下空白计算结果、未提交网页草稿或遗漏要求时，缺乏任何任务级异常信号。\n"
         "围绕大语言模型的符号语言特性，本文提出闭环计算机智能体运行时 Zen，将状态映射（Project）、长程保持（Anchor）与提交校验（Verify）协同耦合。"
-        f"在物理隔离官方评测器下，Zen 在 108 题 `OSWorld 2.0` 上以至多双候选完成 {v2_f['zen_k2_hy4']['passed']} 题（{v2_f['zen_k2_hy4']['binary_pct']:.2f}%，部分分 {v2_f['zen_k2_hy4']['mean_pct']:.2f}%），"
-        f"高于早期单工作区审计版本的 {v2_f['zen_k1_hy4']['passed']} 题（{v2_f['zen_k1_hy4']['binary_pct']:.2f}%，部分分 {v2_f['zen_k1_hy4']['mean_pct']:.2f}%）及 600 秒工具桥接 `DeepSeek-Harness` 基线的 {v2_f['raw_dsh']['passed']} 题（{v2_f['raw_dsh']['binary_pct']:.2f}%，p = 1.5e-5；各历史归档运行时与预算见正文说明）；"
-        "在独立重跑的同模型受控集 `OSWorld-2.0-Sys36`（固定 `HY4`）上，单工作区 `Project+Anchor`（`A2`）与本地复现 `StateAct` 二值完成持平（8/36，22.22%）且部分分更高（52.28% 对比 43.33%），双候选 `A3c` 达 10/36（27.78% / 53.16%）；"
-        f"结合 `OSWorld-Verified`（官方 361 题二值 {osw_f['zen_361_binary_pct']:.2f}% / 均分 {osw_f['zen_361_pct']:.2f}%）、扩展结构化动作空间下的 `GCBench`（66.14%）、外层工具挂载与等预算分叉核验实验，本文系统厘清了状态同步、抗压缩保持与核验调度的各自作用及预算权衡。"
+        f"在固定 `HY4` 基座与物理隔离官方评测器下，Zen 在官方 361 题 `OSWorld-Verified` 上取得 {ow_zen['binary_361_pct']:.2f}% 二值通过率（{ow_zen['passed_361']}/{ow_zen['n_361']}）与 {ow_zen['mean_361_pct']:.2f}% 连续均分"
+        f"（工具桥接 `DeepSeek-Harness` 基线为 {ow_raw['binary_361_pct']:.2f}% / {ow_raw['mean_361_pct']:.2f}%，同基座复现 `StateAct*` 为 {ow_sa['binary_361_pct']:.2f}% / {ow_sa['mean_361_pct']:.2f}%），"
+        f"并在 108 题 `OSWorld 2.0` 上取得 {v2_zen['binary_pct']:.2f}% 二值通过率（{v2_zen['passed']}/{v2_zen['n']}）与 {v2_zen['mean_pct']:.2f}% 子目标部分分"
+        f"（工具桥接基线为 {v2_raw['binary_pct']:.2f}% / {v2_raw['mean_pct']:.2f}%，同基座 `StateAct*` 为 {v2_sa['binary_pct']:.2f}% / {v2_sa['mean_pct']:.2f}%）；"
+        "在受控集 `OSWorld-2.0-Sys36` 上，`Project+Anchor`（`A2`）与本地复现 `StateAct*` 二值完成持平（8/36，22.22%）且部分分从 43.33% 提升至 52.28%；"
+        "结合 `GCBench`（440 题上达 66.14%）、四套外部办公基准迁移、外层工具挂载与等预算分叉核验实验，本文系统厘清了状态同步、抗压缩保持与异常守卫核验的各自作用及预算权衡。"
     )
-
-
-ABSTRACT_ZH = build_abstract_zh()

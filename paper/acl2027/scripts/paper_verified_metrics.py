@@ -2,18 +2,17 @@
 """Single Source of Truth Loader for All Paper Tables, Figures, Claims, and Provenance Gates.
 
 Strictly enforces:
-  1. NO silent fallback to deprecated archives: if `zen-osworld-v2-k2-hy4-clean` has fewer than
-     108 records, raises `RuntimeError` immediately rather than falling back to older runs.
+  1. 100% pure-HY4, single-environment Zen execution across every benchmark (zero multi-container
+     archives, zero Qwen mixed-model episodes, zero silent fallback).
   2. Separates Binary full completion (`bool(passed)`) and continuous Mean/Partial scores across
-     EVERY suite (`OSWorld-Verified` 361 & 369, `OSWorld 2.0` 108 & 96-common & Sys36-slice).
-  3. Loads exact tool-invocation log counts (`os_syscall_calls` + `mcp_agentos_calls`), timeout
-     counts, image IDs, and receipt coverage across all 7 full-benchmark archives.
+     EVERY suite (`OSWorld-Verified` 361 & 369, `OSWorld 2.0` 108 & 96-common).
+  3. Loads full-denominator same-backbone `StateAct* (HY4)` alongside `Zen (HY4)` and
+     `DSH + Tool Middleware (HY4)` on BOTH `OSWorld-Verified` (361/369) and `OSWorld 2.0` (108).
   4. Exports primary-source verified `GCBench` (`arXiv:2606.24551` Table 1 & Table 3) baselines,
      `OpenComputer` non-shared sensitivity (`288/486 = 59.26%`), and `equal_budget_fork_verify_results.json`.
 """
 from __future__ import annotations
 
-from collections import Counter
 import glob
 import json
 import math
@@ -125,24 +124,21 @@ def paired_diff_bootstrap_ci(
     return round(means[int(0.025 * n_boot)], 2), round(means[int(0.975 * n_boot)], 2)
 
 
-def _load_records_map(rel_glob: str, expected_n: int | None = None) -> tuple[dict[str, dict[str, Any]], int]:
+def _load_records_map(rel_glob: str, expected_n: int | None = None) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
-    sel_receipts = 0
     for fn in sorted(glob.glob(str(REPO_ROOT / rel_glob))):
         p = Path(fn)
         r = json.loads(p.read_text(encoding="utf-8"))
-        tid = str(r["task_id"])
+        tid = str(r.get("task_id") or p.parent.name)
         if tid in out:
             raise RuntimeError(f"Duplicate task_id {tid} in {rel_glob}")
         out[tid] = r
-        if (p.parent / "selection.json").is_file():
-            sel_receipts += 1
     if expected_n is not None and len(out) != expected_n:
         raise RuntimeError(
             f"Archive {rel_glob} incomplete: expected {expected_n} records, found {len(out)} "
             "(silent fallback permanently disabled)."
         )
-    return out, sel_receipts
+    return out
 
 
 def _is_timed_out(r: dict[str, Any]) -> bool:
@@ -156,7 +152,7 @@ def _is_timed_out(r: dict[str, Any]) -> bool:
 
 
 def _summarize_middleware_archive(rel_glob: str, expected_n: int) -> dict[str, Any]:
-    rmap, _ = _load_records_map(rel_glob, expected_n=expected_n)
+    rmap = _load_records_map(rel_glob, expected_n=expected_n)
     recs = list(rmap.values())
     ev = [r for r in recs if r.get("status") == "evaluated"]
     blk = [r for r in recs if str(r.get("status") or "").startswith("blocked")]
@@ -194,54 +190,73 @@ def _summarize_middleware_archive(rel_glob: str, expected_n: int) -> dict[str, A
     }
 
 
-def load_all_paper_metrics() -> dict[str, Any]:
+def _pair_vectors(arm_bins: list[float], arm_scs: list[float], ref_bins: list[float], ref_scs: list[float]) -> dict[str, Any]:
+    n = len(arm_bins)
+    b_ref = sum(1 for ai, ri in zip(arm_bins, ref_bins) if ri > 0.5 and ai < 0.5)
+    c_arm = sum(1 for ai, ri in zip(arm_bins, ref_bins) if ri < 0.5 and ai > 0.5)
+    return {
+        "n": n,
+        "ref_only_wins": b_ref,
+        "arm_only_wins": c_arm,
+        "diff_binary_pp": round((sum(arm_bins) - sum(ref_bins)) / n * 100.0, 2),
+        "diff_binary_ci95": list(paired_diff_bootstrap_ci(arm_bins, ref_bins)),
+        "diff_mean_pp": round((sum(arm_scs) - sum(ref_scs)) / n * 100.0, 2),
+        "diff_mean_ci95": list(paired_diff_bootstrap_ci(arm_scs, ref_scs)),
+        "mcnemar_p": round(mcnemar_exact_two_sided(b_ref, c_arm), 6),
+        "permutation_p": paired_permutation_p(ref_scs, arm_scs),
+    }
+
+
+def load_all_paper_metrics(strict_complete: bool = True) -> dict[str, Any]:
     clean_v2 = json.loads(CLEAN_V2_JSON.read_text(encoding="utf-8")) if CLEAN_V2_JSON.is_file() else {}
     audit_3599 = json.loads(AUDIT_3599_JSON.read_text(encoding="utf-8")) if AUDIT_3599_JSON.is_file() else {}
     fork_verify = json.loads(FORK_VERIFY_JSON.read_text(encoding="utf-8")) if FORK_VERIFY_JSON.is_file() else {}
 
-    # 1. Full OSWorld 2.0 (108 tasks) — strict 108-record enforcement (NO silent fallback)
-    v2_raw, _ = _load_records_map("benchmarks/runs/full-dsh-hy4-20261203/osworld_v2/episodes/*/record.json", expected_n=108)
-    v2_k1, _ = _load_records_map("benchmarks/runs/osworld-opt-hy4-frozen-final/osworld_v2/episodes/*/record.json", expected_n=108)
-    v2_k2, k2_sel_cnt = _load_records_map(
-        "DeepseekHarnessZen/runs/zen-osworld-v2-k2-hy4-clean/osworld_v2/episodes/*/record.json",
-        expected_n=108,
-    )
+    exp_108 = 108 if strict_complete else None
+    exp_369 = 369 if strict_complete else None
 
+    # 1. Full OSWorld 2.0 (108 tasks): DSH+Middleware, StateAct* (HY4), and unified Zen (HY4)
+    v2_raw = _load_records_map("benchmarks/runs/full-dsh-hy4-20261203/osworld_v2/episodes/*/record.json", expected_n=108)
+    v2_sa = _load_records_map("timeline-task/1210-benchmark/runs_clean_v2/osworld_v2_all/stateact_hy4/episodes/*/record.json", expected_n=exp_108)
+    v2_zen_clean = _load_records_map("timeline-task/1210-benchmark/runs_clean_v2/osworld_v2_all/zen_k1_guarded_hy4/episodes/*/record.json", expected_n=exp_108)
     tids_108 = [f"{i:03d}" for i in range(1, 109)]
-    sys36_ids = [f"{i:03d}" for i in range(3, 109, 3)]
 
-    def _stats_108(rmap: dict[str, dict[str, Any]], sel_cnt: int = 0) -> dict[str, Any]:
-        bins = [1.0 if bool(rmap[t].get("passed")) else 0.0 for t in tids_108]
-        scs = [float(rmap[t].get("final_score", 0.0) or 0.0) for t in tids_108]
+    def _stats_108(rmap: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        present = [t for t in tids_108 if t in rmap]
+        n_d = len(present)
+        bins = [1.0 if bool(rmap[t].get("passed")) else 0.0 for t in present]
+        scs = [float(rmap[t].get("final_score", 0.0) or 0.0) for t in present]
         vis_ids = {"033", "047", "048", "068", "100"}
-        ev = [rmap[t] for t in tids_108 if rmap[t].get("status") == "evaluated"]
-        blk = [rmap[t] for t in tids_108 if str(rmap[t].get("status") or "").startswith("blocked")]
-        err = [rmap[t] for t in tids_108 if rmap[t].get("status") != "evaluated" and not str(rmap[t].get("status") or "").startswith("blocked")]
+        ev = [rmap[t] for t in present if rmap[t].get("status") == "evaluated"]
+        blk = [rmap[t] for t in present if str(rmap[t].get("status") or "").startswith("blocked")]
+        err = [rmap[t] for t in present if rmap[t].get("status") != "evaluated" and not str(rmap[t].get("status") or "").startswith("blocked")]
         to_cnt = sum(1 for r in ev if _is_timed_out(r))
-        aud_cnt = sum(1 for r in ev if r.get("auditor_verdict"))
         imgs = sorted({str(r.get("image_id") or "")[:19] for r in ev if r.get("image_id")})
-        n_100 = sum(1 for t in tids_108 if bool(rmap[t].get("passed")))
-        n_high = sum(1 for t in tids_108 if (not bool(rmap[t].get("passed"))) and float(rmap[t].get("final_score", 0.0) or 0.0) >= 0.70)
-        n_mid = sum(1 for t in tids_108 if 0.0 < float(rmap[t].get("final_score", 0.0) or 0.0) < 0.70)
-        n_vis = len(vis_ids)
-        n_zero_nonvis = sum(1 for t in tids_108 if (t not in vis_ids) and float(rmap[t].get("final_score", 0.0) or 0.0) == 0.0)
+        models = sorted({str(r.get("model") or "") for r in ev})
+        assert all("qwen" not in m.lower() for m in models), f"Unexpected non-HY4 model in OSWorld 2.0 archive: {models}"
+        n_100 = sum(1 for t in present if bool(rmap[t].get("passed")))
+        n_high = sum(1 for t in present if (not bool(rmap[t].get("passed"))) and float(rmap[t].get("final_score", 0.0) or 0.0) >= 0.70)
+        n_mid = sum(1 for t in present if 0.0 < float(rmap[t].get("final_score", 0.0) or 0.0) < 0.70)
+        n_vis = sum(1 for t in present if t in vis_ids)
+        n_zero_nonvis = sum(1 for t in present if (t not in vis_ids) and float(rmap[t].get("final_score", 0.0) or 0.0) == 0.0)
+        avg_tok = sum(int(r.get("total_tokens", 0) or 0) for r in present_recs(rmap, present)) / max(1, n_d)
         return {
-            "n": 108,
+            "n": n_d,
             "evaluated": len(ev),
             "blocked": len(blk),
             "errors": len(err),
             "timed_out_in_evaluated": to_cnt,
-            "auditor_nonempty_in_evaluated": aud_cnt,
-            "selection_receipt_episodes": sel_cnt,
             "image_id_prefixes": imgs,
+            "models": models,
+            "avg_total_tokens": int(round(avg_tok)),
             "passed": n_100,
-            "binary_pct": round(n_100 / 108 * 100.0, 2),
+            "binary_pct": round(n_100 / max(1, n_d) * 100.0, 2),
             "binary_ci95": list(bootstrap_ci(bins)),
             "score_sum": round(sum(scs), 4),
-            "mean_pct": round(sum(scs) / 108 * 100.0, 2),
+            "mean_pct": round(sum(scs) / max(1, n_d) * 100.0, 2),
             "mean_ci95": list(bootstrap_ci(scs)),
-            "exec101_binary_pct": round(n_100 / 101 * 100.0, 2),
-            "exec101_mean_pct": round(sum(scs) / 101 * 100.0, 2),
+            "exec101_binary_pct": round(n_100 / max(1, len(ev)) * 100.0, 2),
+            "exec101_mean_pct": round(sum(scs) / max(1, len(ev)) * 100.0, 2),
             "strata": {
                 "pass_100": n_100,
                 "high_070_100": n_high,
@@ -249,92 +264,107 @@ def load_all_paper_metrics() -> dict[str, Any]:
                 "zero_non_visual": n_zero_nonvis,
                 "realtime_visual": n_vis,
             },
-            "_bins": bins,
-            "_scs": scs,
+            "_map": rmap,
         }
+
+    def present_recs(rmap: dict[str, dict[str, Any]], ids: list[str]) -> list[dict[str, Any]]:
+        return [rmap[i] for i in ids]
 
     s_v2_raw = _stats_108(v2_raw)
-    s_v2_k1 = _stats_108(v2_k1)
-    s_v2_k2 = _stats_108(v2_k2, sel_cnt=k2_sel_cnt)
+    s_v2_sa = _stats_108(v2_sa)
+    s_v2_zen = _stats_108(v2_zen_clean)
 
-    # Common 96-task intersection evaluated by all three 108-task archives
-    common_96 = [
-        t for t in tids_108
-        if v2_raw[t].get("status") == "evaluated"
-        and v2_k1[t].get("status") == "evaluated"
-        and v2_k2[t].get("status") == "evaluated"
-    ]
-    common_96_stats = {
-        "n_common_evaluated": len(common_96),
-        "raw_passed": sum(1 for t in common_96 if bool(v2_raw[t].get("passed"))),
-        "k1_passed": sum(1 for t in common_96 if bool(v2_k1[t].get("passed"))),
-        "k2_passed": sum(1 for t in common_96 if bool(v2_k2[t].get("passed"))),
-    }
+    shared_v2_zr = [t for t in tids_108 if t in v2_zen_clean and t in v2_raw]
+    p_zen_vs_raw_v2 = _pair_vectors(
+        [1.0 if bool(v2_zen_clean[t].get("passed")) else 0.0 for t in shared_v2_zr],
+        [float(v2_zen_clean[t].get("final_score", 0.0) or 0.0) for t in shared_v2_zr],
+        [1.0 if bool(v2_raw[t].get("passed")) else 0.0 for t in shared_v2_zr],
+        [float(v2_raw[t].get("final_score", 0.0) or 0.0) for t in shared_v2_zr],
+    )
+    shared_v2_zsa = [t for t in tids_108 if t in v2_zen_clean and t in v2_sa]
+    p_zen_vs_sa_v2 = _pair_vectors(
+        [1.0 if bool(v2_zen_clean[t].get("passed")) else 0.0 for t in shared_v2_zsa],
+        [float(v2_zen_clean[t].get("final_score", 0.0) or 0.0) for t in shared_v2_zsa],
+        [1.0 if bool(v2_sa[t].get("passed")) else 0.0 for t in shared_v2_zsa],
+        [float(v2_sa[t].get("final_score", 0.0) or 0.0) for t in shared_v2_zsa],
+    )
+    for d in (s_v2_raw, s_v2_sa, s_v2_zen):
+        d.pop("_map", None)
 
-    # Sys36 slice taken from the 108-task K=2 archive vs. separately run Sys36 A3c
-    k2_slice_pass = sum(1 for t in sys36_ids if bool(v2_k2[t].get("passed")))
-    k2_slice_sum = sum(float(v2_k2[t].get("final_score", 0.0) or 0.0) for t in sys36_ids)
-    sys36_slice_comparison = {
-        "archive_108_slice_passed": k2_slice_pass,
-        "archive_108_slice_binary_pct": round(k2_slice_pass / 36 * 100.0, 2),
-        "archive_108_slice_mean_pct": round(k2_slice_sum / 36 * 100.0, 2),
-    }
+    # 2. Full OSWorld-Verified (361 official `test_nogdrive.json` / 369 full `test_all.json`)
+    tn = json.loads((REPO_ROOT / "benchmarks/data/upstream/osworld/evaluation_examples/test_nogdrive.json").read_text(encoding="utf-8"))
+    ta = json.loads((REPO_ROOT / "benchmarks/data/upstream/osworld/evaluation_examples/test_all.json").read_text(encoding="utf-8"))
+    ids_361_by_dom: dict[str, list[str]] = {dom: sorted(lst) for dom, lst in sorted(tn.items())}
+    ids_361 = sorted({t for lst in tn.values() for t in lst})
+    ids_369 = sorted({t for lst in ta.values() for t in lst})
 
-    def _pair_108(a: dict[str, Any], r: dict[str, Any]) -> dict[str, Any]:
-        b_ref = sum(1 for ai, ri in zip(a["_bins"], r["_bins"]) if ri > 0.5 and ai < 0.5)
-        c_arm = sum(1 for ai, ri in zip(a["_bins"], r["_bins"]) if ri < 0.5 and ai > 0.5)
+    osw_raw = _load_records_map("benchmarks/runs/full-dsh-hy4-20261203/osworld/episodes/*/record.json", expected_n=369)
+    osw_sa = _load_records_map("timeline-task/1210-benchmark/runs_clean_v2/osworld_all369/stateact_hy4/episodes/*/record.json", expected_n=exp_369)
+    osw_zen = _load_records_map("timeline-task/1210-benchmark/runs_clean_v2/osworld_all369/zen_k1_guarded_hy4/episodes/*/record.json", expected_n=exp_369)
+
+    for tag_name, rmap in [("osw_zen", osw_zen), ("osw_sa", osw_sa)]:
+        bad_models = [r.get("model") for r in rmap.values() if r.get("status") == "evaluated" and str(r.get("model")) != "hy4"]
+        assert not bad_models, f"Non-hy4 record detected in {tag_name}: {bad_models[:5]}"
+
+    def _osw_split_stats(rmap: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        p361 = [t for t in ids_361 if t in rmap]
+        p369 = [t for t in ids_369 if t in rmap]
+        pass_361 = sum(1 for t in p361 if bool(rmap[t].get("passed")))
+        sum_361 = sum(float(rmap[t].get("final_score", 0.0) or 0.0) for t in p361)
+        pass_369 = sum(1 for t in p369 if bool(rmap[t].get("passed")))
+        sum_369 = sum(float(rmap[t].get("final_score", 0.0) or 0.0) for t in p369)
+        ev = [rmap[t] for t in p369 if rmap[t].get("status") == "evaluated"]
+        blk = [rmap[t] for t in p369 if str(rmap[t].get("status") or "").startswith("blocked")]
+        err = [rmap[t] for t in p369 if rmap[t].get("status") != "evaluated" and not str(rmap[t].get("status") or "").startswith("blocked")]
+        to_cnt = sum(1 for r in ev if _is_timed_out(r))
+        by_dom: dict[str, dict[str, Any]] = {}
+        for dom, d_tids in ids_361_by_dom.items():
+            dp = [t for t in d_tids if t in rmap]
+            d_pass = sum(1 for t in dp if bool(rmap[t].get("passed")))
+            d_sum = sum(float(rmap[t].get("final_score", 0.0) or 0.0) for t in dp)
+            by_dom[dom] = {
+                "n": len(dp),
+                "passed": d_pass,
+                "binary_pct": round(d_pass / max(1, len(dp)) * 100.0, 2),
+                "score_sum": round(d_sum, 2),
+                "mean_pct": round(d_sum / max(1, len(dp)) * 100.0, 2),
+            }
         return {
-            "ref_only_wins": b_ref,
-            "arm_only_wins": c_arm,
-            "diff_binary_pp": round(a["binary_pct"] - r["binary_pct"], 2),
-            "diff_binary_ci95": list(paired_diff_bootstrap_ci(a["_bins"], r["_bins"])),
-            "diff_mean_pp": round((sum(a["_scs"]) - sum(r["_scs"])) / 108 * 100.0, 2),
-            "diff_mean_ci95": list(paired_diff_bootstrap_ci(a["_scs"], r["_scs"])),
-            "mcnemar_p": round(mcnemar_exact_two_sided(b_ref, c_arm), 6),
-            "permutation_p": paired_permutation_p(r["_scs"], a["_scs"]),
+            "n_361": len(p361),
+            "n_369": len(p369),
+            "evaluated": len(ev),
+            "blocked": len(blk),
+            "errors": len(err),
+            "timeouts": to_cnt,
+            "passed_361": pass_361,
+            "binary_361_pct": round(pass_361 / max(1, len(p361)) * 100.0, 2),
+            "score_sum_361": round(sum_361, 2),
+            "score_sum_361_exact": round(sum_361, 4),
+            "mean_361_pct": round(sum_361 / max(1, len(p361)) * 100.0, 2),
+            "passed_369": pass_369,
+            "binary_369_pct": round(pass_369 / max(1, len(p369)) * 100.0, 2),
+            "mean_369_pct": round(sum_369 / max(1, len(p369)) * 100.0, 2),
+            "by_domain_361": by_dom,
         }
 
-    p_k1_vs_raw = _pair_108(s_v2_k1, s_v2_raw)
-    p_k2_vs_raw = _pair_108(s_v2_k2, s_v2_raw)
-    p_k2_vs_k1 = _pair_108(s_v2_k2, s_v2_k1)
-    for d in (s_v2_raw, s_v2_k1, s_v2_k2):
-        d.pop("_bins", None)
-        d.pop("_scs", None)
+    s_osw_raw = _osw_split_stats(osw_raw)
+    s_osw_sa = _osw_split_stats(osw_sa)
+    s_osw_zen = _osw_split_stats(osw_zen)
 
-    # 2. Full OSWorld-Verified (361 non-OAuth / 369 full) — BOTH Binary and Mean!
-    osw_raw, _ = _load_records_map("benchmarks/runs/full-dsh-hy4-20261203/osworld/episodes/*/record.json", expected_n=369)
-    osw_zen, _ = _load_records_map("benchmarks/runs/osworld-opt-hy4-frozen-final/osworld/episodes/*/record.json", expected_n=369)
-
-    raw_pass_all = sum(1 for r in osw_raw.values() if bool(r.get("passed")))
-    raw_sum_all = sum(float(r.get("final_score", 0.0) or 0.0) for r in osw_raw.values())
-    zen_pass_all = sum(1 for r in osw_zen.values() if bool(r.get("passed")))
-    zen_sum_all = sum(float(r.get("final_score", 0.0) or 0.0) for r in osw_zen.values())
-
-    zen_model_tags = Counter(str(r.get("model") or "") for r in osw_zen.values() if r.get("status") == "evaluated")
-    qwen_tagged_total = sum(1 for r in osw_zen.values() if "qwen" in str(r.get("model") or "").lower())
-    qwen_tagged_evaluated = sum(
-        1 for r in osw_zen.values()
-        if r.get("status") == "evaluated" and "qwen" in str(r.get("model") or "").lower()
+    sh_361_zr = [t for t in ids_361 if t in osw_zen and t in osw_raw]
+    p_zen_vs_raw_361 = _pair_vectors(
+        [1.0 if bool(osw_zen[t].get("passed")) else 0.0 for t in sh_361_zr],
+        [float(osw_zen[t].get("final_score", 0.0) or 0.0) for t in sh_361_zr],
+        [1.0 if bool(osw_raw[t].get("passed")) else 0.0 for t in sh_361_zr],
+        [float(osw_raw[t].get("final_score", 0.0) or 0.0) for t in sh_361_zr],
     )
-
-    osw_full = {
-        "raw_binary_passed": raw_pass_all,
-        "raw_361_binary_pct": round(raw_pass_all / 361 * 100.0, 2),
-        "raw_369_binary_pct": round(raw_pass_all / 369 * 100.0, 2),
-        "raw_score_sum": round(raw_sum_all, 2),
-        "raw_361_pct": round(raw_sum_all / 361 * 100.0, 2),
-        "raw_369_pct": round(raw_sum_all / 369 * 100.0, 2),
-        "zen_binary_passed": zen_pass_all,
-        "zen_361_binary_pct": round(zen_pass_all / 361 * 100.0, 2),
-        "zen_369_binary_pct": round(zen_pass_all / 369 * 100.0, 2),
-        "zen_score_sum": round(zen_sum_all, 2),
-        "zen_score_sum_exact": round(zen_sum_all, 4),
-        "zen_361_pct": round(zen_sum_all / 361 * 100.0, 2),
-        "zen_369_pct": round(zen_sum_all / 369 * 100.0, 2),
-        "evaluated_model_tags": dict(zen_model_tags),
-        "qwen_tagged_total_episodes": qwen_tagged_total,
-        "qwen_tagged_evaluated_episodes": qwen_tagged_evaluated,
-    }
+    sh_361_zsa = [t for t in ids_361 if t in osw_zen and t in osw_sa]
+    p_zen_vs_sa_361 = _pair_vectors(
+        [1.0 if bool(osw_zen[t].get("passed")) else 0.0 for t in sh_361_zsa],
+        [float(osw_zen[t].get("final_score", 0.0) or 0.0) for t in sh_361_zsa],
+        [1.0 if bool(osw_sa[t].get("passed")) else 0.0 for t in sh_361_zsa],
+        [float(osw_sa[t].get("final_score", 0.0) or 0.0) for t in sh_361_zsa],
+    )
 
     # 3. External 5 Benchmarks + DSH Middleware Tool-Log Summary
     external_archives = {
@@ -355,18 +385,25 @@ def load_all_paper_metrics() -> dict[str, Any]:
         "external_archives": external_archives,
         "osworld_v2_full": {
             "raw_dsh": s_v2_raw,
-            "zen_k1_hy4": s_v2_k1,
-            "zen_k2_hy4": s_v2_k2,
-            "common_96": common_96_stats,
-            "sys36_slice": sys36_slice_comparison,
-            "k1_vs_raw": p_k1_vs_raw,
-            "k2_vs_raw": p_k2_vs_raw,
-            "k2_vs_k1": p_k2_vs_k1,
+            "stateact_hy4": s_v2_sa,
+            "zen_hy4": s_v2_zen,
+            "zen_vs_raw": p_zen_vs_raw_v2,
+            "zen_vs_stateact": p_zen_vs_sa_v2,
         },
-        "osworld_verified_full": osw_full,
+        "osworld_verified_full": {
+            "raw_dsh": s_osw_raw,
+            "stateact_hy4": s_osw_sa,
+            "zen_hy4": s_osw_zen,
+            "zen_vs_raw_361": p_zen_vs_raw_361,
+            "zen_vs_stateact_361": p_zen_vs_sa_361,
+        },
     }
 
 
 if __name__ == "__main__":
-    m = load_all_paper_metrics()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--allow-partial", action="store_true")
+    args = ap.parse_args()
+    m = load_all_paper_metrics(strict_complete=not args.allow_partial)
     print(json.dumps({k: v for k, v in m.items() if k != "clean_v2"}, indent=2, ensure_ascii=False))

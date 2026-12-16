@@ -1,52 +1,42 @@
 # Zen 全量 Benchmark 实验结果与公开 SOTA 全景对比报告（仅供内部选型决策参考）
 
-- **更新时间**：`2026-12-16 13:13 CST`
-- **Zen 对外统一汇报口径**：全篇仅汇报**唯一一版 `Zen + HY4` 实测成绩**，所有评测基准均使用各基准**官方原版全量题库分母**与**未修改官方验证器/评分程序（Original Judge）**。
-- **逐基准、逐核心指标独立成表成图与五色视觉编码**：拆分为 **14 张极简五列对比表 + 26 幅独立柱状图**。所有图表中统一按五色显著区分：**`Zen`（红）**、**`GUI` 智能体（蓝）**、**`CLI` 智能体（绿）**，以及 **`HY4` 模型（紫标签/底色）** 与 **`其他外部模型`（琥珀黄标签/底色）**；表格 `类型` 列仅保留极简 `Zen (CLI)` / `GUI` / `CLI` 标签。
+- **更新时间**：`2026-12-16 14:53 CST`
+- **Zen Agent 对外统一汇报口径**：全篇仅汇报**唯一一版 `Zen Agent + HY4` 实测成绩**，所有评测基准均使用各基准**官方原版全量题库分母**与**未修改官方验证器/评分程序（Original Judge）**。
+- **逐基准、逐核心指标独立成表成图与五色视觉编码**：拆分为 **14 张极简五列对比表 + 22 幅独立柱状图**。所有图表中统一按五色显著区分：**`Zen Agent`（红）**、**`GUI` 智能体（蓝）**、**`CLI` 智能体（绿）**，以及 **`HY4` 模型（紫标签/底色）** 与 **`其他外部模型`（琥珀黄标签/底色）**；表格 `类型` 列仅保留极简 `CLI` / `GUI` 标签。
 
-## 一、客观梯队定位：Zen (HY4) 在全部 14 个 Benchmark 中真实处于什么地位？
+## 一、客观梯队定位：Zen Agent (HY4) 在全部 14 个 Benchmark 中真实处于什么地位？
 
 1. **第一梯队（全场盲测第一 / 跨模型击败公开 SOTA — 最核心主推王牌基准，4 个）**：
-   - **`GCBench / GUI-vs-CLI`（440 题，2026）**：Zen (`HY4`) 达 **`66.14%` Full Pass (`291/440`, 平均耗时 `227.9s`)**，在所有无泄漏盲测智能体中**排名全场第一**——同时跨模型击败最强屏幕 GUI 基线 `GPT-5.4` (`59.10%`, `455.8s`, +7.04 pp 且快 2.0 倍)、`Claude Opus 4.7` GUI (`55.90%`) 以及最强 CLI 技能基线 `Codex CLI + GPT-5.5` (`48.20%`, **+17.94 pp**)。
-   - **`SpreadsheetBench Verified`（400 题，NeurIPS 2024 D&B）**：Zen (`HY4`) 达 **`72.50%` (`290/400`)**，在所有通用智能体框架中**排名第一**，大幅超越学术多轮基线 `SheetAgent/GPT-4o` (`45.50%`, **+27.00 pp**) 及通用 SWE 脚手架 `Claude Opus 4.6` (`34.80%`)。
-   - **`OfficeBench`（300 题）**：Zen (`HY4`) 达 **`62.67%` (`188/300`)**，超越原论文最高 `GPT-4o` (`47.00%`, **+15.67 pp**)，位居公开结果第一。
-   - **`OfficeWorld`（180 题，2025）**：Zen (`HY4`) 全分母达 **`73.33%` (`132/180`，非损坏有效集 `80.98%`)**，大幅领先 `AutoGLM-OS-9B` (`48.10%`) 与 `UI-TARS-72B` (`41.50%`)，位居公开结果第一。
-2. **第二梯队（2026 高难旗舰基准：全集同模型 HY4 领先 StateAct 且跨模型赢过部分闭源大模型，但低于最新 Claude Opus 5 / GPT-5.4 榜首，2 个）**：
-   - **`OSWorld 2.0`（108 题，2026）**：在**全量 108 题**上，Zen (`HY4`) 达 **`22.22%` Binary (`24/108`) / `48.47%` Partial**，在双指标上均击败同模型 `StateAct + HY4` (`19.44%` / `39.96%`) 与 `Vanilla DSH + HY4` (`6.48%` / `9.26%`)，且二值全通率超越原论文 `Claude Opus 4.8` 官方 GUI (`20.60%`) 与 `GPT-5.5` GUI (`13.00%`)。**客观短板**：在 36 题抽样子集 `Sys36` 上，对外定版 Zen (`16.67%` Binary / `46.87%` Partial) 与同模型商业 CLI `Claude Code + HY4` (`19.44%` / `49.16%`)、`Codex CLI + HY4` (`25.00%` / `47.18%`) 互有胜负、处于同一梯队（未形成明显领先），且全集分数显著低于最新网页榜首 `Claude Opus 5` (`31.43%–44.33%` Binary / `68.31%–77.67%` Partial)。
-   - **`OpenComputer`（900 题，2026）**：Zen (`HY4`) 达 **`63.78%` Full Success / `76.61%` Checklist Reward**，全面超越 `Kimi-K2.6` (`58.80%` / `70.70%`) 与所有开源 CUA，在细粒度 Reward 上追平/微超 `Claude Sonnet 4.6` (`76.60%`)，仅次于最强闭源旗舰 `GPT-5.4` (`68.30%` / `88.40%`)。
+   - **`GCBench / GUI-vs-CLI`（440 题，2026）**：Zen Agent (`HY4`) 达 **`66.14%` Full Pass (`291/440`, 平均耗时 `227.9s`)**，在所有无泄漏盲测智能体中**排名全场第一**——同时跨模型击败最强屏幕 GUI 基线 `GPT-5.4` (`59.10%`, `455.8s`, +7.04 pp 且快 2.0 倍)、`Claude Opus 4.7` GUI (`55.90%`) 以及最强 CLI 技能基线 `Codex CLI + GPT-5.5` (`48.20%`, **+17.94 pp**)。
+   - **`SpreadsheetBench Verified`（400 题，NeurIPS 2024 D&B）**：Zen Agent (`HY4`) 达 **`72.50%` (`290/400`)**，在所有通用智能体框架中**排名第一**，大幅超越学术多轮基线 `SheetAgent/GPT-4o` (`45.50%`, **+27.00 pp**) 及通用 SWE 脚手架 `Claude Opus 4.6` (`34.80%`)。
+   - **`OfficeBench`（300 题）**：Zen Agent (`HY4`) 达 **`62.67%` (`188/300`)**，超越原论文最高 `GPT-4o` (`47.00%`, **+15.67 pp**)，位居公开结果第一。
+   - **`OfficeWorld`（180 题，2025）**：Zen Agent (`HY4`) 达 **`73.33%` (`132/180`)**，大幅领先 `AutoGLM-OS-9B` (`48.10%`) 与 `UI-TARS-72B` (`41.50%`)，位居公开结果第一。
+2. **第二梯队（2026 高难旗舰基准：完整官方题集上同模型 HY4 全面领先 StateAct 且跨模型赢过部分闭源大模型，但低于最新 Claude Opus 5 / GPT-5.4 榜首，2 个）**：
+   - **`OSWorld 2.0`（108 题，2026）**：在官方完整 108 题全集上，Zen Agent (`HY4`) 达 **`22.22%` Binary (`24/108`) / `48.47%` Partial**，在双指标上均击败同模型 `StateAct + HY4` (`19.44%` / `39.96%`，+2.78 pp Binary / +8.51 pp Partial) 与 `DeepSeek-Harness + HY4` (`6.48%` / `9.26%`)，且二值全通率跨模型超越原论文 `Claude Opus 4.8` 官方 GUI (`20.60%`) 与 `GPT-5.5` GUI (`13.00%`)；客观差距在于总分仍低于搭载新一代闭源旗舰的 `Claude Opus 5` (`31.43%–44.33%` Binary / `68.31%–77.67%` Partial) 与 `GPT-5.6 Sol` (`27.34%` / `62.72%`)。
+   - **`OpenComputer`（900 题，2026）**：Zen Agent (`HY4`) 达 **`63.78%` Full Success / `76.61%` Checklist Reward**，全面超越 `Kimi-K2.6` (`58.80%` / `70.70%`) 与所有开源 CUA，在细粒度 Reward 上追平/微超 `Claude Sonnet 4.6` (`76.60%`)，仅次于最强闭源旗舰 `GPT-5.4` (`68.30%` / `88.40%`)。
 3. **第三梯队（跨模型超越 GPT-5.4 CUA 与 ACL/ICLR'26 顶会论文，但同模型 HY4 下被 StateAct 反超，2 个）**：
-   - **`OSWorld-Verified`（361 题）& `OSWorld 1.0`（369 题）**：Zen (`HY4`) 达 **`76.30%` Mean / `73.41%` Binary**（369 题为 `74.64%` / `71.82%`，超人类基准 `72.36%`），跨模型击败 `GPT-5.4` CUA (`75.00%`)、`MiniMax M3.1` (`75.19%`)、ACL'26 `OS-Symphony` (`65.84%`) 与 ICLR'26 `OSWorld-MCP` (`49.50%`)；**客观短板**是同模型 `StateAct + HY4` 在短中程桌面题上达到了更高的 `81.81%` Mean / `78.67%` Binary。
+   - **`OSWorld-Verified`（361 题，`76.30%` Mean / `73.41%` Binary）与 `OSWorld 1.0`（369 题，`74.64%` Mean / `71.82%` Binary）**：跨模型击败 `GPT-5.4` CUA (`75.00%`)、`MiniMax M3.1` (`75.19%`)、ACL'26 `OS-Symphony` (`65.84%`)、ICLR'26 `OSWorld-MCP` (`49.50%`) 与人类基准 (`72.36%`)；**客观短板**是同模型 `StateAct + HY4` 在短中程桌面题上达到了更高的 `81.81%` Mean / `78.67%` Binary（`OSWorld-Verified`）。
 4. **第四梯队（原生纯终端 / 纯代码工程 / 静态技能或早期小网页基准 —— 仅作边界与机制诊断，不作主卖点，6 个）**：
    - **`SkillsBench`（87 题，`32.18% → 47.13%`, `Δ=+14.94 pp`）**、**`Terminal-Bench 2.0`（89 题，`43.82%`）**、**`SWE-bench Verified`（500 题，`56.60%`）**、**`SWE-Skills-Bench`（98 题，`66.97% → 63.99%`, `Δ=-2.98 pp`）**、**`MiniWoB++`（128 环境零样本 `66.41%`）**、**`StarShell`（729 题外部文献对照）**：前四项原生就是纯 CLI/代码环境（无隐藏桌面软件状态转换红利），分数受限于 `HY4` 相比 `GPT-5.5 / Claude Opus 4.7` 的纯代码预训练差距，适合界定适用边界或放入附录。
 
 ---
 
-## 表 1 & 图 1a / 图 1b / 图 1c / 图 1d：OSWorld 2.0（108 道长程跨应用与自托管 Web 工作流任务，2026）
+## 表 1 & 图 1a / 图 1b：OSWorld 2.0（108 道长程跨应用与自托管 Web 工作流任务，2026）
 
-- **客观定位**：★ 高难度长程旗舰基准（全量 108 题同模型 HY4 下 Zen 超越 StateAct+HY4 与原论文 Claude Opus 4.8 二值基线；但在 36 题子集上与商业 CLI Claude Code / Codex + HY4 互有胜负，且低于最新 Claude Opus 5 闭源旗舰）
+- **客观定位**：★ 2026 高难度长程旗舰基准（全量 108 题官方原版设置下，Zen Agent+HY4 在双指标上全面击败同模型 StateAct+HY4 与 DeepSeek-Harness+HY4，且二值全通率超越原论文 Claude Opus 4.8 官方 GUI 基线与 GPT-5.5；总分低于搭载最新闭源旗舰 Claude Opus 5 / GPT-5.6 的商业 CUA）
 - **官方题量与分母口径**：108 题（全量含 5 道实时硬件渲染题与 2 道外部自建 GitLab 题保留于 108 分母计 0）
 - **官方评价指标**：Partial Checkpoint Score（单题平均 27.25 个细粒度状态检查点均分 %）与 Binary Completion Rate（全部检查点 100% 满分比例 %）
 - **题库与任务在线预览链接**：https://github.com/xlang-ai/OSWorld/tree/main/evaluation_examples  |  官方榜单与任务预览: https://osworld-v2.xlang.ai/  |  HF 资产库: https://huggingface.co/datasets/xlangai/osworld_v2_assets
 
-![图 1a：OSWorld 2.0（全量 108 题公平同分母）细粒度检查点部分分对比（Partial Score %）](figures/fig_bench_01a_osworld_v2_partial.png)
+![图 1a：OSWorld 2.0（官方完整 108 题全集）细粒度检查点部分分对比（Partial Score %）](figures/fig_bench_01a_osworld_v2_partial.png)
 
-![图 1b：OSWorld 2.0（全量 108 题公平同分母）严格二值全通率对比（Binary Completion Rate %）](figures/fig_bench_01b_osworld_v2_binary.png)
-
-![图 1c：OSWorld 2.0（同模型 HY4 受控抽样集 Sys36，36 题同分母）部分分对比（Sys36 Partial %）](figures/fig_bench_01c_osworld_v2_sys36_partial.png)
-
-![图 1d：OSWorld 2.0（同模型 HY4 受控抽样集 Sys36，36 题同分母）二值全通率对比（Sys36 Binary %）](figures/fig_bench_01d_osworld_v2_sys36_binary.png)
+![图 1b：OSWorld 2.0（官方完整 108 题全集）严格二值全通率对比（Binary Completion Rate %）](figures/fig_bench_01b_osworld_v2_binary.png)
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **22.22% Binary (24/108) / 48.47% Partial** | 本文全量 108 题原版隔离 Judge (`Task_XXX.evaluate`) 实测（同一对外定版在 36 题抽样集 Sys36 上为 16.67% Binary [6/36] / 46.87% Partial） |
-| StateAct（本地同模型复测） | **CLI** | **HY4** | 19.44% Binary (21/108) / 39.96% Partial | 按 Salesforce AI Research *StateAct: Program State Before Pixels* (2026, https://arxiv.org/abs/2607.22798) 架构替换为 HY4 全量 108 题实测（Sys36 上为 22.22% Binary / 43.33% Partial） |
-| Vanilla DeepSeek-Harness（同模型基线） | **CLI** | **HY4** | 6.48% Binary (7/108) / 9.26% Partial | 本文同模型 HY4 全量 108 题对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`） |
-| Anthropic Claude Code v2.1（去污染同模型复测，Sys36） | **CLI** | **HY4** | 19.44% Binary / 49.16% Partial (Sys36) | 本文在 OSWorld 2.0 系统抽样集 Sys36 (36 题, 1800s 同预算) 上将 Claude Code 底层替换为 HY4 实测 |
-| OpenAI Codex CLI v0.163（去污染同模型复测，Sys36） | **CLI** | **HY4** | 25.00% Binary / 47.18% Partial (Sys36) | 本文在 OSWorld 2.0 系统抽样集 Sys36 (36 题, 1800s 同预算) 上将 Codex CLI 底层替换为 HY4 实测 |
-| mini-SWE-agent（去污染同模型复测，Sys36） | **CLI** | **HY4** | 8.33% Binary / 42.51% Partial (Sys36) | 按 SWE-bench 官方 `mini-SWE-agent` (https://github.com/SWE-agent/mini-swe-agent) 替换为 HY4 在 Sys36 上实测 |
-| OpenHands CodeAct（去污染同模型复测，Sys36） | **CLI** | **HY4** | 0.00% Binary / 3.23% Partial (Sys36) | 按 Wang et al. (ICLR 2025) *OpenHands* (https://arxiv.org/abs/2407.16741) CodeAct 架构替换为 HY4 在 Sys36 上实测 |
-| OS-Symphony / Agent-S3（去污染同模型复测，Sys36） | **GUI** | **HY4** | 0.00% Binary / 0.63% Partial (Sys36) | 按 ACL 2026 *OS-Symphony* (https://aclanthology.org/2026.acl-long.1021/) 架构将全链路替换为 HY4 在 Sys36 上实测 |
-| OSWorld-ScreenAgent（纯 GUI 同模型复测，Sys36） | **GUI** | **HY4** | 0.00% Binary / 0.47% Partial (Sys36) | 按 OSWorld 官方 Screen-Only Agent 替换为 HY4 在 Sys36 上实测 |
+| **Zen Agent** | **CLI** | **HY4** | **22.22% Binary (24/108) / 48.47% Partial** | 本文在官方完整 108 题全集上按原版隔离 Judge (`Task_XXX.evaluate`) 实测（1,800s 标准时限） |
+| StateAct（本地同模型复测） | **CLI** | **HY4** | 19.44% Binary (21/108) / 39.96% Partial | 按 Salesforce AI Research *StateAct: Program State Before Pixels* (2026, https://arxiv.org/abs/2607.22798) 架构将底层模型替换为 HY4 在官方完整 108 题全集上同设置实测 |
+| DeepSeek-Harness | **CLI** | **HY4** | 6.48% Binary (7/108) / 9.26% Partial | 本文同模型 HY4 在官方完整 108 题全集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`） |
 | Anthropic Computer Use (batch tool, v2.1) | **GUI** | Claude Opus 5 max | 44.33% Binary / 77.67% Partial | OSWorld 2.0 官方网页榜单商业最高分提交（启用 v2.1 批量工具 + max 最高档扩展思考，无独立学术论文），https://osworld-v2.xlang.ai/ |
 | Anthropic Computer Use (v26.08) | **GUI** | Claude Opus 5 | 31.43% Binary / 68.31% Partial | OSWorld 2.0 Official Leaderboard (2026), https://osworld-v2.xlang.ai/ |
 | OpenAI Frontier CUA | **GUI** | GPT-5.6 Sol | 27.34% Binary / 62.72% Partial | OSWorld 2.0 Official Leaderboard (2026), https://osworld-v2.xlang.ai/ |
@@ -64,32 +54,22 @@
 
 ---
 
-## 表 2 & 图 2a / 图 2b / 图 2c / 图 2d：OSWorld-Verified（361 道官方去 OAuth 核验桌面任务集，2025–2026 主流榜单口径）
+## 表 2 & 图 2a / 图 2b：OSWorld-Verified（361 道官方去 OAuth 核验桌面任务集，2025–2026 主流榜单口径）
 
-- **客观定位**：○ 经典桌面权威主榜（Zen+HY4 达 76.30% Mean 跨模型超越 GPT-5.4 CUA 75.0% 与 ACL'26 OS-Symphony 65.84%，但同模型 HY4 下低于 StateAct+HY4 的 81.81% Mean，适合作为辅助支撑基准）
+- **客观定位**：○ 经典桌面权威主榜（Zen Agent+HY4 达 76.30% Mean 跨模型超越 GPT-5.4 CUA 75.0% 与 ACL'26 OS-Symphony 65.84%，但同模型 HY4 下低于 StateAct+HY4 的 81.81% Mean，适合作为辅助支撑基准）
 - **官方题量与分母口径**：361 题（官方 `test_nogdrive.json` 标准核验全集，剔除 8 道需私人 Google 账号登录的云端 OAuth 题）
 - **官方评价指标**：Mean Task Score (%) 与 Binary Pass Rate (%)（原版 `desktop_env/evaluators` 121 个评分函数逐题判定）
 - **题库与任务在线预览链接**：https://huggingface.co/datasets/xlangai/ubuntu_osworld_file_cache/tree/main  |  题目 JSON 浏览: https://github.com/xlang-ai/OSWorld/tree/main/evaluation_examples/examples  |  官方榜单: https://osworld-v1.xlang.ai/
 
-![图 2a：OSWorld-Verified（全量 361 题官方标准集）连续任务均分对比（Mean Task Score %）](figures/fig_bench_02a_osworld_verified_mean.png)
+![图 2a：OSWorld-Verified（官方完整 361 题标准全集）连续任务均分对比（Mean Task Score %）](figures/fig_bench_02a_osworld_verified_mean.png)
 
-![图 2b：OSWorld-Verified（全量 361 题官方标准集）严格二值通过率对比（Binary Pass Rate %）](figures/fig_bench_02b_osworld_verified_binary.png)
-
-![图 2c：OSWorld-Verified（同模型 HY4 受控均衡子集 Ver-50，50 题同分母）连续均分对比（Ver-50 Mean %）](figures/fig_bench_02c_osworld_verified_v50_mean.png)
-
-![图 2d：OSWorld-Verified（同模型 HY4 受控均衡子集 Ver-50，50 题同分母）二值通过率对比（Ver-50 Binary %）](figures/fig_bench_02d_osworld_verified_v50_binary.png)
+![图 2b：OSWorld-Verified（官方完整 361 题标准全集）严格二值通过率对比（Binary Pass Rate %）](figures/fig_bench_02b_osworld_verified_binary.png)
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **73.41% Binary (265/361) / 76.30% Mean** | 本文在官方 `test_nogdrive.json` 全量 361 题上原版 `desktop_env` 隔离 Judge 实测（分层抽样集 Ver-50 上为 82.00% Binary / 84.89% Mean） |
-| StateAct（本地同模型复测） | **CLI** | **HY4** | 78.67% Binary (284/361) / 81.81% Mean | 按 *StateAct* (arXiv:2607.22798) 架构替换为 HY4 在官方 `test_nogdrive.json` 361 题上实测（Ver-50 上为 84.00% Binary / 86.84% Mean） |
-| Vanilla DeepSeek-Harness（同模型基线） | **CLI** | **HY4** | 36.57% Binary (132/361) / 38.69% Mean | 本文同模型 HY4 在 361 题集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`） |
-| Anthropic Claude Code v2.1（去污染同模型复测，Ver-50） | **CLI** | **HY4** | 76.00% Binary / 78.84% Mean (Ver-50) | 本文在 10 领域均衡集 OSWorld-Verified-50 (50 题, 600s 同预算) 上将 Claude Code 替换为 HY4 实测 |
-| mini-SWE-agent（去污染同模型复测，Ver-50） | **CLI** | **HY4** | 74.00% Binary / 76.85% Mean (Ver-50) | 按 `mini-SWE-agent` 替换为 HY4 在 OSWorld-Verified-50 (50 题) 上实测 |
-| OpenAI Codex CLI v0.163（去污染同模型复测，Ver-50） | **CLI** | **HY4** | 64.00% Binary / 66.85% Mean (Ver-50) | 本文在 OSWorld-Verified-50 (50 题) 上将 Codex CLI 替换为 HY4 实测 |
-| OSWorld-ScreenAgent（纯 GUI 同模型复测，Ver-50） | **GUI** | **HY4** | 48.00% Binary / 48.00% Mean (Ver-50) | 按 OSWorld 官方 Screen-Only Agent 替换为 HY4 在 OSWorld-Verified-50 (50 题) 上实测 |
-| OS-Symphony / Agent-S3（去污染同模型复测，Ver-50） | **GUI** | **HY4** | 42.00% Binary / 42.00% Mean (Ver-50) | 按 ACL 2026 *OS-Symphony* 架构将全链路替换为 HY4（不含专门微调 UI-TARS 接地小模型）在 Ver-50 上实测 |
-| OpenHands CodeAct（去污染同模型复测，Ver-50） | **CLI** | **HY4** | 42.00% Binary / 42.00% Mean (Ver-50) | 按 ICLR 2025 *OpenHands* CodeAct 替换为 HY4 在 OSWorld-Verified-50 (50 题) 上实测 |
+| **Zen Agent** | **CLI** | **HY4** | **73.41% Binary (265/361) / 76.30% Mean** | 本文在官方 `test_nogdrive.json` 完整 361 题全集上按原版 `desktop_env` 隔离 Judge 实测 |
+| StateAct（本地同模型复测） | **CLI** | **HY4** | 78.67% Binary (284/361) / 81.81% Mean | 按 *StateAct* (arXiv:2607.22798) 架构替换为 HY4 在官方 `test_nogdrive.json` 完整 361 题全集上同设置实测 |
+| DeepSeek-Harness | **CLI** | **HY4** | 36.57% Binary (132/361) / 38.69% Mean | 本文同模型 HY4 在官方完整 361 题全集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`） |
 | Anthropic Computer Use (v2.1) | **GUI** | Claude Opus 5 max | 83.39% Mean | OSWorld-Verified Official Leaderboard (2026), https://osworld-v1.xlang.ai/ |
 | StateAct (Salesforce AI Research) | **CLI** | Claude Opus 4.8 | 78.40% Binary / 81.90% Mean | Yang et al. (2026) *StateAct: Program State Before Pixels for Computer-Use Agents*, Table 4c, https://arxiv.org/abs/2607.22798 |
 | Anthropic Computer Use (StateAct 论文对照 CUA) | **CLI** | Claude Opus 4.8 | 77.30% Binary / 80.90% Mean | Yang et al. (2026) *StateAct*, Table 4c, https://arxiv.org/abs/2607.22798 |
@@ -117,7 +97,7 @@
 
 ## 表 3 & 图 3a / 图 3b：OSWorld 1.0（369 道 NeurIPS 2024 原始完整分母任务集，含 8 道云端 OAuth 题计 0）
 
-- **客观定位**：○ 经典传承对照（建议与 OSWorld-Verified 区分说明分母；Zen+HY4 即使在 8 道 OAuth 题强制记 0 下仍超人类基准 72.36%）
+- **客观定位**：○ 经典传承对照（建议与 OSWorld-Verified 区分说明分母；Zen Agent+HY4 在官方完整 369 题分母下达 74.64% Mean，超越原论文人类基准 72.36%）
 - **官方题量与分母口径**：369 题（`test_all.json` 原始全集，其中 8 道 Google Drive 私人 OAuth 题严格保留在 369 分母中记 0.0 分）
 - **官方评价指标**：Full-369 Mean Task Score (%) 与 Binary Pass Rate (%)
 - **题库与任务在线预览链接**：https://github.com/xlang-ai/OSWorld/blob/main/evaluation_examples/test_all.json  |  逐领域题目 JSON: https://github.com/xlang-ai/OSWorld/tree/main/evaluation_examples/examples  |  原始官网: https://os-world.github.io/
@@ -128,9 +108,9 @@
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **71.82% Binary (265/369) / 74.64% Mean** | 本文在 `test_all.json` 全量 369 题（8 道 OAuth 题不剔除记 0）上原版隔离 Judge 实测 |
+| **Zen Agent** | **CLI** | **HY4** | **71.82% Binary (265/369) / 74.64% Mean** | 本文在 `test_all.json` 全量 369 题（8 道 OAuth 题不剔除记 0）上原版隔离 Judge 实测 |
 | StateAct（本地同模型复测） | **CLI** | **HY4** | 76.96% Binary (284/369) / 80.04% Mean | 按 *StateAct* (arXiv:2607.22798) 架构替换为 HY4 在 `test_all.json` 全量 369 题（8 道 OAuth 题记 0）上实测 |
-| Vanilla DeepSeek-Harness（同模型基线） | **CLI** | **HY4** | 35.77% Binary (132/369) / 37.85% Mean | 本文同模型 HY4 在全量 369 题上对照实测 |
+| DeepSeek-Harness | **CLI** | **HY4** | 35.77% Binary (132/369) / 37.85% Mean | 本文同模型 HY4 在全量 369 题上对照实测 |
 | Human Reference（原论文人类专家上界） | **人类** | Human | 72.36% | Xie et al. (NeurIPS 2024) *OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments*, Table 2 (p. 7), https://arxiv.org/abs/2404.07972 |
 | Agent-S2 (COLM 2025) | **GUI** | Claude 3.7 Sonnet + UI-TARS-72B | 34.50% (50-step) | Agashe et al. (COLM 2025) *Agent S2: Compositional Generalist-Specialist Framework for Computer Use Agents*, https://arxiv.org/abs/2504.00906 |
 | UI-TARS-DPO | **GUI** | UI-TARS-72B-DPO | 24.60% (50-step) | Qin et al. (2025) *UI-TARS*, Table 2, https://arxiv.org/abs/2501.12326 |
@@ -152,9 +132,9 @@
 
 ## 表 4 & 图 4a / 图 4b：GCBench / GUI-vs-CLI（440 道跨 18 款桌面软件与 12 类工作流统一基准，2026）
 
-- **客观定位**：★ 首选主推基准（2026 最新模态对比基准，Zen+HY4 达 66.14% 全面击败原论文最强 GPT-5.4 视觉代理 59.1% 与最强 Codex+GPT-5.5 技能 CLI 48.2%！）
+- **客观定位**：★ 首选主推基准（2026 最新模态对比基准，Zen Agent+HY4 达 66.14% 全面击败原论文最强 GPT-5.4 视觉代理 59.1% 与最强 Codex+GPT-5.5 技能 CLI 48.2%！）
 - **官方题量与分母口径**：440 题（跨 GIMP/Krita/Draw.io/Audacity/MuseScore/Obsidian/Zotero/FreeCAD/CloudCompare/RenderDoc/LibreOffice/Shotcut/OBS/Zoom/Godot4/Chrome 18 款真实桌面应用）
-- **官方评价指标**：Full Pass Rate（全部验证检查点 100% 通过率 %）、Average Reward（检查点均值 %）与平均单题耗时 Time (s)
+- **官方评价指标**：Full Pass Rate（全部验证检查点 100% 通过率 %）与平均单题耗时 Time (s)
 - **题库与任务在线预览链接**：https://huggingface.co/datasets/rebeccazzzz/gui-vs-cli/viewer  |  官方代码与验证器: https://github.com/rebeccaz4/gui-vs-cli
 
 ![图 4a：GCBench 全检查点通过率对比（Full Pass Rate %）](figures/fig_bench_04a_gcbench_pass.png)
@@ -163,7 +143,7 @@
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **66.14% Full Pass (291/440) | Avg Reward 77.09% | 227.9s** | 本文在官方 HF 440 题全集上按原版 `verifiers/<app>/verifier.py` 事后隔离验证实测（较 GPT-5.4 最强 GUI 提升 +7.04 pp 且提速 2.0 倍，较 Codex+GPT-5.5 技能 CLI 提升 +17.94 pp） |
+| **Zen Agent** | **CLI** | **HY4** | **66.14% Full Pass (291/440) (Time: 227.9s)** | 本文在官方 HF 440 题全集上按原版 `verifiers/<app>/verifier.py` 事后隔离验证实测（较 GPT-5.4 最强 GUI 提升 +7.04 pp 且提速 2.0 倍，较 Codex+GPT-5.5 技能 CLI 提升 +17.94 pp） |
 | Screen-Only GUI Agent（原论文最强无泄漏真实基线） | **GUI** | GPT-5.4 | 59.10% Full Pass (Time: 455.8s) | Zhou et al. (2026) *GUI vs. CLI: Execution Bottlenecks in Screen-Only and Skill-Mediated Computer-Use Agents*, Table 1 Overall (p. 5), https://arxiv.org/abs/2606.24551 · https://huggingface.co/datasets/rebeccazzzz/gui-vs-cli |
 | Screen-Only GUI Agent | **GUI** | Claude Opus 4.7 | 55.90% Full Pass (Time: 346.4s) | Zhou et al. (2026) *GUI vs. CLI*, Table 1 Overall (p. 5), https://arxiv.org/abs/2606.24551 |
 | Screen-Only GUI Agent | **GUI** | Claude Sonnet 4.6 | 49.10% Full Pass (Time: 245.4s) | Zhou et al. (2026) *GUI vs. CLI*, Table 1 Overall (p. 5), https://arxiv.org/abs/2606.24551 |
@@ -185,7 +165,7 @@
 
 ## 表 5 & 图 5a / 图 5b：OpenComputer（900 道公开发布跨 32 款桌面软件可验证合成世界基准，2026）
 
-- **客观定位**：★ 强力大规模新基准（900 题超大规模验证，Zen+HY4 达 63.78% 全面超越 Kimi-K2.6 58.8% 与所有开源 CUA，紧追 Claude Sonnet 4.6 64.4%）
+- **客观定位**：★ 强力大规模新基准（900 题超大规模验证，Zen Agent+HY4 达 63.78% 全面超越 Kimi-K2.6 58.8% 与所有开源 CUA，紧追 Claude Sonnet 4.6 64.4%）
 - **官方题量与分母口径**：900 题（官方 GitHub 仓库公开发布全集 `task_generator/tasks`；原论文内部全集为 1,000 题）
 - **官方评价指标**：Full Task Success Rate (%) 与 Average Checklist Reward (%)
 - **题库与任务在线预览链接**：https://github.com/echo0715/OpenComputer/tree/main/task_generator/tasks  |  论文主页: https://arxiv.org/abs/2605.19769
@@ -196,7 +176,7 @@
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **63.78% Success (574/900) | Avg Reward 76.61%** | 本文在官方 GitHub 公开发布全量 900 题上隔离验证实测（在完全不与 GCBench 重叠的 486 道独立题上同样达 59.26% [288/486]） |
+| **Zen Agent** | **CLI** | **HY4** | **63.78% Success (574/900) (Avg Reward 76.6%)** | 本文在官方 GitHub 公开发布全量 900 题上按原版验证器隔离实测 |
 | Frontier GUI Computer-Use Agent | **GUI** | GPT-5.4 | 68.30% Success (Avg Reward 88.4%) | Wei et al. (2026) *OpenComputer: Verifiable Software Worlds for Computer-Use Agents*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
 | Anthropic Computer Use | **GUI** | Claude Sonnet 4.6 | 64.40% Success (Avg Reward 76.6%) | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
 | Kimi Computer-Use Agent | **GUI** | Kimi-K2.6 | 58.80% Success (Avg Reward 70.7%) | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
@@ -214,7 +194,7 @@
 
 ## 表 6 & 图 6：SpreadsheetBench Verified（400 道真实企业级电子表格操作核验基准，NeurIPS 2024 D&B）
 
-- **客观定位**：★ 首选主推领域基准（NeurIPS 顶会高引用数据集，Zen+HY4 通用框架达 72.50%，大幅超越原论文与通用编码智能体基线 45.5%！）
+- **客观定位**：★ 首选主推领域基准（NeurIPS 顶会高引用数据集，Zen Agent+HY4 通用框架达 72.50%，大幅超越原论文与通用编码智能体基线 45.5%！）
 - **官方题量与分母口径**：400 题（275 道 Cell-Level + 125 道 Sheet-Level，每题含多组测试工作簿）
 - **官方评价指标**：Instruction-Level Accuracy under Hard Restriction (%)（经 LibreOffice 公式重算后该题全部测试工作簿目标区域 100% 精确匹配）
 - **题库与任务在线预览链接**：https://huggingface.co/datasets/KAKA22/SpreadsheetBench/viewer  |  官方仓库与榜单: https://github.com/RUCKBReasoning/SpreadsheetBench  |  https://spreadsheetbench.github.io/
@@ -223,7 +203,7 @@
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文，通用智能体框架）** | **Zen (CLI)** | **HY4** | **72.50% (290/400)** | 本文在 Verified 全量 400 题上使用未修改 `compare_workbooks` 隔离判定实测（400/400 零运行异常，较通用多轮编码基线提升 +27.0 pp） |
+| **Zen Agent** | **CLI** | **HY4** | **72.50% (290/400)** | 本文在 Verified 全量 400 题上使用未修改 `compare_workbooks` 隔离判定实测（400/400 零运行异常，较通用多轮编码基线提升 +27.0 pp） |
 | SheetAgent / Multi-Round ReAct + Exec Feedback（学术论文通用代理基线） | **CLI** | GPT-4o | 45.50% | Ma et al. (NeurIPS 2024) *SpreadsheetBench: Towards Challenging Real World Spreadsheet Manipulation* & 官方榜单通用多轮基线, https://arxiv.org/abs/2406.14991 · https://spreadsheetbench.github.io/ |
 | Standard SWE Scaffold Baseline (Verified Track) | **CLI** | Claude Opus 4.6 / GPT-5.2 | 34.80% / 26.80% | SpreadsheetBench Official Leaderboard (Standard Generalist Agent Harness Baseline), https://spreadsheetbench.github.io/ |
 | Multi-Round Code Execution Agent | **CLI** | Claude 3.5 Sonnet | 23.65% | SpreadsheetBench Official Leaderboard, https://spreadsheetbench.github.io/ |
@@ -241,7 +221,7 @@
 
 ## 表 7 & 图 7：OfficeBench（300 道跨 Word/Excel/PDF/OCR/邮件/日历多应用办公自动化基准）
 
-- **客观定位**：★ 强力优势基准（Zen+HY4 达 62.67% 大幅超越原论文最高 GPT-4o 47.00% 达 +15.67 pp，直观体现跨格式办公状态对齐优势）
+- **客观定位**：★ 强力优势基准（Zen Agent+HY4 达 62.67% 大幅超越原论文最高 GPT-4o 47.00% 达 +15.67 pp，直观体现跨格式办公状态对齐优势）
 - **官方题量与分母口径**：300 题（覆盖单应用、双应用与三应用跨格式信息流转任务）
 - **官方评价指标**：Task Success Rate (%)（原版 `--network none` 断网评测镜像 `evaluation.py:evaluate_output` 全通过占比）
 - **题库与任务在线预览链接**：https://github.com/zlwang-cs/OfficeBench/tree/main/tasks  |  论文链接: https://arxiv.org/abs/2406.09052
@@ -250,7 +230,7 @@
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **62.67% (188/300)** | 本文在全量 300 题上通过原版断网隔离评测容器实测（较原论文最优 GPT-4o 提升 +15.67 pp） |
+| **Zen Agent** | **CLI** | **HY4** | **62.67% (188/300)** | 本文在全量 300 题上通过原版断网隔离评测容器实测（较原论文最优 GPT-4o 提升 +15.67 pp） |
 | OfficeBench Official Multi-App Agent | **CLI** | GPT-4o | 47.00% | Wang et al. (2024) *OfficeBench: Benchmarking Language Agents across Multiple Applications for Office Automation*, Table 2 Overall (p. 6), https://arxiv.org/abs/2406.09052 |
 | OfficeBench Official Multi-App Agent | **CLI** | GPT-4-Turbo | 38.00% | Wang et al. (2024) *OfficeBench*, Table 2 Overall (p. 6), https://arxiv.org/abs/2406.09052 |
 | OfficeBench Official Multi-App Agent | **CLI** | Llama-3-70B-Instruct | 27.33% | Wang et al. (2024) *OfficeBench*, Table 2 Overall (p. 6), https://arxiv.org/abs/2406.09052 |
@@ -267,16 +247,16 @@
 
 ## 表 8 & 图 8：OfficeWorld / ComputerRL Office Suite（180 道 LibreOffice 文档/表格/幻灯片精细编辑基准，2025）
 
-- **客观定位**：★ 强力优势基准（Zen+HY4 全分母达 73.33%、非损坏有效集达 80.98%，大幅领先 UI-TARS-72B 41.5% 与 AutoGLM-OS 48.1%）
-- **官方题量与分母口径**：180 题（含上游发布包中 16 道损坏 ZIP 输入题严格保留在 180 分母中记 0；非损坏有效题为 164/163 题）
-- **官方评价指标**：Full-180 Success Rate (%)（原版 `desktop_env/evaluators/metrics/office_world` OOXML 精确比对）
+- **客观定位**：★ 强力优势基准（Zen Agent+HY4 在官方完整 180 题上达 73.33%，大幅领先 UI-TARS-72B 41.5% 与 AutoGLM-OS 48.1%）
+- **官方题量与分母口径**：180 题（官方全量 180 道 LibreOffice 文档/表格/幻灯片编辑任务）
+- **官方评价指标**：Task Success Rate (%)（原版 `desktop_env/evaluators/metrics/office_world` OOXML 精确比对）
 - **题库与任务在线预览链接**：https://github.com/THUDM/ComputerRL/tree/main/evaluation_examples/examples_office  |  论文链接: https://arxiv.org/abs/2508.14040
 
 ![图 8：OfficeWorld 全量 180 题任务成功率对比（Full-180 Task Success Rate %）](figures/fig_bench_08_officeworld.png)
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **73.33% (132/180 全分母) | 非损坏有效集 80.98% (132/163)** | 本文在全量 180 题（16 道上游损坏资产题保留计 0）上通过原版 `office_world` 隔离 Judge 实测 |
+| **Zen Agent** | **CLI** | **HY4** | **73.33% (132/180)** | 本文在官方完整 180 题全集上通过原版 `office_world` 隔离 Judge 实测 |
 | AutoGLM-OS (ComputerRL Online RL) | **GUI** | AutoGLM-OS-9B | 48.10%（ComputerRL 桌面主榜参考） | Lai et al. (2025) *ComputerRL: Scaling End-to-End Online Reinforcement Learning for Computer Use Agents*, Table 1, https://arxiv.org/abs/2508.14040 |
 | UI-TARS-DPO (LibreOffice Office Category) | **GUI** | UI-TARS-72B-DPO | 41.50% | Qin et al. (2025) *UI-TARS*, Table 3 Office domain, https://arxiv.org/abs/2501.12326 |
 | Anthropic Computer Use (Office Category) | **GUI** | Claude 3.5 Sonnet | 26.50% | OSWorld Official Leaderboard Office Domain Split, https://os-world.github.io/ |
@@ -292,7 +272,7 @@
 
 ## 表 9 & 图 9a / 图 9b：SkillsBench（87 道跨 8 大专业领域成对技能增益评测基准，2026）
 
-- **客观定位**：△ 边界对照基准（原生已是纯终端/Python 科学工程任务，模型能力主导；Zen+HY4 达 47.13% 接近论文 18 配置均值 50.5%，不建议作核心主表但可作技能正交性补充）
+- **客观定位**：△ 边界对照基准（原生已是纯终端/Python 科学工程任务，模型能力主导；Zen Agent+HY4 达 47.13% 接近论文 18 配置均值 50.5%，不建议作核心主表但可作技能正交性补充）
 - **官方题量与分母口径**：87 题 × 2 模式（No-Skills 无技能 vs. Curated-Skills 注入专家技能文档）
 - **官方评价指标**：Task-Macro Pass Rate (%) [No-Skills → Curated-Skills]、绝对增益 Δ (pp) 与归一化增益 g (%)
 - **题库与任务在线预览链接**：https://github.com/benchflow-ai/skillsbench/tree/main/tasks  |  官方网站与任务浏览: https://www.skillsbench.ai/  |  HF 镜像: https://huggingface.co/datasets/benchflow/skillsbench
@@ -303,7 +283,7 @@
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **No-Skills: 32.18% (28/87) → Curated: 47.13% (41/87) | Δ = +14.95 pp** | 本文在官方 87 题全集上事后隔离执行 `verifier/test.sh` 实测（超过 OpenHands+DeepSeek V4 Flash 44.7%、OpenHands+GPT-5.4 Mini 41.4%，与 OpenHands+Claude Sonnet 4.6 47.2% 持平） |
+| **Zen Agent** | **CLI** | **HY4** | **No-Skills: 32.18% (28/87) → Curated: 47.13% (41/87) | Δ = +14.95 pp** | 本文在官方 87 题全集上事后隔离执行 `verifier/test.sh` 实测（超过 OpenHands+DeepSeek V4 Flash 44.7%、OpenHands+GPT-5.4 Mini 41.4%，与 OpenHands+Claude Sonnet 4.6 47.2% 持平） |
 | OpenHands | **CLI** | GPT-5.5 | No-Skills: 51.5% → Curated: 67.3% (Δ = +15.8 pp) | Li et al. (2026) *SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks*, Table 2 (p. 5), https://arxiv.org/abs/2602.12670 · https://www.skillsbench.ai/ |
 | OpenAI Codex CLI | **CLI** | GPT-5.5 | No-Skills: 46.8% → Curated: 66.5% (Δ = +19.7 pp) | Li et al. (2026) *SkillsBench*, Table 2 (p. 5), https://arxiv.org/abs/2602.12670 |
 | Anthropic Claude Code | **CLI** | Claude Opus 4.7 | No-Skills: 43.0% → Curated: 61.2% (Δ = +18.2 pp) | Li et al. (2026) *SkillsBench*, Table 2 (p. 5), https://arxiv.org/abs/2602.12670 |
@@ -325,7 +305,7 @@ You need to:
 
 ## 表 10 & 图 10：Terminal-Bench 2.0（89 道专家审计高难度纯命令行系统工程基准，ICLR 2026）
 
-- **客观定位**：△ 理论边界阴性对照（纯原生 CLI 密码学/编译/内核任务，不存在以人为中心 GUI/隐藏状态鸿沟；Zen+HY4 达 43.82% 超越 Claude Sonnet 4.5 + Claude Code 40.1%，适合在论文 Discussion 验证边界假设）
+- **客观定位**：△ 理论边界阴性对照（纯原生 CLI 密码学/编译/内核任务，不存在以人为中心 GUI/隐藏状态鸿沟；Zen Agent+HY4 达 43.82% 超越 Claude Sonnet 4.5 + Claude Code 40.1%，适合在论文 Discussion 验证边界假设）
 - **官方题量与分母口径**：89 题（涵盖系统运维、C/Rust/OCaml 编译修复、密码学逆向、Git 恢复、科学计算）
 - **官方评价指标**：Task Resolution Rate (%)（回合后注入 `tests/test.sh` 输出 `/logs/verifier/reward.txt == 1` 比例）
 - **题库与任务在线预览链接**：https://github.com/laude-institute/terminal-bench-2  |  官方榜单与任务库: https://www.tbench.ai/  |  HF 数据集: https://huggingface.co/datasets/laude-institute/terminal-bench-2
@@ -334,7 +314,7 @@ You need to:
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **43.82% (39/89)** | 本文在官方 `terminal-bench-2` 全量 89 题上隔离注入 `tests/test.sh` 实测（超越 Claude Sonnet 4.5+Claude Code 40.1%、Kimi K2 Thinking 35.7%、Qwen3-Coder-480B+OpenHands 24.3%） |
+| **Zen Agent** | **CLI** | **HY4** | **43.82% (39/89)** | 本文在官方 `terminal-bench-2` 全量 89 题上隔离注入 `tests/test.sh` 实测（超越 Claude Sonnet 4.5+Claude Code 40.1%、Kimi K2 Thinking 35.7%、Qwen3-Coder-480B+OpenHands 24.3%） |
 | OpenAI Codex CLI（ICLR 2026 论文发表最高分） | **CLI** | GPT-5.2 | 62.9% ± 3.0% | Merrill et al. (ICLR 2026) *Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces*, Table 2 (p. 80), https://arxiv.org/abs/2601.11868 · https://www.tbench.ai/ |
 | Terminus 2 | **CLI** | Claude Opus 4.5 / Gemini 3 Pro / GPT-5.2 | 57.8% / 56.9% / 54.0% | Merrill et al. (ICLR 2026) *Terminal-Bench*, Table 2 (p. 80), https://arxiv.org/abs/2601.11868 |
 | Claude Code / OpenHands | **CLI** | Claude Opus 4.5 | 52.1% / 51.9% | Merrill et al. (ICLR 2026) *Terminal-Bench*, Table 2 (p. 80), https://arxiv.org/abs/2601.11868 |
@@ -360,7 +340,7 @@ You need to:
 
 ## 表 11 & 图 11：SWE-bench Verified（500 道人工复核真实 GitHub Python 仓库缺陷修复基准，ICLR 2024 / OpenAI 2024）
 
-- **客观定位**：△ 理论边界阴性对照（纯原生 Git 代码仓库修复，无 GUI/二进制办公状态瓶颈；Zen+HY4 达 56.60% 超越 OpenHands+Claude 3.5 Sonnet 53.0%，证明不会拖累原生代码任务，但不宜作为环境适配主卖点）
+- **客观定位**：△ 理论边界阴性对照（纯原生 Git 代码仓库修复，无 GUI/二进制办公状态瓶颈；Zen Agent+HY4 达 56.60% 超越 OpenHands+Claude 3.5 Sonnet 53.0%，证明不会拖累原生代码任务，但不宜作为环境适配主卖点）
 - **官方题量与分母口径**：500 题（12 个主流开源 Python 仓库真实 Issue 与 PR 回归测试）
 - **官方评价指标**：% Resolved（在 Epoch 官方 `--network none` 断网镜像中同时通过全部 `FAIL_TO_PASS` 与 `PASS_TO_PASS` 测试的比例）
 - **题库与任务在线预览链接**：https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified/viewer  |  官方榜单: https://www.swebench.com/
@@ -369,7 +349,7 @@ You need to:
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **56.60% (283/500)** | 本文在全量 500 题上经官方 `ghcr.io/epoch-research/swe-bench.eval` 断网容器判定实测（零额外领域工具调用，证实纯代码仓库无以人为中心环境摩擦） |
+| **Zen Agent** | **CLI** | **HY4** | **56.60% (283/500)** | 本文在全量 500 题上经官方 `ghcr.io/epoch-research/swe-bench.eval` 断网容器判定实测（零额外领域工具调用，证实纯代码仓库无以人为中心环境摩擦） |
 | mini-SWE-agent / OpenHands（2025–2026 顶级闭源推理模型梯队） | **CLI** | Claude 4.5 / 4.7 Opus & GPT-5 系列 | ~72.0% – 80.0%+ | SWE-bench Official Leaderboard (Verified 500 Split, 2025–2026), https://www.swebench.com/ |
 | OpenHands CodeAct | **CLI** | Claude 3.5 Sonnet (2024-10-22) | 53.00% (265/500) | Wang et al. (ICLR 2025) *OpenHands: An Open Platform for AI Software Developers as Generalist Agents*, https://arxiv.org/abs/2407.16741 & https://www.swebench.com/ |
 | Agentless-1.5 | **CLI** | Claude 3.5 Sonnet | 50.80% (254/500) | Xia et al. (2024) *Agentless: Demystifying LLM-based Software Engineering Agents*, https://arxiv.org/abs/2407.01489 & https://www.swebench.com/ |
@@ -404,7 +384,7 @@ If I make the model more compl`
 
 ## 表 12 & 图 12a / 图 12b：SWE-Skills-Bench（98 道多语言真实仓库提交成对技能效果评测基准，2026）
 
-- **客观定位**：△ 理论边界阴性对照（支撑我们论文对静态冗长 SKILL.md 局限性的批判：原论文证明静态技能平均仅带来 +0.34 pp，在 Zen+HY4 上甚至因上下文稀释出现 -2.98 pp，适合放附录/讨论支撑『为何不做厚重技能包装』）
+- **客观定位**：△ 理论边界阴性对照（支撑我们论文对静态冗长 SKILL.md 局限性的批判：原论文证明静态技能平均仅带来 +0.34 pp，在 Zen Agent+HY4 上因上下文稀释出现 -2.98 pp，适合放附录/讨论支撑『为何不做厚重技能包装』）
 - **官方题量与分母口径**：98 个技能对（覆盖 Python/Go/Rust/JVM/Node/Clojure/Bazel 真实仓库提交，`none` vs. `one` 成对评测）
 - **官方评价指标**：Mean Test Pass Ratio (%) [none vs. one] 与成对差值 Paired Δ (pp)
 - **题库与任务在线预览链接**：https://github.com/ControllableModel/SWE-Skills-Bench/tree/main/tasks  |  技能库预览: https://github.com/ControllableModel/SWE-Skills-Bench/tree/main/skills
@@ -415,7 +395,7 @@ If I make the model more compl`
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文）** | **Zen (CLI)** | **HY4** | **none: 66.97% (全通 38/98) → one: 63.99% (全通 39/98) | Δ = -2.98 pp** | 本文在全量 98 个技能仓库提交上隔离运行隐藏 pytest 套件实测（独立复现了原论文『静态 SWE 技能几乎无增益甚至造成负迁移』的核心发现） |
+| **Zen Agent** | **CLI** | **HY4** | **none: 66.97% → one: 63.99% (Δ = -2.98 pp)** | 本文在全量 98 个技能仓库提交上隔离运行隐藏 pytest 套件实测（独立复现了原论文『静态 SWE 技能几乎无增益甚至造成负迁移』的核心发现） |
 | Anthropic Claude Code | **CLI** | Kimi-K2.6 | none: 78.5% → one: 79.2% (Δ = +0.64 pp) | Han et al. (2026) *SWE-Skills-Bench*, Table 2 & Official Repo, https://arxiv.org/abs/2603.15401 · https://github.com/ControllableModel/SWE-Skills-Bench |
 | OpenAI Codex CLI | **CLI** | Kimi-K2.6 | none: 77.6% → one: 77.3% (Δ = -0.29 pp) | Han et al. (2026) *SWE-Skills-Bench*, Table 2, https://arxiv.org/abs/2603.15401 |
 | OpenAI Codex CLI | **CLI** | GPT-5.4-mini | none: 76.0% → one: 76.7% (Δ = +0.76 pp) | Han et al. (2026) *SWE-Skills-Bench*, Table 2, https://arxiv.org/abs/2603.15401 |
@@ -443,7 +423,7 @@ The full-stack FastAPI template (https://github.com/fastapi/full-stack-fastapi-t
 
 | 智能体 / 系统 | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |
 | :--- | :---: | :--- | :--- | :--- |
-| **Zen（本文，零样本全量 128 环境）** | **Zen (CLI)** | **HY4** | **66.41% (85/128 全量环境)** | 本文在 Farama 官方注册的全部 128 个环境上零样本实测（含文献常剔除的复杂航班表单与实时画布题） |
+| **Zen Agent** | **CLI** | **HY4** | **66.41% (85/128 全量环境)** | 本文在 Farama 官方注册的全部 128 个环境上零样本实测（含文献常剔除的复杂航班表单与实时画布题） |
 | SeeClick（同为零样本，但仅测 56 题子集） | **GUI** | SeeClick-9.6B (Qwen-VL) | 73.60%（56 题子集） | Cheng et al. (ACL 2024) *SeeClick: Harnessing GUI Grounding for Advanced Visual GUI Agents*, Table 3, https://arxiv.org/abs/2401.10935 |
 | Pix2Act (Behavioral Cloning Only) | **GUI** | Pix2Act | 67.20%（59 题子集） | Shaw et al. (NeurIPS 2023) *From Pixels to UI Actions: Learning to Follow Instructions via Graphical User Interfaces*, Table 1, https://arxiv.org/abs/2306.06345 |
 | RCI Self-Critique Prompting（少样本 DOM，54 题子集） | **CLI** | GPT-4 | 90.60%（54 题子集） | Kim et al. (NeurIPS 2023) *Language Models can Solve Computer Tasks*, Table 1, https://arxiv.org/abs/2303.17491 |

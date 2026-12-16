@@ -98,7 +98,7 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
     ax_a.axis("off")
 
     if lang == "zh":
-        ax_a.set_title("a  以人为中心环境的三类对等限制与 Zen 闭环适应架构",
+        ax_a.set_title("a  以人为中心环境的三类对等限制与 Zen Agent 闭环适应架构",
                        loc="left", fontsize=9.3, fontweight="bold", color=INK, pad=6)
         _draw_box(ax_a, 0.01, 0.51, 0.44, 0.45,
                   "以人为中心、对智能体不友好的环境瓶颈",
@@ -109,13 +109,12 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
         _draw_box(ax_a, 0.01, 0.04, 0.44, 0.41,
                   "12 基准 3,599 题连续视觉依赖规则筛查",
                   "• 未触发实时视觉标记：99.25% (3,572 / 3,599)\n"
-                  "  (共享 ID 合并后 3,158 / 3,185 = 99.15%)\n"
                   "• 规则标记实时视觉/X11/画布题：0.75% (27 / 3,599)",
-                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.7, body_fs=6.7)
+                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.7, body_fs=6.85)
         ax_a.annotate("", xy=(0.53, 0.52), xytext=(0.46, 0.52),
                       arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.42", lw=1.7, color=CRIMSON))
         _draw_box(ax_a, 0.54, 0.04, 0.45, 0.92,
-                  "Zen：状态同步、约束保持与守卫核验闭环",
+                  "Zen Agent：状态同步、约束保持与守卫核验闭环",
                   "[1. Project 保状态结构化映射]\n"
                   "  样式继承 + 无锁公式缓存 + 表单 + 免重启 sessionStorage\n"
                   "  按需带比例标尺的静态画面检查 (view_image --grid)\n\n"
@@ -125,7 +124,7 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
                   "  确定性异常扫描 W(s_T) + 清洁上下文断言/回滚守卫",
                   fc="#F0FDF4", ec="#86EFAC", tc=TEAL, lw=1.25, title_fs=7.8, body_fs=6.65)
     else:
-        ax_a.set_title("a  Human-Centric Environment Bottlenecks & Zen Closed Loop",
+        ax_a.set_title("a  Human-Centric Environment Bottlenecks & Zen Agent Closed Loop",
                        loc="left", fontsize=9.2, fontweight="bold", color=INK, pad=6)
         _draw_box(ax_a, 0.01, 0.51, 0.44, 0.45,
                   "Human-Centric Environment Obstacles",
@@ -136,13 +135,12 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
         _draw_box(ax_a, 0.01, 0.04, 0.44, 0.41,
                   "Rule-Based Screening (3,599 Tasks / 12 Suites)",
                   "• Unflagged by Visual-Loop Rules: 99.25% (3,572 / 3,599)\n"
-                  "  (99.15% after merging 414 shared IDs: 3,158 / 3,185)\n"
                   "• Flagged Live Visual / X11 / Canvas: 0.75% (27 / 3,599)",
-                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.65, body_fs=6.65)
+                  fc="#EFF6FF", ec="#93C5FD", tc=NAVY, title_fs=7.65, body_fs=6.8)
         ax_a.annotate("", xy=(0.53, 0.52), xytext=(0.46, 0.52),
                       arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.42", lw=1.7, color=CRIMSON))
         _draw_box(ax_a, 0.54, 0.04, 0.45, 0.92,
-                  "Zen: State Sync, Retention & Guarded Verify Loop",
+                  "Zen Agent: State Sync, Retention & Guarded Verify",
                   "[1. Project: State-Preserving Symbolic Mapping]\n"
                   "  OOXML styles, lock-free formula caches, AcroForm, SPA sync\n"
                   "  On-demand ruler-overlaid static snapshots (view_image)\n\n"
@@ -154,49 +152,48 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
 
     v2_full = pm["osworld_v2_full"]
     osw_full = pm["osworld_verified_full"]
-    s36_arms = pm["clean_v2"]["osworld_v2_sys36"]["arms"]
 
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="x")
     if lang == "zh":
-        ax_b.set_title("b  代表性套件对比（三类智能体范式分色）", loc="left", fontsize=9.1, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  完整官方基准代表性对比（三类智能体范式分色）", loc="left", fontsize=9.1, fontweight="bold", color=INK, pad=6)
         cats = [
-            "OSWorld 2.0 部分分\n(108题: CLI/GUI vs Zen)",
-            "OSW-2.0-Sys36 部分分\n(36题同基座HY4受控)",
-            "GCBench 二值全通\n(440题: CLI/GUI vs Zen)",
-            "OSWorld-Ver. 均分\n(361题: CLI/GUI vs Zen)",
+            "OSWorld 2.0 部分分\n(全量 108 题)",
+            "GCBench 二值全通\n(全量 440 题)",
+            "SpreadsheetBench\n(全量 400 题)",
+            "OSWorld-Ver. 均分\n(全量 361 题)",
         ]
-        b_cli_lbl = "CLI 为主智能体 (StateAct* HY4 / Codex Skill / DSH)"
-        b_gui_lbl = "GUI 为主智能体 (GPT-5.5/5.4 / ScreenAg.* / OS-Symph.)"
-        z_lbl = "Zen（本文 · HY4）"
+        b_cli_lbl = "CLI 为主智能体 (StateAct* HY4 / Codex Skill / ReAct / DeepSeek-Harness)"
+        b_gui_lbl = "GUI 为主智能体 (GPT-5.5/5.4 / Sonnet 4.6 / OS-Symph.)"
+        z_lbl = "Zen Agent（HY4）"
     else:
-        ax_b.set_title("b  Representative Suites (3 Agent Paradigms)", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  Full-Benchmark Suites (3 Agent Paradigms)", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
         cats = [
-            "OSWorld 2.0 Partial\n(108: CLI/GUI vs Zen)",
-            "Sys36 Partial Mean\n(36 Fixed-HY4 Controlled)",
-            "GCBench Full Pass\n(440: CLI/GUI vs Zen)",
-            "OSWorld-Ver. Mean\n(361: CLI/GUI vs Zen)",
+            "OSWorld 2.0 Partial\n(Full 108 Tasks)",
+            "GCBench Full Pass\n(Full 440 Tasks)",
+            "SpreadsheetBench\n(Full 400 Tasks)",
+            "OSWorld-Ver. Mean\n(Full 361 Tasks)",
         ]
-        b_cli_lbl = "CLI-Primary Agents (StateAct* HY4 / Codex / DSH)"
-        b_gui_lbl = "GUI-Primary Agents (GPT-5.5/5.4 / ScreenAg.* / OS-Symph.)"
-        z_lbl = "Zen (Ours · HY4)"
+        b_cli_lbl = "CLI-Primary Agents (StateAct* HY4 / Codex / ReAct / DeepSeek-Harness)"
+        b_gui_lbl = "GUI-Primary Agents (GPT-5.5/5.4 / Sonnet 4.6 / OS-Symph.)"
+        z_lbl = "Zen Agent (HY4)"
 
     v_cli = [
         float(v2_full["stateact_hy4"]["mean_pct"]),
-        float(s36_arms["stateact_hy4"]["mean_pct"]),
         48.20,
+        45.50,
         float(osw_full["raw_dsh"]["mean_361_pct"]),
     ]
     v_gui = [
         49.50,
-        float(s36_arms["os_symphony_s3_hy4"]["mean_pct"]),
         59.10,
+        34.80,
         65.84,
     ]
     v_zn = [
         float(v2_full["zen_hy4"]["mean_pct"]),
-        float(s36_arms["zen_proj_anchor_hy4"]["mean_pct"]),
         66.14,
+        72.50,
         float(osw_full["zen_hy4"]["mean_361_pct"]),
     ]
     y = np.arange(len(cats))
@@ -227,7 +224,7 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
     ax.axis("off")
 
     if lang == "zh":
-        ax.set_title("Zen 闭环符号环境适应流程（Project 状态同步 — Anchor 约束保持 — Verify 提交前守卫复核）",
+        ax.set_title("Zen Agent 闭环符号环境适应流程（Project 状态同步 — Anchor 约束保持 — Verify 提交前守卫复核）",
                      fontsize=9.5, fontweight="bold", color=INK, pad=5)
         _draw_box(ax, 0.01, 0.16, 0.19, 0.73,
                   "底层环境状态 s_t",
@@ -264,7 +261,7 @@ def build_fig2_architecture(lang: str = "zh") -> Path:
                   "  若复核后监控缺陷数上升则自动回滚快照",
                   fc="#F0FDF4", ec="#34D399", tc=TEAL, lw=1.2, title_fs=7.8, body_fs=6.5)
     else:
-        ax.set_title("Zen Closed-Loop Symbolic Environment Adaptation (Project — Anchor — Verify)",
+        ax.set_title("Zen Agent Closed-Loop Symbolic Environment Adaptation (Project — Anchor — Verify)",
                      fontsize=9.4, fontweight="bold", color=INK, pad=5)
         _draw_box(ax, 0.01, 0.16, 0.19, 0.73,
                   "Environment State s_t",
@@ -338,10 +335,10 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
         ax_a.set_title("a  OSWorld 2.0（108 题）全量同基座与公开基线对比", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
         models = [
             "Qwen 3.7-Plus (GUI)",
-            "DSH + 工具桥接 (600s, HY4)",
+            "DeepSeek-Harness (HY4)",
             "GPT-5.5 (原论文 GUI)",
             "StateAct* (本地复现, HY4)",
-            "Zen (本文闭环, HY4)",
+            "Zen Agent (HY4)",
             "Claude Opus 4.8 (原论文 GUI)",
             "StateAct (Opus 4.8)",
             "GPT-5.6 Sol (GUI 榜单)",
@@ -352,10 +349,10 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
         ax_a.set_title("a  OSWorld 2.0 (108 Tasks): Same-Model & Public Baselines", loc="left", fontsize=8.9, fontweight="bold", color=INK, pad=6)
         models = [
             "Qwen 3.7-Plus (GUI)",
-            "DSH + Middleware (600s, HY4)",
+            "DeepSeek-Harness (HY4)",
             "GPT-5.5 (Paper GUI)",
             "StateAct* (Local, HY4)",
-            "Zen (Ours, HY4)",
+            "Zen Agent (HY4)",
             "Claude Opus 4.8 (Paper GUI)",
             "StateAct (Opus 4.8)",
             "GPT-5.6 Sol (GUI)",
@@ -391,7 +388,7 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
     ax_a.set_xlim(0, 95)
     ax_a.set_xlabel("二值完成率(深) / 子目标部分分(浅) (%)" if lang == "zh" else "Binary (Dark) / Partial (Light) (%)", fontsize=8.0, fontweight="bold")
     leg_a = [
-        mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen (本文)" if lang == "zh" else "Zen (Ours)"),
+        mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen Agent"),
         mpatches.Patch(facecolor="#2563EB", edgecolor="#1E3A8A", label="GUI 为主智能体" if lang == "zh" else "GUI-Primary Agents"),
         mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", label="CLI 为主智能体" if lang == "zh" else "CLI-Primary Agents"),
     ]
@@ -412,7 +409,7 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
     ax_b.bar(x, gui_gpt54, width=w, color="#2563EB", edgecolor="#1E3A8A", lw=0.5, alpha=0.88,
              label="GUI 为主屏幕代理 (GPT-5.4: 59.1%)" if lang == "zh" else "GUI-Primary Screen Agent (GPT-5.4: 59.1%)")
     ax_b.bar(x + w, zen_vals, width=w, color="#DC2626", edgecolor="#7F1D1D", lw=0.5,
-             label="Zen 结构化基板+脚本 (66.1%)" if lang == "zh" else "Zen Substrate + Scripting (66.1%)")
+             label="Zen Agent (66.1%)")
     ax_b.plot(x + w, cli_patch, linestyle="--", marker="D", markersize=3.8, linewidth=1.15, color="#065F46",
               label="含验证器补丁 CLI 参照 (69.3%*)" if lang == "zh" else "Grader-Patched CLI Ref. (69.3%*)")
 
@@ -432,129 +429,103 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
 
 
 def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
-    data = pm["clean_v2"]
-    v50 = data["osworld_v50"]["arms"]
-    sys36 = data["osworld_v2_sys36"]["arms"]
+    osw_f = pm["osworld_verified_full"]
+    v2_f = pm["osworld_v2_full"]
+    ext = pm["external_archives"]
 
-    fig = plt.figure(figsize=(11.6, 3.45), dpi=300, facecolor="white")
-    gs = fig.add_gridspec(1, 2, left=0.055, right=0.985, top=0.87, bottom=0.22, width_ratios=[1.10, 1.10], wspace=0.20)
+    fig = plt.figure(figsize=(11.6, 3.50), dpi=300, facecolor="white")
+    gs = fig.add_gridspec(1, 2, left=0.055, right=0.985, top=0.87, bottom=0.22, width_ratios=[1.22, 0.98], wspace=0.21)
 
+    # Panel (a): Full OSWorld-Verified (361 tasks across all 10 official domains, fixed HY4)
     ax_a = fig.add_subplot(gs[0, 0])
     _clean_ax(ax_a, grid_axis="y")
 
-    sota_keys = [
-        ("os_symphony_s3_hy4", "OS-Symph.*\n(GUI)", "gui"),
-        ("osworld_screen_hy4", "ScreenAg.*\n(GUI)", "gui"),
-        ("openhands_codeact_hy4", "OpenHands*\n(CLI)", "cli"),
-        ("miniswe_hy4", "mini-SWE*\n(CLI)", "cli"),
-        ("codex_vanilla_hy4", "Codex CLI\n(CLI)", "cli"),
-        ("claude_vanilla_hy4", "Claude Code\n(CLI)", "cli"),
-        ("stateact_hy4", "StateAct*\n(CLI)", "cli"),
-        ("zen_proj_anchor_hy4", "Zen A2\n(Proj+Anch)" if lang == "en" else "Zen A2\n(保状态保持)", "zen"),
-        ("zen_k1_guarded_hy4", "Zen A3b\n(Guarded)" if lang == "en" else "Zen A3b\n(守卫核验)", "zen"),
+    dom_specs = [
+        ("chrome", "Chrome\n(46)"),
+        ("vlc", "VLC\n(17)"),
+        ("os", "OS\n(24)"),
+        ("multi_apps", "Multi\n(93)"),
+        ("thunderbird", "Mail\n(15)"),
+        ("libreoffice_writer", "Writer\n(23)"),
+        ("vs_code", "VSCode\n(23)"),
+        ("libreoffice_calc", "Calc\n(47)"),
+        ("libreoffice_impress", "Impress\n(47)"),
+        ("gimp", "GIMP\n(26)"),
     ]
+    raw_d = [float(osw_f["raw_dsh"]["by_domain_361"][k]["mean_pct"]) for k, _ in dom_specs]
+    sa_d = [float(osw_f["stateact_hy4"]["by_domain_361"][k]["mean_pct"]) for k, _ in dom_specs]
+    zn_d = [float(osw_f["zen_hy4"]["by_domain_361"][k]["mean_pct"]) for k, _ in dom_specs]
 
-    v50_bin = [v50[k]["binary_pct"] for k, _, _ in sota_keys]
-    s36_bin = [sys36[k]["binary_pct"] for k, _, _ in sota_keys]
-    s36_part = [sys36[k]["mean_pct"] for k, _, _ in sota_keys]
-
-    trio_pal = {
-        "gui": ("#1D4ED8", "#60A5FA", "#BFDBFE", "#1E3A8A"),
-        "cli": ("#047857", "#34D399", "#A7F3D0", "#064E3B"),
-        "zen": ("#DC2626", "#F87171", "#FECACA", "#7F1D1D"),
-    }
-
-    xa = np.arange(len(sota_keys))
+    xa = np.arange(len(dom_specs))
     w3 = 0.26
-    for i, (k, _, pcat) in enumerate(sota_keys):
-        is_z = pcat == "zen"
-        c1, c2, c3, ec = trio_pal[pcat]
-        ax_a.bar(xa[i] - w3, v50_bin[i], width=w3, color=c1, edgecolor=ec, lw=0.45)
-        ax_a.bar(xa[i], s36_part[i], width=w3, color=c2, edgecolor=ec, lw=0.45)
-        ax_a.bar(xa[i] + w3, s36_bin[i], width=w3, color=c3, edgecolor=ec, lw=0.45)
-        ax_a.text(xa[i] - w3, v50_bin[i] + 1.0, f"{v50_bin[i]:.0f}", ha="center", va="bottom",
-                  fontsize=6.2, fontweight="bold" if is_z else "normal", color=ec)
-        ax_a.text(xa[i], s36_part[i] + 1.0, f"{s36_part[i]:.1f}", ha="center", va="bottom",
-                  fontsize=6.0, fontweight="bold" if is_z else "normal", color=ec)
-        ax_a.text(xa[i] + w3, s36_bin[i] + 1.0, f"{s36_bin[i]:.1f}", ha="center", va="bottom",
-                  fontsize=6.0, fontweight="bold" if is_z else "normal", color=ec)
+    ax_a.bar(xa - w3, raw_d, width=w3, color="#A7F3D0", edgecolor="#064E3B", lw=0.5,
+             label="DeepSeek-Harness (HY4)" if lang == "zh" else "DeepSeek-Harness (HY4)")
+    ax_a.bar(xa, sa_d, width=w3, color="#059669", edgecolor="#064E3B", lw=0.5,
+             label="StateAct* (HY4 全量 361 题)" if lang == "zh" else "StateAct* (HY4, Full 361)")
+    ax_a.bar(xa + w3, zn_d, width=w3, color="#DC2626", edgecolor="#7F1D1D", lw=0.55,
+             label="Zen Agent (HY4 全量 361 题)" if lang == "zh" else "Zen Agent (HY4, Full 361)")
+
+    for i in range(len(dom_specs)):
+        ax_a.text(xa[i] + w3, zn_d[i] + 1.1, f"{zn_d[i]:.0f}", ha="center", va="bottom",
+                  fontsize=5.9, fontweight="bold", color="#991B1B")
 
     if lang == "zh":
-        ax_a.set_title("a  同模型（HY4）七款外部实现与 Zen 对比（每组左→右：Ver50二值 / Sys36部分 / Sys36二值）",
-                       loc="left", fontsize=8.35, fontweight="bold", color=INK, pad=6)
+        ax_a.set_title("a  OSWorld-Verified 全量 361 题十大官方领域同模型（HY4）机制对比",
+                       loc="left", fontsize=8.5, fontweight="bold", color=INK, pad=6)
     else:
-        ax_a.set_title("a  Same-Model (HY4) Comparison (Bars L->R: Ver50 Bin / Sys36 Part / Sys36 Bin)",
-                       loc="left", fontsize=8.4, fontweight="bold", color=INK, pad=6)
+        ax_a.set_title("a  OSWorld-Verified (Full 361 Tasks, 10 Domains): Fixed-HY4 Mechanism Contrast",
+                       loc="left", fontsize=8.45, fontweight="bold", color=INK, pad=6)
 
     ax_a.set_xticks(xa)
-    ax_a.set_xticklabels([lbl for _, lbl, _ in sota_keys], fontsize=6.45)
-    ax_a.set_ylim(0, 103)
-    ax_a.set_ylabel("得分 (%)" if lang == "zh" else "Score (%)", fontsize=8.1, fontweight="bold")
-    leg_patches_a = [
-        mpatches.Patch(facecolor="#2563EB", edgecolor="#1E3A8A", label="GUI 为主 (深/中/浅)" if lang == "zh" else "GUI-Primary (V50/S36P/S36B)"),
-        mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", label="CLI 为主 (深/中/浅)" if lang == "zh" else "CLI-Primary (V50/S36P/S36B)"),
-        mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen (本文 A2 / A3b)" if lang == "zh" else "Zen (Ours A2 / A3b)"),
-    ]
-    ax_a.legend(handles=leg_patches_a, loc="upper left", fontsize=6.25, ncol=1, frameon=True, edgecolor=BORDER)
+    ax_a.set_xticklabels([lbl for _, lbl in dom_specs], fontsize=6.45)
+    ax_a.set_ylim(0, 118)
+    ax_a.set_ylabel("连续均分 (%)" if lang == "zh" else "Mean Task Score (%)", fontsize=8.1, fontweight="bold")
+    ax_a.legend(loc="upper left", fontsize=6.15, ncol=2, frameon=True, edgecolor=BORDER, framealpha=0.95)
 
+    # Panel (b): Full OSWorld 2.0 (108 Workflows) Score-Strata & Full-Benchmark Scope Boundary
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="y")
 
-    ab_arms = [
-        ("claude_zen_outer_hy4", "Claude\n+外层" if lang == "zh" else "Claude\n+Outer", "cli_outer"),
-        ("codex_zen_outer_hy4", "Codex\n+外层" if lang == "zh" else "Codex\n+Outer", "cli_outer"),
-        ("raw_shell_hy4", "A0\nShell", "cli_raw"),
-        ("zen_proj_only_hy4", "A1\n+Proj", "zen"),
-        ("zen_proj_anchor_hy4", "A2\n+Anch", "zen"),
-        ("zen_k1_hy4", "A3a\nSplit", "zen"),
-        ("zen_k1_guarded_hy4", "A3b\nGuard", "zen"),
+    r_st = v2_f["raw_dsh"]["strata"]
+    s_st = v2_f["stateact_hy4"]["strata"]
+    z_st = v2_f["zen_hy4"]["strata"]
+
+    strata_cats = [
+        "= 1.00\n(Full Pass)" if lang == "en" else "= 1.00\n(满分全通)",
+        "[0.70, 1.00)\n(Near-Complete)" if lang == "en" else "[0.70, 1.00)\n(高完成度)",
+        "(0.00, 0.70)\n(Partial)" if lang == "en" else "(0.00, 0.70)\n(部分进展)",
+        "= 0.00\n(Non-Vis. Zero)" if lang == "en" else "= 0.00\n(非视觉零分)",
     ]
+    r_cnts = [r_st["pass_100"], r_st["high_070_100"], r_st["mid_000_070"], r_st["zero_non_visual"]]
+    s_cnts = [s_st["pass_100"], s_st["high_070_100"], s_st["mid_000_070"], s_st["zero_non_visual"]]
+    z_cnts = [z_st["pass_100"], z_st["high_070_100"], z_st["mid_000_070"], z_st["zero_non_visual"]]
 
-    xb = np.arange(len(ab_arms))
-    wb = 0.36
-    for i, (arm_k, lbl, kind) in enumerate(ab_arms):
-        bv = sys36[arm_k]["binary_pct"]
-        pv = sys36[arm_k]["mean_pct"]
-        is_cli = kind.startswith("cli")
-        hat = "//" if kind == "cli_outer" else None
-        ax_b.bar(
-            xb[i] - wb / 2, bv, width=wb,
-            color="#059669" if is_cli else "#DC2626",
-            edgecolor="#064E3B" if is_cli else "#7F1D1D",
-            hatch=hat, lw=0.6, alpha=0.84 if hat else 1.0,
-        )
-        ax_b.bar(
-            xb[i] + wb / 2, pv, width=wb,
-            color="#A7F3D0" if is_cli else "#FCA5A5",
-            edgecolor="#064E3B" if is_cli else "#7F1D1D",
-            hatch=hat, lw=0.6, alpha=0.88 if hat else 1.0,
-        )
-        tc_b = "#065F46" if is_cli else "#991B1B"
-        ax_b.text(xb[i] - wb / 2, bv + 0.9, f"{bv:.1f}", ha="center", va="bottom",
-                  fontsize=6.3, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k1_guarded_hy4"} else "normal",
-                  color=tc_b)
-        ax_b.text(xb[i] + wb / 2, pv + 0.9, f"{pv:.1f}", ha="center", va="bottom",
-                  fontsize=6.3, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k1_guarded_hy4"} else "normal",
-                  color=tc_b)
+    xb = np.arange(len(strata_cats))
+    wb = 0.25
+    ax_b.bar(xb - wb, r_cnts, width=wb, color="#A7F3D0", edgecolor="#064E3B", lw=0.55,
+             label="DeepSeek-Harness (108题)" if lang == "zh" else "DeepSeek-Harness (108)")
+    ax_b.bar(xb, s_cnts, width=wb, color="#059669", edgecolor="#064E3B", lw=0.55,
+             label="StateAct* (HY4, 108题)" if lang == "zh" else "StateAct* (HY4, 108)")
+    ax_b.bar(xb + wb, z_cnts, width=wb, color="#DC2626", edgecolor="#7F1D1D", lw=0.55,
+             label="Zen Agent (HY4, 108题)" if lang == "zh" else "Zen Agent (HY4, 108)")
 
-    ax_b.axvline(1.5, color="#94A3B8", linestyle=":", linewidth=1.0)
+    for i in range(len(strata_cats)):
+        ax_b.text(xb[i] - wb, r_cnts[i] + 1.2, str(r_cnts[i]), ha="center", va="bottom", fontsize=6.2, color="#065F46")
+        ax_b.text(xb[i], s_cnts[i] + 1.2, str(s_cnts[i]), ha="center", va="bottom", fontsize=6.2, color="#065F46")
+        ax_b.text(xb[i] + wb, z_cnts[i] + 1.2, str(z_cnts[i]), ha="center", va="bottom", fontsize=6.5, fontweight="bold", color="#991B1B")
+
     if lang == "zh":
-        ax_b.set_title("b  CLI 外层文档挂载与 Zen 各环节消融（深色二值 / 浅色部分分）",
-                       loc="left", fontsize=8.55, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  OSWorld 2.0 全量 108 题得分分层任务数分布（另含 5 道实时视觉题）",
+                       loc="left", fontsize=8.45, fontweight="bold", color=INK, pad=6)
     else:
-        ax_b.set_title("b  CLI Outer Mounting & Zen Stage Ablation (Dark Bin / Light Part)",
-                       loc="left", fontsize=8.5, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  OSWorld 2.0 (Full 108 Workflows) Checkpoint Score-Strata Counts",
+                       loc="left", fontsize=8.45, fontweight="bold", color=INK, pad=6)
 
     ax_b.set_xticks(xb)
-    ax_b.set_xticklabels([x[1] for x in ab_arms], fontsize=6.8)
-    ax_b.set_ylim(0, 66)
-    ax_b.set_ylabel("得分 (%)" if lang == "zh" else "Score (%)", fontsize=8.1, fontweight="bold")
-    leg_b = [
-        mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", hatch="//", label="CLI + 外层文档" if lang == "zh" else "CLI + Outer Docs"),
-        mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", label="A0 基础 CLI Shell" if lang == "zh" else "A0 Base CLI Shell"),
-        mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen 二值 / 部分(浅)" if lang == "zh" else "Zen Bin / Part (Light)"),
-    ]
-    ax_b.legend(handles=leg_b, loc="upper left", fontsize=6.25, ncol=2, frameon=True, edgecolor=BORDER)
+    ax_b.set_xticklabels(strata_cats, fontsize=6.6)
+    ax_b.set_ylim(0, 105)
+    ax_b.set_ylabel("任务数量 (道)" if lang == "zh" else "Number of Workflows", fontsize=8.1, fontweight="bold")
+    ax_b.legend(loc="upper left", fontsize=6.25, ncol=1, frameon=True, edgecolor=BORDER, framealpha=0.95)
 
     return _save_fig(fig, lang, "fig4_acl_ablation_generality")
 

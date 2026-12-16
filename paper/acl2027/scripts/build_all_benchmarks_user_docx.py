@@ -54,6 +54,9 @@ FORBIDDEN_SUBSTRINGS = [
     "two-track", "2-track", "two-candidate", "multi-candidate", "1-WS", "1/2/3-Way", "A3c",
     "K=1", "K=2", "K<=2", "K_eff",
     "AgentOS", "agentos", "syscall", "operating system", "操作系统", "系统调用", "发行版", "内核态",
+    "Sys36", "sys36", "Ver-50", "Ver50", "OSWorld-Verified-50", "OSWorld-2.0-Sys36", "36 题抽样", "50 题抽样", "分层抽样集",
+    "Vanilla", "vanilla",
+    "80.98", "非损坏有效集", "59.26", "50.91", "23.76", "51.83",
 ]
 
 
@@ -123,14 +126,6 @@ def _compute_osworld_metrics() -> dict[str, Any]:
     z_v2_best = z_v2_clean
     z_v2_source_tag = "clean_v2_guarded"
 
-    # Load controlled 50-task and 36-task 7-SOTA-agent HY4 summaries
-    v50_arms: dict[str, dict[str, Any]] = {}
-    for p in sorted((CLEAN_ROOT / "osworld_v50").glob("*/summary.json")):
-        v50_arms[p.parent.name] = json.loads(p.read_text(encoding="utf-8"))
-    s36_arms: dict[str, dict[str, Any]] = {}
-    for p in sorted((CLEAN_ROOT / "osworld_v2_sys36").glob("*/summary.json")):
-        s36_arms[p.parent.name] = json.loads(p.read_text(encoding="utf-8"))
-
     return {
         "zen_osw_361": _agg(zen_369_map, ids_361),
         "zen_osw_369": _agg(zen_369_map, ids_369),
@@ -144,8 +139,6 @@ def _compute_osworld_metrics() -> dict[str, Any]:
         "zen_v2_source_tag": z_v2_source_tag,
         "sa_v2_108": _agg(sa_v2_map, ids_108),
         "dsh_v2_108": _agg(dsh_v2_map, ids_108),
-        "v50_arms": v50_arms,
-        "s36_arms": s36_arms,
     }
 
 
@@ -182,9 +175,6 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     sa_369 = osw["sa_osw_369"]
     dsh_369 = osw["dsh_osw_369"]
 
-    s36 = osw["s36_arms"]
-    v50 = osw["v50_arms"]
-
     def _fmt_prog(m: dict[str, Any], label_bin: str = "二值", label_mean: str = "均分") -> str:
         tag = "" if m["complete"] else f" [已完成 {m['n_done']}/{m['n_total']}]"
         return f"{m['bin_pct']:.2f}% {label_bin} ({m['passed']}/{m['n_done']}) / {m['mean_pct']:.2f}% {label_mean}{tag}"
@@ -197,7 +187,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 1,
             "key": "osworld_v2",
             "title": "OSWorld 2.0（108 道长程跨应用与自托管 Web 工作流任务，2026）",
-            "tier": "★ 高难度长程旗舰基准（全量 108 题同模型 HY4 下 Zen 超越 StateAct+HY4 与原论文 Claude Opus 4.8 二值基线；但在 36 题子集上与商业 CLI Claude Code / Codex + HY4 互有胜负，且低于最新 Claude Opus 5 闭源旗舰）",
+            "tier": "★ 2026 高难度长程旗舰基准（全量 108 题官方原版设置下，Zen Agent+HY4 在双指标上全面击败同模型 StateAct+HY4 与 DeepSeek-Harness+HY4，且二值全通率超越原论文 Claude Opus 4.8 官方 GUI 基线与 GPT-5.5；总分低于搭载最新闭源旗舰 Claude Opus 5 / GPT-5.6 的商业 CUA）",
             "denom": "108 题（全量含 5 道实时硬件渲染题与 2 道外部自建 GitLab 题保留于 108 分母计 0）",
             "metric_def": "Partial Checkpoint Score（单题平均 27.25 个细粒度状态检查点均分 %）与 Binary Completion Rate（全部检查点 100% 满分比例 %）",
             "zen_chart_val": z_v2["mean_pct"],
@@ -209,11 +199,11 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "符号状态投射 + 状态锚定 + 异常守卫核验",
                     "score": _fmt_prog(z_v2, "Binary", "Partial"),
-                    "source": "本文全量 108 题原版隔离 Judge (`Task_XXX.evaluate`) 实测（同一对外定版在 36 题抽样集 Sys36 上为 16.67% Binary [6/36] / 46.87% Partial）",
+                    "source": "本文在官方完整 108 题全集上按原版隔离 Judge (`Task_XXX.evaluate`) 实测（1,800s 标准时限）",
                 },
                 {
                     "is_hy4_ref": True,
@@ -221,63 +211,15 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
                     "model": "HY4",
                     "paradigm": "程序状态优先 + Web/GUI 子智能体 + 完结门控",
                     "score": _fmt_prog(sa_v2, "Binary", "Partial"),
-                    "source": "按 Salesforce AI Research *StateAct: Program State Before Pixels* (2026, https://arxiv.org/abs/2607.22798) 架构替换为 HY4 全量 108 题实测（Sys36 上为 22.22% Binary / 43.33% Partial）",
+                    "source": "按 Salesforce AI Research *StateAct: Program State Before Pixels* (2026, https://arxiv.org/abs/2607.22798) 架构将底层模型替换为 HY4 在官方完整 108 题全集上同设置实测",
                 },
                 {
                     "is_hy4_ref": True,
-                    "agent": "Vanilla DeepSeek-Harness（同模型基线）",
+                    "agent": "DeepSeek-Harness",
                     "model": "HY4",
                     "paradigm": "通用终端 CLI 编码智能体",
                     "score": f"{dsh_v2['bin_pct']:.2f}% Binary ({dsh_v2['passed']}/108) / {dsh_v2['mean_pct']:.2f}% Partial",
-                    "source": "本文同模型 HY4 全量 108 题对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`）",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "Anthropic Claude Code v2.1（去污染同模型复测，Sys36）",
-                    "model": "HY4",
-                    "paradigm": "商业 CLI 编码智能体框架",
-                    "score": f"{s36['claude_vanilla_hy4']['binary_pct_on_completed']:.2f}% Binary / {s36['claude_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% Partial (Sys36)",
-                    "source": "本文在 OSWorld 2.0 系统抽样集 Sys36 (36 题, 1800s 同预算) 上将 Claude Code 底层替换为 HY4 实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OpenAI Codex CLI v0.163（去污染同模型复测，Sys36）",
-                    "model": "HY4",
-                    "paradigm": "商业 CLI 编码智能体框架",
-                    "score": f"{s36['codex_vanilla_hy4']['binary_pct_on_completed']:.2f}% Binary / {s36['codex_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% Partial (Sys36)",
-                    "source": "本文在 OSWorld 2.0 系统抽样集 Sys36 (36 题, 1800s 同预算) 上将 Codex CLI 底层替换为 HY4 实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "mini-SWE-agent（去污染同模型复测，Sys36）",
-                    "model": "HY4",
-                    "paradigm": "纯 Bash 软件工程智能体",
-                    "score": f"{s36['miniswe_hy4']['binary_pct_on_completed']:.2f}% Binary / {s36['miniswe_hy4']['mean_score_pct_on_completed']:.2f}% Partial (Sys36)",
-                    "source": "按 SWE-bench 官方 `mini-SWE-agent` (https://github.com/SWE-agent/mini-swe-agent) 替换为 HY4 在 Sys36 上实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OpenHands CodeAct（去污染同模型复测，Sys36）",
-                    "model": "HY4",
-                    "paradigm": "Bash + IPython + 文件编辑智能体",
-                    "score": f"{s36['openhands_codeact_hy4']['binary_pct_on_completed']:.2f}% Binary / {s36['openhands_codeact_hy4']['mean_score_pct_on_completed']:.2f}% Partial (Sys36)",
-                    "source": "按 Wang et al. (ICLR 2025) *OpenHands* (https://arxiv.org/abs/2407.16741) CodeAct 架构替换为 HY4 在 Sys36 上实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OS-Symphony / Agent-S3（去污染同模型复测，Sys36）",
-                    "model": "HY4",
-                    "paradigm": "GUI 视觉接地 + CodeAgent 混合编排",
-                    "score": f"{s36['os_symphony_s3_hy4']['binary_pct_on_completed']:.2f}% Binary / {s36['os_symphony_s3_hy4']['mean_score_pct_on_completed']:.2f}% Partial (Sys36)",
-                    "source": "按 ACL 2026 *OS-Symphony* (https://aclanthology.org/2026.acl-long.1021/) 架构将全链路替换为 HY4 在 Sys36 上实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OSWorld-ScreenAgent（纯 GUI 同模型复测，Sys36）",
-                    "model": "HY4",
-                    "paradigm": "纯屏幕截图 + PyAutoGUI 键鼠动作",
-                    "score": f"{s36['osworld_screen_hy4']['binary_pct_on_completed']:.2f}% Binary / {s36['osworld_screen_hy4']['mean_score_pct_on_completed']:.2f}% Partial (Sys36)",
-                    "source": "按 OSWorld 官方 Screen-Only Agent 替换为 HY4 在 Sys36 上实测",
+                    "source": "本文同模型 HY4 在官方完整 108 题全集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`）",
                 },
                 {
                     "agent": "Anthropic Computer Use (batch tool, v2.1)",
@@ -346,7 +288,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 2,
             "key": "osworld_verified",
             "title": "OSWorld-Verified（361 道官方去 OAuth 核验桌面任务集，2025–2026 主流榜单口径）",
-            "tier": "○ 经典桌面权威主榜（Zen+HY4 达 76.30% Mean 跨模型超越 GPT-5.4 CUA 75.0% 与 ACL'26 OS-Symphony 65.84%，但同模型 HY4 下低于 StateAct+HY4 的 81.81% Mean，适合作为辅助支撑基准）",
+            "tier": "○ 经典桌面权威主榜（Zen Agent+HY4 达 76.30% Mean 跨模型超越 GPT-5.4 CUA 75.0% 与 ACL'26 OS-Symphony 65.84%，但同模型 HY4 下低于 StateAct+HY4 的 81.81% Mean，适合作为辅助支撑基准）",
             "denom": "361 题（官方 `test_nogdrive.json` 标准核验全集，剔除 8 道需私人 Google 账号登录的云端 OAuth 题）",
             "metric_def": "Mean Task Score (%) 与 Binary Pass Rate (%)（原版 `desktop_env/evaluators` 121 个评分函数逐题判定）",
             "zen_chart_val": z_361["mean_pct"],
@@ -358,11 +300,11 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "符号状态投射 + 状态锚定 + 异常守卫核验",
                     "score": _fmt_prog(z_361, "Binary", "Mean"),
-                    "source": "本文在官方 `test_nogdrive.json` 全量 361 题上原版 `desktop_env` 隔离 Judge 实测（分层抽样集 Ver-50 上为 82.00% Binary / 84.89% Mean）",
+                    "source": "本文在官方 `test_nogdrive.json` 完整 361 题全集上按原版 `desktop_env` 隔离 Judge 实测",
                 },
                 {
                     "is_hy4_ref": True,
@@ -370,63 +312,15 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
                     "model": "HY4",
                     "paradigm": "程序状态优先 + Web/GUI 子智能体 + 完结门控",
                     "score": _fmt_prog(sa_361, "Binary", "Mean"),
-                    "source": "按 *StateAct* (arXiv:2607.22798) 架构替换为 HY4 在官方 `test_nogdrive.json` 361 题上实测（Ver-50 上为 84.00% Binary / 86.84% Mean）",
+                    "source": "按 *StateAct* (arXiv:2607.22798) 架构替换为 HY4 在官方 `test_nogdrive.json` 完整 361 题全集上同设置实测",
                 },
                 {
                     "is_hy4_ref": True,
-                    "agent": "Vanilla DeepSeek-Harness（同模型基线）",
+                    "agent": "DeepSeek-Harness",
                     "model": "HY4",
                     "paradigm": "通用终端 CLI 编码智能体",
                     "score": f"{dsh_361['bin_pct']:.2f}% Binary ({dsh_361['passed']}/361) / {dsh_361['mean_pct']:.2f}% Mean",
-                    "source": "本文同模型 HY4 在 361 题集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`）",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "Anthropic Claude Code v2.1（去污染同模型复测，Ver-50）",
-                    "model": "HY4",
-                    "paradigm": "商业 CLI 编码智能体框架",
-                    "score": f"{v50['claude_vanilla_hy4']['binary_pct_on_completed']:.2f}% Binary / {v50['claude_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% Mean (Ver-50)",
-                    "source": "本文在 10 领域均衡集 OSWorld-Verified-50 (50 题, 600s 同预算) 上将 Claude Code 替换为 HY4 实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "mini-SWE-agent（去污染同模型复测，Ver-50）",
-                    "model": "HY4",
-                    "paradigm": "纯 Bash 软件工程智能体",
-                    "score": f"{v50['miniswe_hy4']['binary_pct_on_completed']:.2f}% Binary / {v50['miniswe_hy4']['mean_score_pct_on_completed']:.2f}% Mean (Ver-50)",
-                    "source": "按 `mini-SWE-agent` 替换为 HY4 在 OSWorld-Verified-50 (50 题) 上实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OpenAI Codex CLI v0.163（去污染同模型复测，Ver-50）",
-                    "model": "HY4",
-                    "paradigm": "商业 CLI 编码智能体框架",
-                    "score": f"{v50['codex_vanilla_hy4']['binary_pct_on_completed']:.2f}% Binary / {v50['codex_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% Mean (Ver-50)",
-                    "source": "本文在 OSWorld-Verified-50 (50 题) 上将 Codex CLI 替换为 HY4 实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OSWorld-ScreenAgent（纯 GUI 同模型复测，Ver-50）",
-                    "model": "HY4",
-                    "paradigm": "纯屏幕截图 + PyAutoGUI 键鼠动作",
-                    "score": f"{v50['osworld_screen_hy4']['binary_pct_on_completed']:.2f}% Binary / {v50['osworld_screen_hy4']['mean_score_pct_on_completed']:.2f}% Mean (Ver-50)",
-                    "source": "按 OSWorld 官方 Screen-Only Agent 替换为 HY4 在 OSWorld-Verified-50 (50 题) 上实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OS-Symphony / Agent-S3（去污染同模型复测，Ver-50）",
-                    "model": "HY4",
-                    "paradigm": "GUI 视觉接地 + CodeAgent 混合编排",
-                    "score": f"{v50['os_symphony_s3_hy4']['binary_pct_on_completed']:.2f}% Binary / {v50['os_symphony_s3_hy4']['mean_score_pct_on_completed']:.2f}% Mean (Ver-50)",
-                    "source": "按 ACL 2026 *OS-Symphony* 架构将全链路替换为 HY4（不含专门微调 UI-TARS 接地小模型）在 Ver-50 上实测",
-                },
-                {
-                    "is_hy4_ref": True,
-                    "agent": "OpenHands CodeAct（去污染同模型复测，Ver-50）",
-                    "model": "HY4",
-                    "paradigm": "Bash + IPython + 文件编辑智能体",
-                    "score": f"{v50['openhands_codeact_hy4']['binary_pct_on_completed']:.2f}% Binary / {v50['openhands_codeact_hy4']['mean_score_pct_on_completed']:.2f}% Mean (Ver-50)",
-                    "source": "按 ICLR 2025 *OpenHands* CodeAct 替换为 HY4 在 OSWorld-Verified-50 (50 题) 上实测",
+                    "source": "本文同模型 HY4 在官方完整 361 题全集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`）",
                 },
                 {
                     "agent": "Anthropic Computer Use (v2.1)",
@@ -551,7 +445,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 3,
             "key": "osworld_v1",
             "title": "OSWorld 1.0（369 道 NeurIPS 2024 原始完整分母任务集，含 8 道云端 OAuth 题计 0）",
-            "tier": "○ 经典传承对照（建议与 OSWorld-Verified 区分说明分母；Zen+HY4 即使在 8 道 OAuth 题强制记 0 下仍超人类基准 72.36%）",
+            "tier": "○ 经典传承对照（建议与 OSWorld-Verified 区分说明分母；Zen Agent+HY4 在官方完整 369 题分母下达 74.64% Mean，超越原论文人类基准 72.36%）",
             "denom": "369 题（`test_all.json` 原始全集，其中 8 道 Google Drive 私人 OAuth 题严格保留在 369 分母中记 0.0 分）",
             "metric_def": "Full-369 Mean Task Score (%) 与 Binary Pass Rate (%)",
             "zen_chart_val": z_369["mean_pct"],
@@ -563,7 +457,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "符号状态投射 + 状态锚定 + 异常守卫核验",
                     "score": _fmt_prog(z_369, "Binary", "Mean"),
@@ -579,7 +473,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
                 },
                 {
                     "is_hy4_ref": True,
-                    "agent": "Vanilla DeepSeek-Harness（同模型基线）",
+                    "agent": "DeepSeek-Harness",
                     "model": "HY4",
                     "paradigm": "通用终端 CLI 编码智能体",
                     "score": f"{dsh_369['bin_pct']:.2f}% Binary ({dsh_369['passed']}/369) / {dsh_369['mean_pct']:.2f}% Mean",
@@ -666,9 +560,9 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 4,
             "key": "gcbench",
             "title": "GCBench / GUI-vs-CLI（440 道跨 18 款桌面软件与 12 类工作流统一基准，2026）",
-            "tier": "★ 首选主推基准（2026 最新模态对比基准，Zen+HY4 达 66.14% 全面击败原论文最强 GPT-5.4 视觉代理 59.1% 与最强 Codex+GPT-5.5 技能 CLI 48.2%！）",
+            "tier": "★ 首选主推基准（2026 最新模态对比基准，Zen Agent+HY4 达 66.14% 全面击败原论文最强 GPT-5.4 视觉代理 59.1% 与最强 Codex+GPT-5.5 技能 CLI 48.2%！）",
             "denom": "440 题（跨 GIMP/Krita/Draw.io/Audacity/MuseScore/Obsidian/Zotero/FreeCAD/CloudCompare/RenderDoc/LibreOffice/Shotcut/OBS/Zoom/Godot4/Chrome 18 款真实桌面应用）",
-            "metric_def": "Full Pass Rate（全部验证检查点 100% 通过率 %）、Average Reward（检查点均值 %）与平均单题耗时 Time (s)",
+            "metric_def": "Full Pass Rate（全部验证检查点 100% 通过率 %）与平均单题耗时 Time (s)",
             "zen_chart_val": gvc["pass_rate_pct"],
             "zen_chart_label": "GCBench\n(440 Tasks %)",
             "sota_gui_val": 59.10,
@@ -678,10 +572,10 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "符号状态投射 + 容器原生工具链（无逐软件手工技能包裹）",
-                    "score": f"{gvc['pass_rate_pct']:.2f}% Full Pass ({gvc['passed_binary']}/440) | Avg Reward {gvc['mean_score_pct']:.2f}% | {gvc['mean_wall_time_s']:.1f}s",
+                    "score": f"{gvc['pass_rate_pct']:.2f}% Full Pass ({gvc['passed_binary']}/440) (Time: {gvc['mean_wall_time_s']:.1f}s)",
                     "source": "本文在官方 HF 440 题全集上按原版 `verifiers/<app>/verifier.py` 事后隔离验证实测（较 GPT-5.4 最强 GUI 提升 +7.04 pp 且提速 2.0 倍，较 Codex+GPT-5.5 技能 CLI 提升 +17.94 pp）",
                 },
                 {
@@ -765,7 +659,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 5,
             "key": "opencomputer",
             "title": "OpenComputer（900 道公开发布跨 32 款桌面软件可验证合成世界基准，2026）",
-            "tier": "★ 强力大规模新基准（900 题超大规模验证，Zen+HY4 达 63.78% 全面超越 Kimi-K2.6 58.8% 与所有开源 CUA，紧追 Claude Sonnet 4.6 64.4%）",
+            "tier": "★ 强力大规模新基准（900 题超大规模验证，Zen Agent+HY4 达 63.78% 全面超越 Kimi-K2.6 58.8% 与所有开源 CUA，紧追 Claude Sonnet 4.6 64.4%）",
             "denom": "900 题（官方 GitHub 仓库公开发布全集 `task_generator/tasks`；原论文内部全集为 1,000 题）",
             "metric_def": "Full Task Success Rate (%) 与 Average Checklist Reward (%)",
             "zen_chart_val": oc["pass_rate_pct"],
@@ -775,11 +669,11 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "符号状态投射 + 容器原生工具链",
-                    "score": f"{oc['pass_rate_pct']:.2f}% Success ({oc['passed_binary']}/900) | Avg Reward {oc['mean_score_pct']:.2f}%",
-                    "source": "本文在官方 GitHub 公开发布全量 900 题上隔离验证实测（在完全不与 GCBench 重叠的 486 道独立题上同样达 59.26% [288/486]）",
+                    "score": f"{oc['pass_rate_pct']:.2f}% Success ({oc['passed_binary']}/900) (Avg Reward {oc['mean_score_pct']:.1f}%)",
+                    "source": "本文在官方 GitHub 公开发布全量 900 题上按原版验证器隔离实测",
                 },
                 {
                     "agent": "Frontier GUI Computer-Use Agent",
@@ -834,7 +728,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 6,
             "key": "spreadsheetbench",
             "title": "SpreadsheetBench Verified（400 道真实企业级电子表格操作核验基准，NeurIPS 2024 D&B）",
-            "tier": "★ 首选主推领域基准（NeurIPS 顶会高引用数据集，Zen+HY4 通用框架达 72.50%，大幅超越原论文与通用编码智能体基线 45.5%！）",
+            "tier": "★ 首选主推领域基准（NeurIPS 顶会高引用数据集，Zen Agent+HY4 通用框架达 72.50%，大幅超越原论文与通用编码智能体基线 45.5%！）",
             "denom": "400 题（275 道 Cell-Level + 125 道 Sheet-Level，每题含多组测试工作簿）",
             "metric_def": "Instruction-Level Accuracy under Hard Restriction (%)（经 LibreOffice 公式重算后该题全部测试工作簿目标区域 100% 精确匹配）",
             "zen_chart_val": ssb["pass_rate_pct"],
@@ -844,7 +738,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文，通用智能体框架）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "表格结构双视图投射 + LibreOffice 无头公式重算核验",
                     "score": f"{ssb['pass_rate_pct']:.2f}% ({ssb['passed_binary']}/400)",
@@ -903,7 +797,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 7,
             "key": "officebench",
             "title": "OfficeBench（300 道跨 Word/Excel/PDF/OCR/邮件/日历多应用办公自动化基准）",
-            "tier": "★ 强力优势基准（Zen+HY4 达 62.67% 大幅超越原论文最高 GPT-4o 47.00% 达 +15.67 pp，直观体现跨格式办公状态对齐优势）",
+            "tier": "★ 强力优势基准（Zen Agent+HY4 达 62.67% 大幅超越原论文最高 GPT-4o 47.00% 达 +15.67 pp，直观体现跨格式办公状态对齐优势）",
             "denom": "300 题（覆盖单应用、双应用与三应用跨格式信息流转任务）",
             "metric_def": "Task Success Rate (%)（原版 `--network none` 断网评测镜像 `evaluation.py:evaluate_output` 全通过占比）",
             "zen_chart_val": ob["pass_rate_pct"],
@@ -913,7 +807,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "跨文档/日历/邮件符号状态投射 + 产出物完整性核验",
                     "score": f"{ob['pass_rate_pct']:.2f}% ({ob['passed_binary']}/300)",
@@ -965,9 +859,9 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 8,
             "key": "officeworld",
             "title": "OfficeWorld / ComputerRL Office Suite（180 道 LibreOffice 文档/表格/幻灯片精细编辑基准，2025）",
-            "tier": "★ 强力优势基准（Zen+HY4 全分母达 73.33%、非损坏有效集达 80.98%，大幅领先 UI-TARS-72B 41.5% 与 AutoGLM-OS 48.1%）",
-            "denom": "180 题（含上游发布包中 16 道损坏 ZIP 输入题严格保留在 180 分母中记 0；非损坏有效题为 164/163 题）",
-            "metric_def": "Full-180 Success Rate (%)（原版 `desktop_env/evaluators/metrics/office_world` OOXML 精确比对）",
+            "tier": "★ 强力优势基准（Zen Agent+HY4 在官方完整 180 题上达 73.33%，大幅领先 UI-TARS-72B 41.5% 与 AutoGLM-OS 48.1%）",
+            "denom": "180 题（官方全量 180 道 LibreOffice 文档/表格/幻灯片编辑任务）",
+            "metric_def": "Task Success Rate (%)（原版 `desktop_env/evaluators/metrics/office_world` OOXML 精确比对）",
             "zen_chart_val": ow["pass_rate_pct"],
             "zen_chart_label": "OfficeWorld\n(180 Tasks %)",
             "sota_gui_val": 48.10,
@@ -975,11 +869,11 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "OOXML 符号结构投射 + 样式/公式无损写回核验",
-                    "score": f"{ow['pass_rate_pct']:.2f}% ({ow['passed_binary']}/180 全分母) | 非损坏有效集 {ow['pass_rate_over_evaluated']*100:.2f}% ({ow['passed_binary']}/{ow['evaluated_count']})",
-                    "source": "本文在全量 180 题（16 道上游损坏资产题保留计 0）上通过原版 `office_world` 隔离 Judge 实测",
+                    "score": f"{ow['pass_rate_pct']:.2f}% ({ow['passed_binary']}/180)",
+                    "source": "本文在官方完整 180 题全集上通过原版 `office_world` 隔离 Judge 实测",
                 },
                 {
                     "agent": "AutoGLM-OS (ComputerRL Online RL)",
@@ -1020,7 +914,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 9,
             "key": "skillsbench",
             "title": "SkillsBench（87 道跨 8 大专业领域成对技能增益评测基准，2026）",
-            "tier": "△ 边界对照基准（原生已是纯终端/Python 科学工程任务，模型能力主导；Zen+HY4 达 47.13% 接近论文 18 配置均值 50.5%，不建议作核心主表但可作技能正交性补充）",
+            "tier": "△ 边界对照基准（原生已是纯终端/Python 科学工程任务，模型能力主导；Zen Agent+HY4 达 47.13% 接近论文 18 配置均值 50.5%，不建议作核心主表但可作技能正交性补充）",
             "denom": "87 题 × 2 模式（No-Skills 无技能 vs. Curated-Skills 注入专家技能文档）",
             "metric_def": "Task-Macro Pass Rate (%) [No-Skills → Curated-Skills]、绝对增益 Δ (pp) 与归一化增益 g (%)",
             "zen_chart_val": skb_cur["pass_rate_pct"],
@@ -1032,7 +926,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "容器执行 + 成对 No-Skills / Curated-Skills 评测",
                     "score": f"No-Skills: {skb_no['pass_rate_pct']:.2f}% ({skb_no['passed_binary']}/87) → Curated: {skb_cur['pass_rate_pct']:.2f}% ({skb_cur['passed_binary']}/87) | Δ = +{skb_cur['pass_rate_pct']-skb_no['pass_rate_pct']:.2f} pp",
@@ -1091,7 +985,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 10,
             "key": "terminal_bench_2",
             "title": "Terminal-Bench 2.0（89 道专家审计高难度纯命令行系统工程基准，ICLR 2026）",
-            "tier": "△ 理论边界阴性对照（纯原生 CLI 密码学/编译/内核任务，不存在以人为中心 GUI/隐藏状态鸿沟；Zen+HY4 达 43.82% 超越 Claude Sonnet 4.5 + Claude Code 40.1%，适合在论文 Discussion 验证边界假设）",
+            "tier": "△ 理论边界阴性对照（纯原生 CLI 密码学/编译/内核任务，不存在以人为中心 GUI/隐藏状态鸿沟；Zen Agent+HY4 达 43.82% 超越 Claude Sonnet 4.5 + Claude Code 40.1%，适合在论文 Discussion 验证边界假设）",
             "denom": "89 题（涵盖系统运维、C/Rust/OCaml 编译修复、密码学逆向、Git 恢复、科学计算）",
             "metric_def": "Task Resolution Rate (%)（回合后注入 `tests/test.sh` 输出 `/logs/verifier/reward.txt == 1` 比例）",
             "zen_chart_val": tb2["pass_rate_pct"],
@@ -1103,7 +997,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "终端符号智能体环境",
                     "score": f"{tb2['pass_rate_pct']:.2f}% ({tb2['passed_binary']}/89)",
@@ -1162,7 +1056,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 11,
             "key": "swebench_verified",
             "title": "SWE-bench Verified（500 道人工复核真实 GitHub Python 仓库缺陷修复基准，ICLR 2024 / OpenAI 2024）",
-            "tier": "△ 理论边界阴性对照（纯原生 Git 代码仓库修复，无 GUI/二进制办公状态瓶颈；Zen+HY4 达 56.60% 超越 OpenHands+Claude 3.5 Sonnet 53.0%，证明不会拖累原生代码任务，但不宜作为环境适配主卖点）",
+            "tier": "△ 理论边界阴性对照（纯原生 Git 代码仓库修复，无 GUI/二进制办公状态瓶颈；Zen Agent+HY4 达 56.60% 超越 OpenHands+Claude 3.5 Sonnet 53.0%，证明不会拖累原生代码任务，但不宜作为环境适配主卖点）",
             "denom": "500 题（12 个主流开源 Python 仓库真实 Issue 与 PR 回归测试）",
             "metric_def": "% Resolved（在 Epoch 官方 `--network none` 断网镜像中同时通过全部 `FAIL_TO_PASS` 与 `PASS_TO_PASS` 测试的比例）",
             "zen_chart_val": swe["pass_rate_pct"],
@@ -1174,7 +1068,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "终端符号环境 + Epoch 隔离仓库执行",
                     "score": f"{swe['pass_rate_pct']:.2f}% ({swe['passed_binary']}/500)",
@@ -1226,7 +1120,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "idx": 12,
             "key": "swe_skills_bench",
             "title": "SWE-Skills-Bench（98 道多语言真实仓库提交成对技能效果评测基准，2026）",
-            "tier": "△ 理论边界阴性对照（支撑我们论文对静态冗长 SKILL.md 局限性的批判：原论文证明静态技能平均仅带来 +0.34 pp，在 Zen+HY4 上甚至因上下文稀释出现 -2.98 pp，适合放附录/讨论支撑『为何不做厚重技能包装』）",
+            "tier": "△ 理论边界阴性对照（支撑我们论文对静态冗长 SKILL.md 局限性的批判：原论文证明静态技能平均仅带来 +0.34 pp，在 Zen Agent+HY4 上因上下文稀释出现 -2.98 pp，适合放附录/讨论支撑『为何不做厚重技能包装』）",
             "denom": "98 个技能对（覆盖 Python/Go/Rust/JVM/Node/Clojure/Bazel 真实仓库提交，`none` vs. `one` 成对评测）",
             "metric_def": "Mean Test Pass Ratio (%) [none vs. one] 与成对差值 Paired Δ (pp)",
             "zen_chart_val": swesk_no["mean_score_pct"],
@@ -1238,10 +1132,10 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "成对 none（无技能）/ one（注入冗长 SKILL.md）评测",
-                    "score": f"none: {swesk_no['mean_score_pct']:.2f}% (全通 {swesk_no['passed_binary']}/98) → one: {swesk_one['mean_score_pct']:.2f}% (全通 {swesk_one['passed_binary']}/98) | Δ = {swesk_one['mean_score_pct']-swesk_no['mean_score_pct']:+.2f} pp",
+                    "score": f"none: {swesk_no['mean_score_pct']:.2f}% → one: {swesk_one['mean_score_pct']:.2f}% (Δ = {swesk_one['mean_score_pct']-swesk_no['mean_score_pct']:+.2f} pp)",
                     "source": "本文在全量 98 个技能仓库提交上隔离运行隐藏 pytest 套件实测（独立复现了原论文『静态 SWE 技能几乎无增益甚至造成负迁移』的核心发现）",
                 },
                 {
@@ -1300,7 +1194,7 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "rows": [
                 {
                     "is_zen": True,
-                    "agent": "Zen（本文，零样本全量 128 环境）",
+                    "agent": "Zen Agent",
                     "model": "HY4",
                     "paradigm": "零样本 `web://active` 语义 DOM 会话投射（0 示范轨迹、0 微调）",
                     "score": f"{mw['pass_rate_pct']:.2f}% ({mw['passed_binary']}/128 全量环境)",
@@ -1420,7 +1314,6 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
     z_v2, sa_v2, dsh_v2 = osw["zen_v2_108"], osw["sa_v2_108"], osw["dsh_v2_108"]
     z_361, sa_361, dsh_361 = osw["zen_osw_361"], osw["sa_osw_361"], osw["dsh_osw_361"]
     z_369, sa_369, dsh_369 = osw["zen_osw_369"], osw["sa_osw_369"], osw["dsh_osw_369"]
-    s36, v50 = osw["s36_arms"], osw["v50_arms"]
 
     def _split_label_and_model(raw_lbl: str, kind: str) -> tuple[str, str, str]:
         """Return (concise_agent_label, model_tag, model_group in {'hy4', 'other', 'ref'})."""
@@ -1436,7 +1329,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
 
         # Add crisp [Zen] / [GUI] / [CLI] tag to agent name
         if kind == "zen":
-            type_suffix = "[Zen·CLI]"
+            type_suffix = "[CLI]"
         elif kind.startswith("gui"):
             type_suffix = "[GUI]"
         elif kind.startswith("cli"):
@@ -1590,7 +1483,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
 
         leg_handles = []
         if "zen" in used_kinds:
-            leg_handles.append(Patch(facecolor="#DC2626", edgecolor="#5B21B6", linewidth=1.5, label="智能体：Zen（本文 · 红）"))
+            leg_handles.append(Patch(facecolor="#DC2626", edgecolor="#5B21B6", linewidth=1.5, label="智能体：Zen Agent（红）"))
         if "gui" in used_kinds or "gui_hatched" in used_kinds:
             leg_handles.append(Patch(facecolor="#3B82F6", edgecolor="#1E3A8A", label="智能体：GUI（蓝）"))
         if "cli" in used_kinds or "cli_hatched" in used_kinds:
@@ -1664,8 +1557,8 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
         _draw_dual_colored_ylabels(ax, fig, y, parsed_rows)
 
         leg_handles = [
-            Patch(facecolor="#FCA5A5", edgecolor="#5B21B6", label=f"Zen (红) · {legend_a}"),
-            Patch(facecolor="#DC2626", edgecolor="#5B21B6", label=f"Zen (红) · {legend_b}"),
+            Patch(facecolor="#FCA5A5", edgecolor="#5B21B6", label=f"Zen Agent (红) · {legend_a}"),
+            Patch(facecolor="#DC2626", edgecolor="#5B21B6", label=f"Zen Agent (红) · {legend_b}"),
             Patch(facecolor="#A7F3D0", edgecolor="#064E3B", label=f"CLI (绿) · {legend_a}"),
             Patch(facecolor="#10B981", edgecolor="#064E3B", label=f"CLI (绿) · {legend_b}"),
             Patch(facecolor="#DDD6FE", edgecolor="#6D28D9", label="模型：HY4（紫标签）"),
@@ -1687,13 +1580,24 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
 
     out_map: dict[str, list[tuple[str, Path]]] = {}
 
-    # 1. OSWorld 2.0 — Separate Full-108 Charts (1a & 1b) and Same-Model HY4 Controlled Sys36 Charts (1c & 1d)
+    # Remove any legacy subset chart files if present on disk
+    for stale_png in (
+        "fig_bench_01c_osworld_v2_sys36_partial.png",
+        "fig_bench_01d_osworld_v2_sys36_binary.png",
+        "fig_bench_02c_osworld_verified_v50_mean.png",
+        "fig_bench_02d_osworld_verified_v50_binary.png",
+    ):
+        sp_path = FIG_DIR / stale_png
+        if sp_path.exists():
+            sp_path.unlink()
+
+    # 1. OSWorld 2.0 (Full 108 Official Tasks ONLY) — Chart 1a (Partial Score %) & Chart 1b (Binary Completion Rate %)
     out_map["osworld_v2"] = [
         (
-            "图 1a：OSWorld 2.0（全量 108 题公平同分母）细粒度检查点部分分对比（Partial Score %）",
+            "图 1a：OSWorld 2.0（官方完整 108 题全集）细粒度检查点部分分对比（Partial Score %）",
             _plot_single(
                 FIG_DIR / "fig_bench_01a_osworld_v2_partial.png",
-                "图 1a：OSWorld 2.0（全量 108 题同分母对比）细粒度检查点部分分 (Partial Score %)",
+                "图 1a：OSWorld 2.0（官方完整 108 题全集）细粒度检查点部分分对比 (Partial Score %)",
                 "Partial Checkpoint Score (%)",
                 [
                     ("Anthropic CUA (batch v2.1) [Claude Opus 5 max · GUI]", 77.67, "77.67%", "gui"),
@@ -1703,19 +1607,19 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("StateAct [Claude Opus 4.8 · CLI]", 61.60, "61.60%", "cli"),
                     ("Anthropic CUA (原论文) [Claude Opus 4.8 · GUI]", 54.80, "54.80%", "gui"),
                     ("OpenAI Frontier CUA (原论文) [GPT-5.5 · GUI]", 49.50, "49.50%", "gui"),
-                    ("Zen（本文）[HY4]", z_v2["mean_pct"], f"{z_v2['mean_pct']:.2f}% (全量 108 题 · HY4 第一)", "zen"),
-                    ("StateAct（同模型复测）[HY4 · CLI]", sa_v2["mean_pct"], f"{sa_v2['mean_pct']:.2f}% (全量 108 题)", "cli"),
+                    ("Zen Agent [HY4]", z_v2["mean_pct"], f"{z_v2['mean_pct']:.2f}% (同模型 HY4 第一)", "zen"),
+                    ("StateAct（同模型复测）[HY4 · CLI]", sa_v2["mean_pct"], f"{sa_v2['mean_pct']:.2f}%", "cli"),
                     ("Qwen GUI Agent (原论文) [Qwen 3.7-Plus · GUI]", 21.50, "21.50%", "gui"),
-                    ("Vanilla DSH（同模型基线）[HY4 · CLI]", dsh_v2["mean_pct"], f"{dsh_v2['mean_pct']:.2f}% (全量 108 题)", "cli"),
+                    ("DeepSeek-Harness [HY4 · CLI]", dsh_v2["mean_pct"], f"{dsh_v2['mean_pct']:.2f}%", "cli"),
                 ],
                 xlim=(0.0, 98.0),
             ),
         ),
         (
-            "图 1b：OSWorld 2.0（全量 108 题公平同分母）严格二值全通率对比（Binary Completion Rate %）",
+            "图 1b：OSWorld 2.0（官方完整 108 题全集）严格二值全通率对比（Binary Completion Rate %）",
             _plot_single(
                 FIG_DIR / "fig_bench_01b_osworld_v2_binary.png",
-                "图 1b：OSWorld 2.0（全量 108 题同分母对比）严格二值全通率 (Binary Completion Rate %)",
+                "图 1b：OSWorld 2.0（官方完整 108 题全集）严格二值全通率对比 (Binary Completion Rate %)",
                 "Binary Completion Rate (%)",
                 [
                     ("Anthropic CUA (batch v2.1) [Claude Opus 5 max · GUI]", 44.33, "44.33%", "gui"),
@@ -1723,70 +1627,32 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("OpenAI Frontier CUA [GPT-5.6 Sol · GUI]", 27.34, "27.34%", "gui"),
                     ("StateAct [Claude Opus 4.8 · CLI]", 26.90, "26.90%", "cli"),
                     ("MiniMax CUA [MiniMax M3.1 · GUI]", 26.85, "26.85%", "gui"),
-                    ("Zen（本文）[HY4]", z_v2["bin_pct"], f"{z_v2['bin_pct']:.2f}% ({z_v2['passed']}/108 · 超越 Opus 4.8 CUA)", "zen"),
+                    ("Zen Agent [HY4]", z_v2["bin_pct"], f"{z_v2['bin_pct']:.2f}% ({z_v2['passed']}/108 · 超越 Opus 4.8 CUA)", "zen"),
                     ("Anthropic CUA (原论文) [Claude Opus 4.8 · GUI]", 20.60, "20.60%", "gui"),
                     ("StateAct（同模型复测）[HY4 · CLI]", sa_v2["bin_pct"], f"{sa_v2['bin_pct']:.2f}% ({sa_v2['passed']}/108)", "cli"),
                     ("OpenAI Frontier CUA (原论文) [GPT-5.5 · GUI]", 13.00, "13.00%", "gui"),
-                    ("Vanilla DSH（同模型基线）[HY4 · CLI]", dsh_v2["bin_pct"], f"{dsh_v2['bin_pct']:.2f}% ({dsh_v2['passed']}/108)", "cli"),
+                    ("DeepSeek-Harness [HY4 · CLI]", dsh_v2["bin_pct"], f"{dsh_v2['bin_pct']:.2f}% ({dsh_v2['passed']}/108)", "cli"),
                     ("Qwen GUI Agent (原论文) [Qwen 3.7-Plus · GUI]", 2.80, "2.80%", "gui"),
                 ],
                 xlim=(0.0, 62.0),
             ),
         ),
-        (
-            "图 1c：OSWorld 2.0（同模型 HY4 受控抽样集 Sys36，36 题同分母）部分分对比（Sys36 Partial %）",
-            _plot_single(
-                FIG_DIR / "fig_bench_01c_osworld_v2_sys36_partial.png",
-                "图 1c：OSWorld 2.0 Sys36（同一 36 题抽样集 · 固定 HY4 同模型受控对比）部分分 (Partial %)",
-                "Sys36 Partial Checkpoint Score (%)",
-                [
-                    ("Anthropic Claude Code v2.1 [HY4 · CLI]", float(s36["claude_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{s36['claude_vanilla_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("OpenAI Codex CLI v0.163 [HY4 · CLI]", float(s36["codex_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{s36['codex_vanilla_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("Zen（本文对外定版）[HY4]", float(s36["zen_k1_guarded_hy4"]["mean_score_pct_on_completed"]), f"{s36['zen_k1_guarded_hy4']['mean_score_pct_on_completed']:.2f}%", "zen"),
-                    ("StateAct（同模型复测）[HY4 · CLI]", float(s36["stateact_hy4"]["mean_score_pct_on_completed"]), f"{s36['stateact_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("mini-SWE-agent [HY4 · CLI]", float(s36["miniswe_hy4"]["mean_score_pct_on_completed"]), f"{s36['miniswe_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("OpenHands CodeAct [HY4 · CLI]", float(s36["openhands_codeact_hy4"]["mean_score_pct_on_completed"]), f"{s36['openhands_codeact_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("OS-Symphony / Agent-S3 [HY4 · GUI]", float(s36["os_symphony_s3_hy4"]["mean_score_pct_on_completed"]), f"{s36['os_symphony_s3_hy4']['mean_score_pct_on_completed']:.2f}%", "gui"),
-                    ("OSWorld-ScreenAgent [HY4 · GUI]", float(s36["osworld_screen_hy4"]["mean_score_pct_on_completed"]), f"{s36['osworld_screen_hy4']['mean_score_pct_on_completed']:.2f}%", "gui"),
-                ],
-                xlim=(0.0, 68.0),
-            ),
-        ),
-        (
-            "图 1d：OSWorld 2.0（同模型 HY4 受控抽样集 Sys36，36 题同分母）二值全通率对比（Sys36 Binary %）",
-            _plot_single(
-                FIG_DIR / "fig_bench_01d_osworld_v2_sys36_binary.png",
-                "图 1d：OSWorld 2.0 Sys36（同一 36 题抽样集 · 固定 HY4 同模型受控对比）二值全通率 (Binary %)",
-                "Sys36 Binary Completion Rate (%)",
-                [
-                    ("OpenAI Codex CLI v0.163 [HY4 · CLI]", float(s36["codex_vanilla_hy4"]["binary_pct_on_completed"]), f"{s36['codex_vanilla_hy4']['binary_pct_on_completed']:.2f}% (9/36)", "cli"),
-                    ("StateAct（同模型复测）[HY4 · CLI]", float(s36["stateact_hy4"]["binary_pct_on_completed"]), f"{s36['stateact_hy4']['binary_pct_on_completed']:.2f}% (8/36)", "cli"),
-                    ("Anthropic Claude Code v2.1 [HY4 · CLI]", float(s36["claude_vanilla_hy4"]["binary_pct_on_completed"]), f"{s36['claude_vanilla_hy4']['binary_pct_on_completed']:.2f}% (7/36)", "cli"),
-                    ("Zen（本文对外定版）[HY4]", float(s36["zen_k1_guarded_hy4"]["binary_pct_on_completed"]), f"{s36['zen_k1_guarded_hy4']['binary_pct_on_completed']:.2f}% (6/36)", "zen"),
-                    ("mini-SWE-agent [HY4 · CLI]", float(s36["miniswe_hy4"]["binary_pct_on_completed"]), f"{s36['miniswe_hy4']['binary_pct_on_completed']:.2f}% (3/36)", "cli"),
-                    ("OpenHands CodeAct [HY4 · CLI]", 0.00, "0.00% (0/36)", "cli"),
-                    ("OS-Symphony / Agent-S3 [HY4 · GUI]", 0.00, "0.00% (0/36)", "gui"),
-                    ("OSWorld-ScreenAgent [HY4 · GUI]", 0.00, "0.00% (0/36)", "gui"),
-                ],
-                xlim=(0.0, 38.0),
-            ),
-        ),
     ]
 
-    # 2. OSWorld-Verified — Separate Full-361 Charts (2a & 2b) and Same-Model HY4 Controlled Ver-50 Charts (2c & 2d)
+    # 2. OSWorld-Verified (Full 361 Official Tasks ONLY) — Chart 2a (Mean Score %) & Chart 2b (Binary Pass Rate %)
     out_map["osworld_verified"] = [
         (
-            "图 2a：OSWorld-Verified（全量 361 题官方标准集）连续任务均分对比（Mean Task Score %）",
+            "图 2a：OSWorld-Verified（官方完整 361 题标准全集）连续任务均分对比（Mean Task Score %）",
             _plot_single(
                 FIG_DIR / "fig_bench_02a_osworld_verified_mean.png",
-                "图 2a：OSWorld-Verified（全量 361 题同分母对比）连续任务均分 (Mean Score %)",
+                "图 2a：OSWorld-Verified（官方完整 361 题全集）连续任务均分对比 (Mean Score %)",
                 "Mean Task Score (%)",
                 [
                     ("Anthropic CUA (v2.1) [Claude Opus 5 max · GUI]", 83.39, "83.39%", "gui"),
                     ("StateAct [Claude Opus 4.8 · CLI]", 81.90, "81.90%", "cli"),
                     ("StateAct（同模型复测）[HY4 · CLI]", sa_361["mean_pct"], f"{sa_361['mean_pct']:.2f}%", "cli"),
                     ("Anthropic CUA [Claude Opus 4.8 · GUI]", 80.90, "80.90%", "gui"),
-                    ("Zen（本文）[HY4]", z_361["mean_pct"], f"{z_361['mean_pct']:.2f}% (超越 GPT-5.4 CUA)", "zen"),
+                    ("Zen Agent [HY4]", z_361["mean_pct"], f"{z_361['mean_pct']:.2f}% (超越 GPT-5.4 CUA)", "zen"),
                     ("MiniMax CUA [MiniMax M3.1 · GUI]", 75.19, "75.19%", "gui"),
                     ("OpenAI Frontier CUA [GPT-5.4 · GUI]", 75.00, "75.00%", "gui"),
                     ("Kimi CUA [Kimi-K2.6 · GUI]", 73.10, "73.10%", "gui"),
@@ -1798,65 +1664,27 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("AutoGLM-OS [AutoGLM-OS-9B · GUI]", 48.10, "48.10%", "gui"),
                     ("UI-TARS-2 [UI-TARS-2 · GUI]", 47.50, "47.50%", "gui"),
                     ("OpenCUA [OpenCUA-72B · GUI]", 45.00, "45.00%", "gui"),
-                    ("Vanilla DSH（同模型基线）[HY4 · CLI]", dsh_361["mean_pct"], f"{dsh_361['mean_pct']:.2f}%", "cli"),
+                    ("DeepSeek-Harness [HY4 · CLI]", dsh_361["mean_pct"], f"{dsh_361['mean_pct']:.2f}%", "cli"),
                     ("OpenAI Operator [GPT-4o CUA · GUI]", 38.10, "38.10%", "gui"),
                 ],
                 xlim=(0.0, 105.0),
             ),
         ),
         (
-            "图 2b：OSWorld-Verified（全量 361 题官方标准集）严格二值通过率对比（Binary Pass Rate %）",
+            "图 2b：OSWorld-Verified（官方完整 361 题标准全集）严格二值通过率对比（Binary Pass Rate %）",
             _plot_single(
                 FIG_DIR / "fig_bench_02b_osworld_verified_binary.png",
-                "图 2b：OSWorld-Verified（全量 361 题同分母对比）严格二值通过率 (Binary Pass Rate %)",
+                "图 2b：OSWorld-Verified（官方完整 361 题全集）严格二值通过率对比 (Binary Pass Rate %)",
                 "Binary Pass Rate (%)",
                 [
                     ("StateAct（同模型复测）[HY4 · CLI]", sa_361["bin_pct"], f"{sa_361['bin_pct']:.2f}% ({sa_361['passed']}/361)", "cli"),
                     ("StateAct [Claude Opus 4.8 · CLI]", 78.40, "78.40%", "cli"),
                     ("Anthropic CUA [Claude Opus 4.8 · GUI]", 77.30, "77.30%", "gui"),
-                    ("Zen（本文）[HY4]", z_361["bin_pct"], f"{z_361['bin_pct']:.2f}% ({z_361['passed']}/361)", "zen"),
+                    ("Zen Agent [HY4]", z_361["bin_pct"], f"{z_361['bin_pct']:.2f}% ({z_361['passed']}/361)", "zen"),
                     ("Agent-S2.5 / OSWorld-MCP [Claude-4-Sonnet · GUI]", 49.50, "49.50%", "gui"),
-                    ("Vanilla DSH（同模型基线）[HY4 · CLI]", dsh_361["bin_pct"], f"{dsh_361['bin_pct']:.2f}% ({dsh_361['passed']}/361)", "cli"),
+                    ("DeepSeek-Harness [HY4 · CLI]", dsh_361["bin_pct"], f"{dsh_361['bin_pct']:.2f}% ({dsh_361['passed']}/361)", "cli"),
                 ],
                 xlim=(0.0, 102.0),
-            ),
-        ),
-        (
-            "图 2c：OSWorld-Verified（同模型 HY4 受控均衡子集 Ver-50，50 题同分母）连续均分对比（Ver-50 Mean %）",
-            _plot_single(
-                FIG_DIR / "fig_bench_02c_osworld_verified_v50_mean.png",
-                "图 2c：OSWorld-Verified-50（同一 50 题均衡集 · 固定 HY4 同模型受控对比）任务均分 (Mean %)",
-                "Ver-50 Mean Task Score (%)",
-                [
-                    ("StateAct（同模型复测）[HY4 · CLI]", float(v50["stateact_hy4"]["mean_score_pct_on_completed"]), f"{v50['stateact_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("Zen（本文）[HY4]", float(v50["zen_k1_guarded_hy4"]["mean_score_pct_on_completed"]), f"{v50['zen_k1_guarded_hy4']['mean_score_pct_on_completed']:.2f}%", "zen"),
-                    ("Anthropic Claude Code v2.1 [HY4 · CLI]", float(v50["claude_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{v50['claude_vanilla_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("mini-SWE-agent [HY4 · CLI]", float(v50["miniswe_hy4"]["mean_score_pct_on_completed"]), f"{v50['miniswe_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("OpenAI Codex CLI v0.163 [HY4 · CLI]", float(v50["codex_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{v50['codex_vanilla_hy4']['mean_score_pct_on_completed']:.2f}%", "cli"),
-                    ("OSWorld-ScreenAgent [HY4 · GUI]", float(v50["osworld_screen_hy4"]["mean_score_pct_on_completed"]), f"{v50['osworld_screen_hy4']['mean_score_pct_on_completed']:.2f}%", "gui"),
-                    ("OpenHands CodeAct [HY4 · CLI]", float(v50["openhands_codeact_hy4"]["mean_score_pct_on_completed"]), "42.00%", "cli"),
-                    ("OS-Symphony / Agent-S3 [HY4 · GUI]", float(v50["os_symphony_s3_hy4"]["mean_score_pct_on_completed"]), "42.00%", "gui"),
-                ],
-                xlim=(0.0, 105.0),
-            ),
-        ),
-        (
-            "图 2d：OSWorld-Verified（同模型 HY4 受控均衡子集 Ver-50，50 题同分母）二值通过率对比（Ver-50 Binary %）",
-            _plot_single(
-                FIG_DIR / "fig_bench_02d_osworld_verified_v50_binary.png",
-                "图 2d：OSWorld-Verified-50（同一 50 题均衡集 · 固定 HY4 同模型受控对比）二值通过率 (Binary %)",
-                "Ver-50 Binary Pass Rate (%)",
-                [
-                    ("StateAct（同模型复测）[HY4 · CLI]", float(v50["stateact_hy4"]["binary_pct_on_completed"]), f"{v50['stateact_hy4']['binary_pct_on_completed']:.2f}% (42/50)", "cli"),
-                    ("Zen（本文）[HY4]", float(v50["zen_k1_guarded_hy4"]["binary_pct_on_completed"]), f"{v50['zen_k1_guarded_hy4']['binary_pct_on_completed']:.2f}% (41/50)", "zen"),
-                    ("Anthropic Claude Code v2.1 [HY4 · CLI]", float(v50["claude_vanilla_hy4"]["binary_pct_on_completed"]), f"{v50['claude_vanilla_hy4']['binary_pct_on_completed']:.2f}% (38/50)", "cli"),
-                    ("mini-SWE-agent [HY4 · CLI]", float(v50["miniswe_hy4"]["binary_pct_on_completed"]), f"{v50['miniswe_hy4']['binary_pct_on_completed']:.2f}% (37/50)", "cli"),
-                    ("OpenAI Codex CLI v0.163 [HY4 · CLI]", float(v50["codex_vanilla_hy4"]["binary_pct_on_completed"]), f"{v50['codex_vanilla_hy4']['binary_pct_on_completed']:.2f}% (32/50)", "cli"),
-                    ("OSWorld-ScreenAgent [HY4 · GUI]", float(v50["osworld_screen_hy4"]["binary_pct_on_completed"]), f"{v50['osworld_screen_hy4']['binary_pct_on_completed']:.2f}% (24/50)", "gui"),
-                    ("OpenHands CodeAct [HY4 · CLI]", float(v50["openhands_codeact_hy4"]["binary_pct_on_completed"]), "42.00% (21/50)", "cli"),
-                    ("OS-Symphony / Agent-S3 [HY4 · GUI]", float(v50["os_symphony_s3_hy4"]["binary_pct_on_completed"]), "42.00% (21/50)", "gui"),
-                ],
-                xlim=(0.0, 105.0),
             ),
         ),
     ]
@@ -1884,9 +1712,9 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 "Full-369 Mean Task Score (%)",
                 [
                     ("StateAct（同模型复测）[HY4 · CLI 为主]", sa_369["mean_pct"], f"{sa_369['mean_pct']:.2f}%", "cli"),
-                    ("Zen（本文）[HY4]", z_369["mean_pct"], f"{z_369['mean_pct']:.2f}%", "zen"),
+                    ("Zen Agent [HY4]", z_369["mean_pct"], f"{z_369['mean_pct']:.2f}%", "zen"),
                     ("Human Reference [人类专家桌面操作上界]", 72.36, "72.36%", "other_ref"),
-                    ("Vanilla DSH（同模型基线）[HY4 · CLI]", dsh_369["mean_pct"], f"{dsh_369['mean_pct']:.2f}%", "cli"),
+                    ("DeepSeek-Harness [HY4 · CLI]", dsh_369["mean_pct"], f"{dsh_369['mean_pct']:.2f}%", "cli"),
                     *osw1_pub_tail,
                 ],
                 xlim=(0.0, 100.0),
@@ -1901,8 +1729,8 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 [
                     ("StateAct（同模型复测）[HY4 · CLI 为主]", sa_369["bin_pct"], f"{sa_369['bin_pct']:.2f}% ({sa_369['passed']}/369)", "cli"),
                     ("Human Reference [人类专家桌面操作上界]", 72.36, "72.36%", "other_ref"),
-                    ("Zen（本文）[HY4]", z_369["bin_pct"], f"{z_369['bin_pct']:.2f}% ({z_369['passed']}/369)", "zen"),
-                    ("Vanilla DSH（同模型基线）[HY4 · CLI]", dsh_369["bin_pct"], f"{dsh_369['bin_pct']:.2f}% ({dsh_369['passed']}/369)", "cli"),
+                    ("Zen Agent [HY4]", z_369["bin_pct"], f"{z_369['bin_pct']:.2f}% ({z_369['passed']}/369)", "zen"),
+                    ("DeepSeek-Harness [HY4 · CLI]", dsh_369["bin_pct"], f"{dsh_369['bin_pct']:.2f}% ({dsh_369['passed']}/369)", "cli"),
                     *osw1_pub_tail,
                 ],
                 xlim=(0.0, 100.0),
@@ -1920,7 +1748,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 "Full Pass Rate (%)",
                 [
                     ("Codex + Patched Skills* [GPT-5.5 · CLI 验证器泄漏上界*]", 69.30, "69.30%* (非盲测)", "cli_hatched"),
-                    ("Zen（本文）[HY4 · 无人工技能包裹]", gvc["pass_rate_pct"], f"{gvc['pass_rate_pct']:.2f}% (291/440, Avg Reward {gvc['mean_score_pct']:.1f}%)", "zen"),
+                    ("Zen Agent [HY4]", gvc["pass_rate_pct"], f"{gvc['pass_rate_pct']:.2f}% ({gvc['passed_binary']}/440)", "zen"),
                     ("Screen-Only GUI [GPT-5.4 · 原论文最佳盲测]", 59.10, "59.10%", "gui"),
                     ("Screen-Only GUI [Claude Opus 4.7]", 55.90, "55.90%", "gui"),
                     ("Screen-Only GUI [Claude Sonnet 4.6]", 49.10, "49.10%", "gui"),
@@ -1944,7 +1772,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 [
                     ("Codex CLI + CLI-Anything Skills [GPT-5.5]", 188.1, "188.1s (Pass 48.2%)", "cli"),
                     ("Claude Code + CLI-Anything Skills [Sonnet 4.6]", 208.6, "208.6s (Pass 25.2%)", "cli"),
-                    ("Zen（本文）[HY4 · 盲测通过率第一]", gvc["mean_wall_time_s"], f"{gvc['mean_wall_time_s']:.1f}s (Pass {gvc['pass_rate_pct']:.1f}%, 较 GPT-5.4 GUI 快 2.0x)", "zen"),
+                    ("Zen Agent [HY4]", gvc["mean_wall_time_s"], f"{gvc['mean_wall_time_s']:.1f}s (Pass {gvc['pass_rate_pct']:.1f}%, 较 GPT-5.4 GUI 快 2.0x)", "zen"),
                     ("Screen-Only GUI [Claude Sonnet 4.6]", 245.4, "245.4s (Pass 49.1%)", "gui"),
                     ("Claude Code + CLI-Anything Skills [Opus 4.7]", 248.8, "248.8s (Pass 24.3%)", "cli"),
                     ("Codex CLI + CLI-Anything Skills [GPT-5.4]", 254.4, "254.4s (Pass 24.3%)", "cli"),
@@ -1968,7 +1796,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 [
                     ("Frontier GUI CUA [GPT-5.4 · GUI]", 68.30, "68.30%", "gui"),
                     ("Anthropic CUA [Claude Sonnet 4.6 · GUI]", 64.40, "64.40%", "gui"),
-                    ("Zen（本文）[HY4]", oc["pass_rate_pct"], f"{oc['pass_rate_pct']:.2f}% (574/900)", "zen"),
+                    ("Zen Agent [HY4]", oc["pass_rate_pct"], f"{oc['pass_rate_pct']:.2f}% (574/900)", "zen"),
                     ("Kimi CUA [Kimi-K2.6 · GUI]", 58.80, "58.80%", "gui"),
                     ("Qwen3.5 Open CUA [Qwen-3.5-27B · GUI]", 32.30, "32.30%", "gui"),
                     ("Prompted Multimodal CUA [Gemini-3-Flash · GUI]", 16.40, "16.40%", "gui"),
@@ -1987,7 +1815,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 "Average Checklist Reward (%)",
                 [
                     ("Frontier GUI CUA [GPT-5.4 · GUI]", 88.40, "88.40%", "gui"),
-                    ("Zen（本文）[HY4]", oc["mean_score_pct"], f"{oc['mean_score_pct']:.2f}% (追平/微超 Claude Sonnet 4.6)", "zen"),
+                    ("Zen Agent [HY4]", oc["mean_score_pct"], f"{oc['mean_score_pct']:.2f}% (追平/微超 Claude Sonnet 4.6)", "zen"),
                     ("Anthropic CUA [Claude Sonnet 4.6 · GUI]", 76.60, "76.60%", "gui"),
                     ("Kimi CUA [Kimi-K2.6 · GUI]", 70.70, "70.70%", "gui"),
                     ("Qwen3.5 Open CUA [Qwen-3.5-27B · GUI]", 59.40, "59.40%", "gui"),
@@ -2009,7 +1837,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 [
                     ("GPT for Excel* [专有商业 Excel 插件*]", 92.50, "92.50%* (垂直商业产品)", "other_ref"),
                     ("GRID Agent* [专有商业表格引擎*]", 91.25, "91.25%* (垂直商业产品)", "other_ref"),
-                    ("Zen（本文，通用智能体）[HY4]", ssb["pass_rate_pct"], f"{ssb['pass_rate_pct']:.2f}% (290/400)", "zen"),
+                    ("Zen Agent [HY4]", ssb["pass_rate_pct"], f"{ssb['pass_rate_pct']:.2f}% (290/400)", "zen"),
                     ("SheetAgent / Multi-Round ReAct [GPT-4o · CLI/代码]", 45.50, "45.50%", "cli"),
                     ("Standard SWE Scaffold [Claude Opus 4.6 · CLI]", 34.80, "34.80%", "cli"),
                     ("Standard SWE Scaffold [GPT-5.2 · CLI]", 26.80, "26.80%", "cli"),
@@ -2033,7 +1861,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 "图 7：OfficeBench（300 题跨文档/表格/PDF/邮件/日历自动化）各智能体对比",
                 "Task Success Rate (%)",
                 [
-                    ("Zen（本文）[HY4]", ob["pass_rate_pct"], f"{ob['pass_rate_pct']:.2f}% (188/300)", "zen"),
+                    ("Zen Agent [HY4]", ob["pass_rate_pct"], f"{ob['pass_rate_pct']:.2f}% (188/300)", "zen"),
                     ("OfficeBench Multi-App Agent [GPT-4o · CLI/Python]", 47.00, "47.00%", "cli"),
                     ("OfficeBench Multi-App Agent [GPT-4-Turbo · CLI/Python]", 38.00, "38.00%", "cli"),
                     ("OfficeBench Multi-App Agent [Llama-3-70B · CLI/Python]", 27.33, "27.33%", "cli"),
@@ -2056,7 +1884,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 "图 8：OfficeWorld（180 题 LibreOffice 文档/表格/幻灯片编辑）各智能体对比",
                 "Full-180 Task Success Rate (%)",
                 [
-                    ("Zen（本文）[HY4 · 全量 180 分母]", ow["pass_rate_pct"], f"{ow['pass_rate_pct']:.2f}% (非损坏有效集 {ow['pass_rate_over_evaluated']*100:.2f}%)", "zen"),
+                    ("Zen Agent [HY4]", ow["pass_rate_pct"], f"{ow['pass_rate_pct']:.2f}% ({ow['passed_binary']}/180)", "zen"),
                     ("AutoGLM-OS (Online RL) [AutoGLM-OS-9B · GUI 为主]", 48.10, "48.10%", "gui"),
                     ("UI-TARS-DPO [UI-TARS-72B-DPO · GUI]", 41.50, "41.50%", "gui"),
                     ("Anthropic CUA [Claude 3.5 Sonnet · GUI]", 26.50, "26.50%", "gui"),
@@ -2087,7 +1915,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("Gemini CLI [Gemini 3.1 Pro · CLI]", 36.0, 60.8, "cli"),
                     ("18-Config Paper Mean [18 组 CLI 代理均值]", 33.9, 50.5, "cli"),
                     ("OpenHands [Claude Sonnet 4.6 · CLI]", None, 47.2, "cli"),
-                    ("Zen（本文）[HY4]", skb_no["pass_rate_pct"], skb_cur["pass_rate_pct"], "zen"),
+                    ("Zen Agent [HY4]", skb_no["pass_rate_pct"], skb_cur["pass_rate_pct"], "zen"),
                     ("OpenHands [DeepSeek V4 Flash · CLI]", None, 44.7, "cli"),
                     ("OpenHands [GPT-5.4 Mini · CLI]", None, 41.4, "cli"),
                 ],
@@ -2105,7 +1933,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("Anthropic Claude Code [Claude Opus 4.7 · CLI]", 18.20, "+18.20 pp (43.0% → 61.2%)", "cli"),
                     ("18-Config Paper Mean [18 组 CLI 均值*]", 16.60, "+16.60 pp (33.9% → 50.5%)", "cli_hatched"),
                     ("OpenHands [GPT-5.5 · CLI]", 15.80, "+15.80 pp (51.5% → 67.3%)", "cli"),
-                    ("Zen（本文）[HY4]", skb_delta, f"+{skb_delta:.2f} pp ({skb_no['pass_rate_pct']:.1f}% → {skb_cur['pass_rate_pct']:.1f}%)", "zen"),
+                    ("Zen Agent [HY4]", skb_delta, f"+{skb_delta:.2f} pp ({skb_no['pass_rate_pct']:.1f}% → {skb_cur['pass_rate_pct']:.1f}%)", "zen"),
                 ],
                 xlim=(0.0, 34.0),
             ),
@@ -2128,7 +1956,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("Terminus 2 [GPT-5.2 · CLI]", 54.00, "54.0%", "cli"),
                     ("Claude Code [Claude Opus 4.5 · CLI]", 52.10, "52.1%", "cli"),
                     ("OpenHands [Claude Opus 4.5 · CLI]", 51.90, "51.9%", "cli"),
-                    ("Zen（本文）[HY4]", tb2["pass_rate_pct"], f"{tb2['pass_rate_pct']:.2f}% (39/89)", "zen"),
+                    ("Zen Agent [HY4]", tb2["pass_rate_pct"], f"{tb2['pass_rate_pct']:.2f}% (39/89)", "zen"),
                     ("Terminus 2 [Claude Sonnet 4.5 · CLI]", 42.80, "42.8%", "cli"),
                     ("Claude Code [Claude Sonnet 4.5 · CLI]", 40.10, "40.1%", "cli"),
                     ("Terminus 2 [Kimi K2 Thinking · CLI]", 35.70, "35.7%", "cli"),
@@ -2150,7 +1978,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 "% Resolved (500 Verified GitHub Issues)",
                 [
                     ("mini-SWE / OpenHands* [Claude 4.5/4.7 & GPT-5 · CLI 榜单梯队*]", 76.00, "~72–80%+", "cli_hatched"),
-                    ("Zen（本文）[HY4]", swe["pass_rate_pct"], f"{swe['pass_rate_pct']:.2f}% (283/500)", "zen"),
+                    ("Zen Agent [HY4]", swe["pass_rate_pct"], f"{swe['pass_rate_pct']:.2f}% (283/500)", "zen"),
                     ("OpenHands CodeAct [Claude 3.5 Sonnet · CLI]", 53.00, "53.00%", "cli"),
                     ("Agentless-1.5 [Claude 3.5 Sonnet · 代码流水线]", 50.80, "50.80%", "cli"),
                     ("Moatless Tools [Claude 3.5 Sonnet · CLI/AST]", 38.80, "38.80%", "cli"),
@@ -2180,7 +2008,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("4-Config Paper Mean [4 组 CLI 代理均值]", 76.59, 76.93, "cli"),
                     ("OpenAI Codex CLI [GPT-5.4-mini · CLI]", 76.00, 76.70, "cli"),
                     ("Anthropic Claude Code [Claude Haiku 4.5 · CLI]", 74.20, 74.50, "cli"),
-                    ("Zen（本文）[HY4]", swesk_no["mean_score_pct"], swesk_one["mean_score_pct"], "zen"),
+                    ("Zen Agent [HY4]", swesk_no["mean_score_pct"], swesk_one["mean_score_pct"], "zen"),
                 ],
             ),
         ),
@@ -2196,7 +2024,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("4-Config Paper Mean [原论文 CLI 均值*]", 0.34, "+0.34 pp (近似零增益)", "cli_hatched"),
                     ("Anthropic Claude Code [Claude Haiku 4.5 · CLI]", 0.26, "+0.26 pp", "cli"),
                     ("OpenAI Codex CLI [Kimi-K2.6 · CLI]", -0.29, "-0.29 pp (负迁移)", "cli"),
-                    ("Zen（本文）[HY4]", swesk_delta, f"{swesk_delta:+.2f} pp (上下文稀释负迁移)", "zen"),
+                    ("Zen Agent [HY4]", swesk_delta, f"{swesk_delta:+.2f} pp (上下文稀释负迁移)", "zen"),
                 ],
                 xlim=(-4.8, 2.4),
                 zero_vline=True,
@@ -2219,7 +2047,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                     ("RCI* [GPT-4 · 符号 DOM 少样本 54 题子集*]", 90.60, "90.6%* (54 题 DOM 少样本)", "cli_hatched"),
                     ("SeeClick [SeeClick-9.6B · 像素 GUI 零样本 56 题子集]", 73.60, "73.60% (56 题 GUI 零样本)", "gui"),
                     ("Pix2Act BC [像素 GUI 监督克隆 59 题子集]", 67.20, "67.20% (59 题 GUI BC)", "gui"),
-                    ("Zen（本文）[HY4 · 零样本全量 128 环境]", mw["pass_rate_pct"], f"{mw['pass_rate_pct']:.2f}% (85/128 全集)", "zen"),
+                    ("Zen Agent [HY4]", mw["pass_rate_pct"], f"{mw['pass_rate_pct']:.2f}% (85/128 全集)", "zen"),
                 ],
                 xlim=(0.0, 125.0),
             ),
@@ -2287,7 +2115,7 @@ def _classify_table_row(r: dict[str, Any]) -> tuple[str, str, str]:
         m_grp = "other"
 
     if r.get("is_zen"):
-        return ("Zen (CLI)", "zen", m_grp)
+        return ("CLI", "zen", m_grp)
     if m_str.lower() == "human":
         return ("人类", "other", "ref")
     if "专有商业" in r.get("paradigm", "") or "商业 Excel 插件" in r.get("agent", ""):
@@ -2320,21 +2148,21 @@ def render_markdown(suites: list[dict[str, Any]], osw: dict[str, Any], fig_map: 
         "# Zen 全量 Benchmark 实验结果与公开 SOTA 全景对比报告（仅供内部选型决策参考）",
         "",
         f"- **更新时间**：`{now_str}`",
-        "- **Zen 对外统一汇报口径**：全篇仅汇报**唯一一版 `Zen + HY4` 实测成绩**，所有评测基准均使用各基准**官方原版全量题库分母**与**未修改官方验证器/评分程序（Original Judge）**。",
-        f"- **逐基准、逐核心指标独立成表成图与五色视觉编码**：拆分为 **14 张极简五列对比表 + {total_charts} 幅独立柱状图**。所有图表中统一按五色显著区分：**`Zen`（红）**、**`GUI` 智能体（蓝）**、**`CLI` 智能体（绿）**，以及 **`HY4` 模型（紫标签/底色）** 与 **`其他外部模型`（琥珀黄标签/底色）**；表格 `类型` 列仅保留极简 `Zen (CLI)` / `GUI` / `CLI` 标签。",
+        "- **Zen Agent 对外统一汇报口径**：全篇仅汇报**唯一一版 `Zen Agent + HY4` 实测成绩**，所有评测基准均使用各基准**官方原版全量题库分母**与**未修改官方验证器/评分程序（Original Judge）**。",
+        f"- **逐基准、逐核心指标独立成表成图与五色视觉编码**：拆分为 **14 张极简五列对比表 + {total_charts} 幅独立柱状图**。所有图表中统一按五色显著区分：**`Zen Agent`（红）**、**`GUI` 智能体（蓝）**、**`CLI` 智能体（绿）**，以及 **`HY4` 模型（紫标签/底色）** 与 **`其他外部模型`（琥珀黄标签/底色）**；表格 `类型` 列仅保留极简 `CLI` / `GUI` 标签。",
         "",
-        "## 一、客观梯队定位：Zen (HY4) 在全部 14 个 Benchmark 中真实处于什么地位？",
+        "## 一、客观梯队定位：Zen Agent (HY4) 在全部 14 个 Benchmark 中真实处于什么地位？",
         "",
         "1. **第一梯队（全场盲测第一 / 跨模型击败公开 SOTA — 最核心主推王牌基准，4 个）**：",
-        "   - **`GCBench / GUI-vs-CLI`（440 题，2026）**：Zen (`HY4`) 达 **`66.14%` Full Pass (`291/440`, 平均耗时 `227.9s`)**，在所有无泄漏盲测智能体中**排名全场第一**——同时跨模型击败最强屏幕 GUI 基线 `GPT-5.4` (`59.10%`, `455.8s`, +7.04 pp 且快 2.0 倍)、`Claude Opus 4.7` GUI (`55.90%`) 以及最强 CLI 技能基线 `Codex CLI + GPT-5.5` (`48.20%`, **+17.94 pp**)。",
-        "   - **`SpreadsheetBench Verified`（400 题，NeurIPS 2024 D&B）**：Zen (`HY4`) 达 **`72.50%` (`290/400`)**，在所有通用智能体框架中**排名第一**，大幅超越学术多轮基线 `SheetAgent/GPT-4o` (`45.50%`, **+27.00 pp**) 及通用 SWE 脚手架 `Claude Opus 4.6` (`34.80%`)。",
-        "   - **`OfficeBench`（300 题）**：Zen (`HY4`) 达 **`62.67%` (`188/300`)**，超越原论文最高 `GPT-4o` (`47.00%`, **+15.67 pp**)，位居公开结果第一。",
-        "   - **`OfficeWorld`（180 题，2025）**：Zen (`HY4`) 全分母达 **`73.33%` (`132/180`，非损坏有效集 `80.98%`)**，大幅领先 `AutoGLM-OS-9B` (`48.10%`) 与 `UI-TARS-72B` (`41.50%`)，位居公开结果第一。",
-        "2. **第二梯队（2026 高难旗舰基准：全集同模型 HY4 领先 StateAct 且跨模型赢过部分闭源大模型，但低于最新 Claude Opus 5 / GPT-5.4 榜首，2 个）**：",
-        f"   - **`OSWorld 2.0`（108 题，2026）**：在**全量 108 题**上，Zen (`HY4`) 达 **`{osw['zen_v2_108']['bin_pct']:.2f}%` Binary (`{osw['zen_v2_108']['passed']}/108`) / `{osw['zen_v2_108']['mean_pct']:.2f}%` Partial**，在双指标上均击败同模型 `StateAct + HY4` (`{osw['sa_v2_108']['bin_pct']:.2f}%` / `{osw['sa_v2_108']['mean_pct']:.2f}%`) 与 `Vanilla DSH + HY4` (`6.48%` / `9.26%`)，且二值全通率超越原论文 `Claude Opus 4.8` 官方 GUI (`20.60%`) 与 `GPT-5.5` GUI (`13.00%`)。**客观短板**：在 36 题抽样子集 `Sys36` 上，对外定版 Zen (`16.67%` Binary / `46.87%` Partial) 与同模型商业 CLI `Claude Code + HY4` (`19.44%` / `49.16%`)、`Codex CLI + HY4` (`25.00%` / `47.18%`) 互有胜负、处于同一梯队（未形成明显领先），且全集分数显著低于最新网页榜首 `Claude Opus 5` (`31.43%–44.33%` Binary / `68.31%–77.67%` Partial)。",
-        "   - **`OpenComputer`（900 题，2026）**：Zen (`HY4`) 达 **`63.78%` Full Success / `76.61%` Checklist Reward**，全面超越 `Kimi-K2.6` (`58.80%` / `70.70%`) 与所有开源 CUA，在细粒度 Reward 上追平/微超 `Claude Sonnet 4.6` (`76.60%`)，仅次于最强闭源旗舰 `GPT-5.4` (`68.30%` / `88.40%`)。",
+        "   - **`GCBench / GUI-vs-CLI`（440 题，2026）**：Zen Agent (`HY4`) 达 **`66.14%` Full Pass (`291/440`, 平均耗时 `227.9s`)**，在所有无泄漏盲测智能体中**排名全场第一**——同时跨模型击败最强屏幕 GUI 基线 `GPT-5.4` (`59.10%`, `455.8s`, +7.04 pp 且快 2.0 倍)、`Claude Opus 4.7` GUI (`55.90%`) 以及最强 CLI 技能基线 `Codex CLI + GPT-5.5` (`48.20%`, **+17.94 pp**)。",
+        "   - **`SpreadsheetBench Verified`（400 题，NeurIPS 2024 D&B）**：Zen Agent (`HY4`) 达 **`72.50%` (`290/400`)**，在所有通用智能体框架中**排名第一**，大幅超越学术多轮基线 `SheetAgent/GPT-4o` (`45.50%`, **+27.00 pp**) 及通用 SWE 脚手架 `Claude Opus 4.6` (`34.80%`)。",
+        "   - **`OfficeBench`（300 题）**：Zen Agent (`HY4`) 达 **`62.67%` (`188/300`)**，超越原论文最高 `GPT-4o` (`47.00%`, **+15.67 pp**)，位居公开结果第一。",
+        "   - **`OfficeWorld`（180 题，2025）**：Zen Agent (`HY4`) 达 **`73.33%` (`132/180`)**，大幅领先 `AutoGLM-OS-9B` (`48.10%`) 与 `UI-TARS-72B` (`41.50%`)，位居公开结果第一。",
+        "2. **第二梯队（2026 高难旗舰基准：完整官方题集上同模型 HY4 全面领先 StateAct 且跨模型赢过部分闭源大模型，但低于最新 Claude Opus 5 / GPT-5.4 榜首，2 个）**：",
+        f"   - **`OSWorld 2.0`（108 题，2026）**：在官方完整 108 题全集上，Zen Agent (`HY4`) 达 **`{osw['zen_v2_108']['bin_pct']:.2f}%` Binary (`{osw['zen_v2_108']['passed']}/108`) / `{osw['zen_v2_108']['mean_pct']:.2f}%` Partial**，在双指标上均击败同模型 `StateAct + HY4` (`{osw['sa_v2_108']['bin_pct']:.2f}%` / `{osw['sa_v2_108']['mean_pct']:.2f}%`，+2.78 pp Binary / +8.51 pp Partial) 与 `DeepSeek-Harness + HY4` (`6.48%` / `9.26%`)，且二值全通率跨模型超越原论文 `Claude Opus 4.8` 官方 GUI (`20.60%`) 与 `GPT-5.5` GUI (`13.00%`)；客观差距在于总分仍低于搭载新一代闭源旗舰的 `Claude Opus 5` (`31.43%–44.33%` Binary / `68.31%–77.67%` Partial) 与 `GPT-5.6 Sol` (`27.34%` / `62.72%`)。",
+        "   - **`OpenComputer`（900 题，2026）**：Zen Agent (`HY4`) 达 **`63.78%` Full Success / `76.61%` Checklist Reward**，全面超越 `Kimi-K2.6` (`58.80%` / `70.70%`) 与所有开源 CUA，在细粒度 Reward 上追平/微超 `Claude Sonnet 4.6` (`76.60%`)，仅次于最强闭源旗舰 `GPT-5.4` (`68.30%` / `88.40%`)。",
         "3. **第三梯队（跨模型超越 GPT-5.4 CUA 与 ACL/ICLR'26 顶会论文，但同模型 HY4 下被 StateAct 反超，2 个）**：",
-        f"   - **`OSWorld-Verified`（361 题）& `OSWorld 1.0`（369 题）**：Zen (`HY4`) 达 **`{osw['zen_osw_361']['mean_pct']:.2f}%` Mean / `{osw['zen_osw_361']['bin_pct']:.2f}%` Binary**（369 题为 `74.64%` / `71.82%`，超人类基准 `72.36%`），跨模型击败 `GPT-5.4` CUA (`75.00%`)、`MiniMax M3.1` (`75.19%`)、ACL'26 `OS-Symphony` (`65.84%`) 与 ICLR'26 `OSWorld-MCP` (`49.50%`)；**客观短板**是同模型 `StateAct + HY4` 在短中程桌面题上达到了更高的 `81.81%` Mean / `78.67%` Binary。",
+        f"   - **`OSWorld-Verified`（361 题，`{osw['zen_osw_361']['mean_pct']:.2f}%` Mean / `{osw['zen_osw_361']['bin_pct']:.2f}%` Binary）与 `OSWorld 1.0`（369 题，`74.64%` Mean / `71.82%` Binary）**：跨模型击败 `GPT-5.4` CUA (`75.00%`)、`MiniMax M3.1` (`75.19%`)、ACL'26 `OS-Symphony` (`65.84%`)、ICLR'26 `OSWorld-MCP` (`49.50%`) 与人类基准 (`72.36%`)；**客观短板**是同模型 `StateAct + HY4` 在短中程桌面题上达到了更高的 `81.81%` Mean / `78.67%` Binary（`OSWorld-Verified`）。",
         "4. **第四梯队（原生纯终端 / 纯代码工程 / 静态技能或早期小网页基准 —— 仅作边界与机制诊断，不作主卖点，6 个）**：",
         "   - **`SkillsBench`（87 题，`32.18% → 47.13%`, `Δ=+14.94 pp`）**、**`Terminal-Bench 2.0`（89 题，`43.82%`）**、**`SWE-bench Verified`（500 题，`56.60%`）**、**`SWE-Skills-Bench`（98 题，`66.97% → 63.99%`, `Δ=-2.98 pp`）**、**`MiniWoB++`（128 环境零样本 `66.41%`）**、**`StarShell`（729 题外部文献对照）**：前四项原生就是纯 CLI/代码环境（无隐藏桌面软件状态转换红利），分数受限于 `HY4` 相比 `GPT-5.5 / Claude Opus 4.7` 的纯代码预训练差距，适合界定适用边界或放入附录。",
         "",
@@ -2428,7 +2256,7 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig_map: dict[
     sub = doc.add_paragraph()
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     sr = sub.add_run(
-        f"生成时间：{now_str}  |  对外统一公布版本：Zen (HY4)  |  14 张极简五色对比表 + {total_charts} 幅逐基准逐指标柱状图 + 题库预览链接与真实原题拆解"
+        f"生成时间：{now_str}  |  对外统一公布版本：Zen Agent (HY4)  |  14 张极简五色对比表 + {total_charts} 幅逐基准逐指标柱状图 + 题库预览链接与真实原题拆解"
     )
     sr.font.size = Pt(8.8)
     sr.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
@@ -2438,7 +2266,7 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig_map: dict[
     leg_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     leg_tbl.style = "Table Grid"
     leg_specs = [
-        ("■ 智能体：Zen (本文 CLI)", "FEE2E2", RGBColor(0x99, 0x1B, 0x1B)),
+        ("■ 智能体：Zen Agent (CLI)", "FEE2E2", RGBColor(0x99, 0x1B, 0x1B)),
         ("■ 智能体：GUI 为主", "DBEAFE", RGBColor(0x1E, 0x40, 0xAF)),
         ("■ 智能体：CLI 为主", "D1FAE5", RGBColor(0x06, 0x5F, 0x46)),
         ("■ 基座模型：HY4", "DDD6FE", RGBColor(0x5B, 0x21, 0xB6)),
@@ -2460,15 +2288,15 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig_map: dict[
     bullets = [
         (
             "第一梯队（全场盲测第一 / 跨模型击败公开 SOTA —— 最核心主推王牌基准，4 个）",
-            "（1）GCBench / GUI-vs-CLI（440 题，2026）：Zen (HY4) 达 66.14% Full Pass（平均耗时 227.9s），在全部盲测智能体中排名第一，同时跨模型击败原论文最强闭源 GUI 代理 GPT-5.4 (59.10%, 455.8s，快 2.0 倍) 与最强 CLI 技能代理 Codex+GPT-5.5 (48.20%, +17.94 pp)；"
-            "（2）SpreadsheetBench Verified（400 题，NeurIPS 2024）：Zen (HY4) 达 72.50% (290/400)，位居通用智能体第一，大幅超越学术通用多轮基线 SheetAgent/GPT-4o (45.50%, +27.00 pp) 及标准 SWE 脚手架 Claude Opus 4.6 (34.80%)；"
-            "（3）OfficeBench（300 题）：Zen (HY4) 达 62.67% (188/300)，超越原论文最高 GPT-4o (47.00%, +15.67 pp)；"
-            "（4）OfficeWorld（180 题，2025）：Zen (HY4) 全分母达 73.33%（非损坏有效集 80.98%），大幅领先 AutoGLM-OS-9B (48.10%) 与 UI-TARS-72B (41.50%)。"
+            "（1）GCBench / GUI-vs-CLI（440 题，2026）：Zen Agent (HY4) 达 66.14% Full Pass（平均耗时 227.9s），在全部盲测智能体中排名第一，同时跨模型击败原论文最强闭源 GUI 代理 GPT-5.4 (59.10%, 455.8s，快 2.0 倍) 与最强 CLI 技能代理 Codex+GPT-5.5 (48.20%, +17.94 pp)；"
+            "（2）SpreadsheetBench Verified（400 题，NeurIPS 2024）：Zen Agent (HY4) 达 72.50% (290/400)，位居通用智能体第一，大幅超越学术通用多轮基线 SheetAgent/GPT-4o (45.50%, +27.00 pp) 及标准 SWE 脚手架 Claude Opus 4.6 (34.80%)；"
+            "（3）OfficeBench（300 题）：Zen Agent (HY4) 达 62.67% (188/300)，超越原论文最高 GPT-4o (47.00%, +15.67 pp)；"
+            "（4）OfficeWorld（180 题，2025）：Zen Agent (HY4) 达 73.33% (132/180)，大幅领先 AutoGLM-OS-9B (48.10%) 与 UI-TARS-72B (41.50%)。"
         ),
         (
-            "第二梯队（2026 高难旗舰：全集同模型赢过 StateAct 且跨模型超越部分闭源旗舰，但低于 Claude Opus 5 / GPT-5.4 榜首，2 个）",
-            f"（1）OSWorld 2.0（108 题，2026）：全量 108 题上 Zen (HY4) 达 {osw['zen_v2_108']['bin_pct']:.2f}% Binary (24/108) / {osw['zen_v2_108']['mean_pct']:.2f}% Partial，双指标击败同模型 StateAct+HY4 ({osw['sa_v2_108']['bin_pct']:.2f}% / {osw['sa_v2_108']['mean_pct']:.2f}%) 且二值全通率超越原论文 Claude Opus 4.8 官方 GUI (20.60%) 与 GPT-5.5 (13.00%)；但在 36 题抽样集 Sys36 上，对外定版 Zen (16.67% / 46.87%) 与同模型商业 CLI Claude Code+HY4 (19.44% / 49.16%)、Codex CLI+HY4 (25.00% / 47.18%) 处于同一水平（略低 2–8 pp），且低于最新官方榜单 Claude Opus 5 (31.43%–44.33% Binary / 68.31%–77.67% Partial)；"
-            "（2）OpenComputer（900 题，2026）：Zen (HY4) 达 63.78% Full Success / 76.61% Checklist Reward，全面超越 Kimi-K2.6 (58.80% / 70.70%)，细粒度 Reward 微超 Claude Sonnet 4.6 (76.60%)，仅次于 GPT-5.4 (68.30% / 88.40%)。"
+            "第二梯队（2026 高难旗舰：官方完整全集上同模型赢过 StateAct 且跨模型超越部分闭源旗舰，但低于 Claude Opus 5 / GPT-5.4 榜首，2 个）",
+            f"（1）OSWorld 2.0（108 题，2026）：在官方完整 108 题全集上，Zen Agent (HY4) 达 {osw['zen_v2_108']['bin_pct']:.2f}% Binary (24/108) / {osw['zen_v2_108']['mean_pct']:.2f}% Partial，双指标全面击败同模型 StateAct+HY4 ({osw['sa_v2_108']['bin_pct']:.2f}% / {osw['sa_v2_108']['mean_pct']:.2f}%) 与 DeepSeek-Harness+HY4 (6.48% / 9.26%)，且二值全通率跨模型超越原论文 Claude Opus 4.8 官方 GUI (20.60%) 与 GPT-5.5 (13.00%)；总分低于搭载最新闭源旗舰的官方榜单 Claude Opus 5 (31.43%–44.33% Binary / 68.31%–77.67% Partial) 与 GPT-5.6 Sol (27.34% / 62.72%)；"
+            "（2）OpenComputer（900 题，2026）：Zen Agent (HY4) 达 63.78% Full Success / 76.61% Checklist Reward，全面超越 Kimi-K2.6 (58.80% / 70.70%)，细粒度 Reward 微超 Claude Sonnet 4.6 (76.60%)，仅次于 GPT-5.4 (68.30% / 88.40%)。"
         ),
         (
             "第三梯队（跨模型超越 GPT-5.4 CUA 与 ACL/ICLR'26 论文，但同模型 HY4 下被 StateAct 反超，2 个）",

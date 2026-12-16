@@ -313,6 +313,10 @@ def load_all_paper_metrics(strict_complete: bool = True) -> dict[str, Any]:
         sum_361 = sum(float(rmap[t].get("final_score", 0.0) or 0.0) for t in p361)
         pass_369 = sum(1 for t in p369 if bool(rmap[t].get("passed")))
         sum_369 = sum(float(rmap[t].get("final_score", 0.0) or 0.0) for t in p369)
+        ev361 = [rmap[t] for t in p361 if rmap[t].get("status") == "evaluated"]
+        blk361 = [rmap[t] for t in p361 if str(rmap[t].get("status") or "").startswith("blocked")]
+        err361 = [rmap[t] for t in p361 if rmap[t].get("status") != "evaluated" and not str(rmap[t].get("status") or "").startswith("blocked")]
+        to361 = sum(1 for r in ev361 if _is_timed_out(r))
         ev = [rmap[t] for t in p369 if rmap[t].get("status") == "evaluated"]
         blk = [rmap[t] for t in p369 if str(rmap[t].get("status") or "").startswith("blocked")]
         err = [rmap[t] for t in p369 if rmap[t].get("status") != "evaluated" and not str(rmap[t].get("status") or "").startswith("blocked")]
@@ -332,6 +336,10 @@ def load_all_paper_metrics(strict_complete: bool = True) -> dict[str, Any]:
         return {
             "n_361": len(p361),
             "n_369": len(p369),
+            "evaluated_361": len(ev361),
+            "blocked_361": len(blk361),
+            "errors_361": len(err361),
+            "timeouts_361": to361,
             "evaluated": len(ev),
             "blocked": len(blk),
             "errors": len(err),
@@ -366,7 +374,11 @@ def load_all_paper_metrics(strict_complete: bool = True) -> dict[str, Any]:
         [float(osw_sa[t].get("final_score", 0.0) or 0.0) for t in sh_361_zsa],
     )
 
-    # 3. External 5 Benchmarks + DSH Middleware Tool-Log Summary
+    def _load_ext_summary(suite_dir: str) -> dict[str, Any]:
+        sp = REPO_ROOT / "benchmarks/runs/full-dsh-hy4-20261203" / suite_dir / "summary.json"
+        return json.loads(sp.read_text(encoding="utf-8"))
+
+    # 3. External Benchmarks + DSH Tool-Bridge Summary
     external_archives = {
         "osworld_v2_dsh_middleware": _summarize_middleware_archive("benchmarks/runs/full-dsh-hy4-20261203/osworld_v2/episodes/*/record.json", 108),
         "osworld_dsh_middleware": _summarize_middleware_archive("benchmarks/runs/full-dsh-hy4-20261203/osworld/episodes/*/record.json", 369),
@@ -375,6 +387,13 @@ def load_all_paper_metrics(strict_complete: bool = True) -> dict[str, Any]:
         "officeworld": _summarize_middleware_archive("benchmarks/runs/full-dsh-hy4-20261203/officeworld/episodes/*/record.json", 180),
         "spreadsheetbench": _summarize_middleware_archive("benchmarks/runs/full-dsh-hy4-20261203/spreadsheetbench/episodes/*/record.json", 400),
         "opencomputer": _summarize_middleware_archive("benchmarks/runs/full-dsh-hy4-20261203/opencomputer/episodes/*/record.json", 900),
+        "skillsbench_no_skills": _load_ext_summary("skillsbench_no_skills"),
+        "skillsbench_curated_skills": _load_ext_summary("skillsbench_curated_skills"),
+        "swe_skills_bench_none": _load_ext_summary("swe_skills_bench_none"),
+        "swe_skills_bench_one": _load_ext_summary("swe_skills_bench_one"),
+        "swebench": _load_ext_summary("swebench"),
+        "terminal_bench_2": _load_ext_summary("terminal_bench_2"),
+        "miniwob": _load_ext_summary("miniwob"),
     }
 
     return {

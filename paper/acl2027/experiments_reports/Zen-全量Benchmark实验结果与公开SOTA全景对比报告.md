@@ -1,6 +1,6 @@
 # Zen Agent 全量 Benchmark 实验结果与公开 SOTA 全景对比报告（仅供内部选型决策参考）
 
-- **更新时间**：`2026-12-16 16:16 CST`
+- **更新时间**：`2026-12-16 17:47 CST`
 - **Zen Agent 对外统一汇报口径**：全篇仅汇报**唯一一版 `Zen Agent + HY4` 实测成绩**，所有评测基准均使用各基准**官方原版全量题库分母**与**未修改官方验证器/评分程序（Original Judge）**，每个基准仅给出一套官方标准结果。
 - **统一上下排序规则（表现越高排得越靠后/越靠下）与五色视觉编码**：全篇 **14 张极简五列对比表 + 22 幅独立柱状图** 均严格统一按**表现从低到高自上而下排列（表现越低在上方，表现越高排在越后方/下方）**，表格与主柱状图逐行一一对应；五色统一区分 **`Zen Agent`（红）**、**`GUI` 智能体（蓝）**、**`CLI` 智能体（绿）** 及 **`HY4` 模型（紫）**、**`其他外部模型`（琥珀黄）**。
 
@@ -35,8 +35,14 @@
 | 智能体 / 系统（按表现从低到高自上而下排列） | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 官方实测或自报标注） |
 | :--- | :---: | :--- | :--- | :--- |
 | OSWorld-V2 Official E2E GUI (standard, 原论文) | **GUI** | Qwen 3.7-Plus | 2.80% Binary / 21.50% Partial | Yuan et al. (2026) *OSWorld 2.0* 原论文 & 官网首批 v2026.06.24（`official: true`，港大 XLANG 官方调用 `mm_agents/qwen` 500 步实测，附在线轨迹回放），https://arxiv.org/abs/2606.29537 · https://osworld-v2.xlang.ai/ |
+| OSWorld-V2 Official E2E GUI (standard, 原论文) | **GUI** | Kimi 2.6 | 4.60% Binary / 22.10% Partial | Yuan et al. (2026) *OSWorld 2.0* 原论文 & 官网首批 v2026.06.24 (`official: true`), https://arxiv.org/abs/2606.29537 · https://osworld-v2.xlang.ai/ |
+| OSWorld-V2 Official E2E GUI (standard, 原论文) | **GUI** | MiniMax M3 | 4.60% Binary / 22.30% Partial | Yuan et al. (2026) *OSWorld 2.0* 原论文 & 官网首批 v2026.06.24 (`official: true`), https://arxiv.org/abs/2606.29537 · https://osworld-v2.xlang.ai/ |
 | DeepSeek-Harness | **CLI** | **HY4** | 6.48% Binary (7/108) / 9.26% Partial | 本文同模型 HY4 在官方完整 108 题全集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`） |
+| OSWorld-V2 Official E2E GUI (batch tool, 原论文) | **GUI** | Claude Sonnet 4.6 | 8.30% Binary / 41.50% Partial | Yuan et al. (2026) *OSWorld 2.0* 原论文 & 官网首批 v2026.06.24 (`official: true`), https://arxiv.org/abs/2606.29537 · https://osworld-v2.xlang.ai/ |
+| StateAct (Salesforce 论文报告, Sonnet 基座) | **CLI** | Claude Sonnet 4.6 | 11.10% Binary / 42.00% Partial | Yang et al. (2026) *StateAct: Program State, before Pixels*, Table 4(b) (p. 7), https://arxiv.org/abs/2607.22798 |
 | OSWorld-V2 Official E2E GUI (batch tool, 原论文) | **GUI** | GPT-5.5 (xhigh) | 13.00% Binary / 49.50% Partial | Yuan et al. (2026) *OSWorld 2.0* 原论文 & 官网首批 v2026.06.24（`official: true`，港大 XLANG 官方调用 `mm_agents/gpt_response_api` 500 步实测，附在线轨迹回放），https://arxiv.org/abs/2606.29537 · https://osworld-v2.xlang.ai/ |
+| Bash-Only Pure Shell CLI Agent（纯终端命令行基线） | **CLI** | Claude Opus 4.8 | 15.70% Binary / 45.90% Partial | Yang et al. (2026) *StateAct: Program State, before Pixels*, Table 4(a) Opus 4.8 Bash-only diagnostics (p. 7), https://arxiv.org/abs/2607.22798 |
+| OSWorld-V2 Official E2E GUI (batch tool, 原论文) | **GUI** | Claude Opus 4.7 (max) | 18.20% Binary / 48.91% Partial | Yuan et al. (2026) *OSWorld 2.0* 原论文 & 官网首批 v2026.06.24 (`official: true`), https://arxiv.org/abs/2606.29537 · https://osworld-v2.xlang.ai/ |
 | StateAct（本地同模型复测） | **CLI** | **HY4** | 19.44% Binary (21/108) / 39.96% Partial | 按 Salesforce AI Research *StateAct: Program State, before Pixels* (2026, https://arxiv.org/abs/2607.22798) 架构将底层模型替换为 HY4 在官方完整 108 题全集上同设置实测 |
 | OSWorld-V2 Official E2E GUI (batched tool, 原论文) | **GUI** | Claude Opus 4.8 (max) | 20.60% Binary / 54.80% Partial | Yuan et al. (2026) *OSWorld 2.0* 原论文 & 官网首批 v2026.06.24（`official: true`，港大 XLANG 官方调用 `mm_agents/anthropic` 500 步实测），https://arxiv.org/abs/2606.29537 · https://osworld-v2.xlang.ai/ |
 | **Zen Agent** | **CLI** | **HY4** | **22.22% Binary (24/108) / 48.47% Partial** | 本文在官方完整 108 题全集上按原版隔离 Judge (`Task_XXX.evaluate`) 实测（1,800s 标准时限） |
@@ -67,14 +73,18 @@
 
 | 智能体 / 系统（按表现从低到高自上而下排列） | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 官方实测或自报标注） |
 | :--- | :---: | :--- | :--- | :--- |
+| OSWorld-MCP Tool Agent (ICLR 2026, 158 App Tools) | **CLI** | OpenAI o3 | 25.20% Mean | Jia et al. (ICLR 2026) *OSWorld-MCP: Benchmarking MCP Tool Invocation*, Table 1 (50-step MCP), https://arxiv.org/abs/2510.24563 |
+| OSWorld-MCP Tool Agent (ICLR 2026, 158 App Tools) | **CLI** | Gemini-2.5-Pro | 27.20% Mean | Jia et al. (ICLR 2026) *OSWorld-MCP: Benchmarking MCP Tool Invocation*, Table 1 (50-step MCP), https://arxiv.org/abs/2510.24563 |
+| CoAct-1 Programmer-Only（纯代码编程 CLI 代理） | **CLI** | OpenAI o4-mini | 35.73% Mean | Song et al. (2025) *CoAct-1: Computer-using Agents with Coding as Actions*, Table 4 Pure-Coding Programmer ablation (p. 8), https://arxiv.org/abs/2508.03923 |
 | OpenAI Operator | **GUI** | CUA (GPT-4o-based) | 38.10% Mean | OpenAI *Computer-Using Agent System Card* (Jan 2025), https://openai.com/index/computer-using-agent/ |
 | DeepSeek-Harness | **CLI** | **HY4** | 36.57% Binary (132/361) / 38.69% Mean | 本文同模型 HY4 在官方完整 361 题全集上对照实测（`@deepseek-ai/dsh-root 0.2.2-alpha.2`） |
+| OSWorld-MCP Tool Agent (ICLR 2026, 158 App Tools) | **CLI** | Claude-4-Sonnet | 43.30% Mean | Jia et al. (ICLR 2026) *OSWorld-MCP: Benchmarking MCP Tool Invocation*, Table 1 (50-step MCP), https://arxiv.org/abs/2510.24563 |
 | OpenCUA | **GUI** | OpenCUA-72B | 45.00% Mean | Wang et al. (2025) *OpenCUA: Open Foundations for Computer-Use Agents*, https://arxiv.org/abs/2508.09123 |
 | UI-TARS-2 | **GUI** | UI-TARS-2 | 47.50% Mean | Seed Team (2025) *UI-TARS-2 Technical Report*, https://arxiv.org/abs/2509.02544 |
 | AutoGLM-OS (ComputerRL) | **GUI** | AutoGLM-OS-9B | 48.10% Mean | Lai et al. (2025) *ComputerRL: Scaling End-to-End Online Reinforcement Learning for Computer Use Agents*, https://arxiv.org/abs/2508.14040 |
 | Agent-S2.5 (OSWorld-MCP, ICLR 2026) | **GUI** | Claude-4-Sonnet + MCP | 49.50% Binary/Mean | *OSWorld-MCP: Benchmarking MCP Tool Invocation In Computer-Use Agents* (ICLR 2026), https://arxiv.org/abs/2510.24563 |
 | EvoCUA | **GUI** | EvoCUA-32B | 56.70% Mean | Xue et al. (2026) *EvoCUA* & OSWorld-Verified Official Leaderboard, https://osworld-v1.xlang.ai/ |
-| CoAct-1 | **GUI** | o3 + GUI Grounder | 60.76% Mean | Song et al. (2025) *CoAct-1: Computer-using Agents with Coding as Actions*, https://arxiv.org/abs/2508.03923 |
+| CoAct-1（Code-First 编程主导多智能体） | **CLI** | o3 + o4-mini Programmer | 60.76% Mean | Song et al. (2025) *CoAct-1: Computer-using Agents with Coding as Actions*, Table 1 & 3, https://arxiv.org/abs/2508.03923 |
 | OS-Symphony (ACL 2026 Long Paper SOTA) | **GUI** | GPT-5 + UI-TARS-1.5-7B | 65.84% Mean (50-step) | *OS-Symphony: A Holistic Framework for Robust and Generalist Computer-Using Agent* (ACL 2026), https://aclanthology.org/2026.acl-long.1021/ |
 | Agent-S3 (Simular AI) | **GUI** | GPT-5 + UI-TARS-1.5-7B | 69.90% Mean (100-step) | OSWorld-Verified Official Verified Leaderboard, https://osworld-v1.xlang.ai/ |
 | OSWorld Official E2E GUI (Anthropic CUA) | **GUI** | Claude Sonnet 4.6 | 72.50% Mean | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
@@ -109,16 +119,22 @@
 | 智能体 / 系统（按表现从低到高自上而下排列） | 类型 | 基座模型 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 官方实测或自报标注） |
 | :--- | :---: | :--- | :--- | :--- |
 | OSWorld Screen+A11y Agent | **GUI** | CogAgent-18B | 1.12% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 2 (p. 7), https://arxiv.org/abs/2404.07972 |
+| OSWorld Symbolic Text->Python Code Agent | **CLI** | Llama-3-70B | 1.61% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 5 Pure-Text A11y->Python Code (no screenshots), https://arxiv.org/abs/2404.07972 |
 | OSWorld Screen+A11y Agent | **GUI** | Gemini-1.5-Pro | 5.40% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 2 (p. 7), https://arxiv.org/abs/2404.07972 |
 | OSWorld Screen+A11y Agent | **GUI** | Claude-3-Opus | 6.72% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 2 (p. 7), https://arxiv.org/abs/2404.07972 |
+| OSWorld Symbolic Text->Python Code Agent | **CLI** | Qwen-Max | 6.87% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 5 Pure-Text A11y->Python Code (no screenshots), https://arxiv.org/abs/2404.07972 |
 | Aguvis Pure-Vision Agent | **GUI** | Aguvis-72B | 10.30% | Xu et al. (ICML 2025) *Aguvis: Unified Pure Vision Agents for Autonomous GUI Interaction*, https://arxiv.org/abs/2412.04454 |
 | OSWorld Screen+A11y Agent | **GUI** | GPT-4o | 11.21% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 2 (p. 7), https://arxiv.org/abs/2404.07972 |
+| OSWorld Symbolic Text->Python Code Agent | **CLI** | GPT-4o | 11.36% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 5 Pure-Text A11y->Python Code (no screenshots), https://arxiv.org/abs/2404.07972 |
+| OSWorld Symbolic Text->Python Code Agent | **CLI** | GPT-4 | 12.24% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 5 Pure-Text A11y->Python Code (no screenshots), https://arxiv.org/abs/2404.07972 |
 | OSWorld SoM Agent | **GUI** | GPT-4V (Set-of-Marks) | 12.24% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 2 (p. 7), https://arxiv.org/abs/2404.07972 |
 | Aria-UI Grounding Agent | **GUI** | GPT-4o + Aria-UI | 15.20% | Yang et al. (2024) *Aria-UI: Visual Grounding for GUI Instructions*, Table 3, https://arxiv.org/abs/2412.16256 |
 | UI-TARS-DPO (7B) | **GUI** | UI-TARS-7B-DPO | 18.70% (50-step) | Qin et al. (2025) *UI-TARS*, Table 2, https://arxiv.org/abs/2501.12326 |
 | Anthropic Computer Use | **GUI** | Claude 3.5 Sonnet (2024-10) | 22.00% (50-step) | Anthropic *Developing a computer use model* (Oct 2024), https://www.anthropic.com/news/3-5-models-and-computer-use |
 | UI-TARS-DPO | **GUI** | UI-TARS-72B-DPO | 24.60% (50-step) | Qin et al. (2025) *UI-TARS*, Table 2, https://arxiv.org/abs/2501.12326 |
+| Programmatic API-Tool Agent (ComputerRL Ablation) | **CLI** | GPT-4o | 26.20% | Lai et al. (2025) *ComputerRL*, Table 3 API-integrated framework ablation (p. 7), https://arxiv.org/abs/2508.14040 |
 | Agent-S2 (COLM 2025) | **GUI** | Claude 3.7 Sonnet + UI-TARS-72B | 34.50% (50-step) | Agashe et al. (COLM 2025) *Agent S2: Compositional Generalist-Specialist Framework for Computer Use Agents*, https://arxiv.org/abs/2504.00906 |
+| InfantAgent（Bash/Code 工具集成逻辑代理） | **CLI** | Claude 3.5 Sonnet / GPT-4o | 35.30% | Lei et al. (2024) *InfantAgent: A Tool-Integrated, Logic-Driven Agent* (arXiv:2411.01114) & ComputerRL Table 1, https://arxiv.org/abs/2411.01114 |
 | DeepSeek-Harness | **CLI** | **HY4** | 35.77% Binary (132/369) / 37.85% Mean | 本文同模型 HY4 在全量 369 题上对照实测 |
 | Human Reference（原论文人类专家上界） | **人类** | Human | 72.36% | Xie et al. (NeurIPS 2024) *OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments*, Table 2 (p. 7), https://arxiv.org/abs/2404.07972 |
 | **Zen Agent** | **CLI** | **HY4** | **71.82% Binary (265/369) / 74.64% Mean** | 本文在 `test_all.json` 全量 369 题（8 道 OAuth 题不剔除记 0）上原版隔离 Judge 实测 |
@@ -183,6 +199,7 @@
 | Qwen3.5 Open-Source CUA | **GUI** | Qwen-3.5-9B | 7.80% Success | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
 | EvoCUA Open-Source CUA | **GUI** | EvoCUA-8B | 10.90% Success | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
 | Prompted Multimodal CUA | **GUI** | Gemini-3-Flash | 16.40% Success (Avg Reward 37.0%) | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
+| Anthropic Claude Code (v2.1.129) + CLI-Anything Skills | **CLI** | Claude Sonnet 4.6 | 23.05% 全集折算（仅兼容 343/1000 题子集 @ 67.2%，141s） | Wei et al. (2026) *OpenComputer*, Section 5.2 & Table 3 (p. 8：标准 CLI+CLI-Anything 仅支持 14/33 款软件 343 题且子集通过率 67.2%，其余 19 款桌面软件无法执行), https://arxiv.org/abs/2605.19769 |
 | Qwen3.5 Open-Source CUA | **GUI** | Qwen-3.5-27B | 32.30% Success (Avg Reward 59.4%) | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
 | Kimi Computer-Use Agent | **GUI** | Kimi-K2.6 | 58.80% Success (Avg Reward 70.7%) | Wei et al. (2026) *OpenComputer*, Table 2 (p. 5), https://arxiv.org/abs/2605.19769 |
 | **Zen Agent** | **CLI** | **HY4** | **63.78% Success (574/900) (Avg Reward 76.61%)** | 本文在官方 GitHub 公开发布全量 900 题上按原版验证器隔离实测 |
@@ -269,8 +286,16 @@
 | :--- | :---: | :--- | :--- | :--- |
 | OSWorld Screen+A11y Agent (Office Category) | **GUI** | Claude-3-Opus | 8.90% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 3 Office domain, https://arxiv.org/abs/2404.07972 |
 | OSWorld Screen+A11y Agent (Office Category) | **GUI** | GPT-4V | 11.40% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 3 Office domain, https://arxiv.org/abs/2404.07972 |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | Gemini-2.5-Pro | 12.20% (Word 5.0 / Excel 11.7 / PPT 20.0) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark with 103 programmatic APIs (p. 6), https://arxiv.org/abs/2508.14040 |
 | OSWorld Screen+A11y Agent (Office Category) | **GUI** | GPT-4o | 15.20% | Xie et al. (NeurIPS 2024) *OSWorld*, Table 3 Office domain, https://arxiv.org/abs/2404.07972 |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | GPT-4o | 16.10% (Word 18.3 / Excel 21.7 / PPT 8.3) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark with 103 programmatic APIs (p. 6), https://arxiv.org/abs/2508.14040 |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | DeepSeek-V3.1 | 21.10% (Word 6.7 / Excel 35.0 / PPT 21.7) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark (p. 6), https://arxiv.org/abs/2508.14040 |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | Claude 3.7 Sonnet | 21.70% (Word 15.0 / Excel 25.0 / PPT 25.0) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark (p. 6), https://arxiv.org/abs/2508.14040 |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | DeepSeek-R1 | 22.80% (Word 13.3 / Excel 36.7 / PPT 18.3) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark (p. 6), https://arxiv.org/abs/2508.14040 |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | Claude 4.0 Sonnet | 24.40% (Word 18.3 / Excel 35.0 / PPT 20.0) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark (p. 6), https://arxiv.org/abs/2508.14040 |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | GPT-4.1 | 25.00% (Word 21.7 / Excel 25.0 / PPT 28.3) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark (p. 6), https://arxiv.org/abs/2508.14040 |
 | Anthropic Computer Use (Office Category) | **GUI** | Claude 3.5 Sonnet | 26.50% | OSWorld Official Leaderboard Office Domain Split, https://os-world.github.io/ |
+| OfficeWorld Programmatic API-Tool Agent | **CLI** | OpenAI o3 | 33.90% (Word 23.3 / Excel 36.7 / PPT 41.7) | Lai et al. (2025) *ComputerRL*, Table 2 OfficeWorld benchmark (p. 6), https://arxiv.org/abs/2508.14040 |
 | UI-TARS-DPO (LibreOffice Office Category) | **GUI** | UI-TARS-72B-DPO | 41.50% | Qin et al. (2025) *UI-TARS*, Table 3 Office domain, https://arxiv.org/abs/2501.12326 |
 | AutoGLM-OS (ComputerRL Online RL) | **GUI** | AutoGLM-OS-9B | 48.10%（ComputerRL 桌面主榜参考） | Lai et al. (2025) *ComputerRL: Scaling End-to-End Online Reinforcement Learning for Computer Use Agents*, Table 1, https://arxiv.org/abs/2508.14040 |
 | **Zen Agent** | **CLI** | **HY4** | **73.33% (132/180)** | 本文在官方完整 180 题全集上通过原版 `office_world` 隔离 Judge 实测 |

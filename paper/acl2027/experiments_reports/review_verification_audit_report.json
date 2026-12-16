@@ -1,0 +1,113 @@
+{
+  "audit_3599": {
+    "total_task_instances": 3599,
+    "unflagged_instances": 3572,
+    "flagged_visual_instances": 27,
+    "flagged_visual_pct": 0.75
+  },
+  "full_archives": {
+    "osworld_v2_deepseek_harness": {
+      "n": 108,
+      "passed": 7,
+      "binary_pct": 6.48,
+      "score_sum": 9.9964,
+      "mean_pct": 9.26,
+      "execution_errors": 0,
+      "models_on_evaluated": {
+        "hy4": 98
+      },
+      "image_ids_on_evaluated": {
+        "sha256:75ea8f5e35fbea6cfe46156ebf3d2f5bb04d8ebc726fbf55eb5ba1f12b610a33": 96
+      }
+    },
+    "osworld_v2_stateact_hy4": {
+      "n": 108,
+      "passed": 21,
+      "binary_pct": 19.44,
+      "score_sum": 43.1611,
+      "mean_pct": 39.96,
+      "execution_errors": 0,
+      "models_on_evaluated": {
+        "hy4": 101
+      },
+      "image_ids_on_evaluated": {
+        "sha256:8eb8192c1cb195de595f2ead97407bf2cd71e75918465f088c5ea927fc4d5df4": 101
+      }
+    },
+    "osworld_v2_zen_agent_hy4": {
+      "n": 108,
+      "passed": 24,
+      "binary_pct": 22.22,
+      "score_sum": 52.3454,
+      "mean_pct": 48.47,
+      "execution_errors": 0,
+      "models_on_evaluated": {
+        "hy4": 101
+      },
+      "image_ids_on_evaluated": {
+        "sha256:8eb8192c1cb195de595f2ead97407bf2cd71e75918465f088c5ea927fc4d5df4": 101
+      }
+    },
+    "osworld_deepseek_harness": {
+      "n": 369,
+      "passed": 132,
+      "binary_pct": 35.77,
+      "score_sum": 139.6594,
+      "mean_pct": 37.85,
+      "execution_errors": 0,
+      "models_on_evaluated": {
+        "hy4": 347
+      },
+      "image_ids_on_evaluated": {
+        "sha256:75ea8f5e35fbea6cfe46156ebf3d2f5bb04d8ebc726fbf55eb5ba1f12b610a33": 335
+      }
+    },
+    "osworld_all369_stateact_hy4": {
+      "n": 369,
+      "passed": 284,
+      "binary_pct": 76.96,
+      "score_sum": 295.3494,
+      "mean_pct": 80.04,
+      "execution_errors": 0,
+      "models_on_evaluated": {
+        "hy4": 361
+      },
+      "image_ids_on_evaluated": {
+        "sha256:8eb8192c1cb195de595f2ead97407bf2cd71e75918465f088c5ea927fc4d5df4": 361
+      }
+    },
+    "osworld_all369_zen_agent_hy4": {
+      "n": 369,
+      "passed": 265,
+      "binary_pct": 71.82,
+      "score_sum": 275.4272,
+      "mean_pct": 74.64,
+      "execution_errors": 0,
+      "models_on_evaluated": {
+        "hy4": 361
+      },
+      "image_ids_on_evaluated": {
+        "sha256:8eb8192c1cb195de595f2ead97407bf2cd71e75918465f088c5ea927fc4d5df4": 361
+      }
+    },
+    "gcbench_440": {
+      "n": 440,
+      "passed": 291,
+      "binary_pct": 66.14,
+      "score_sum": 339.2057,
+      "mean_pct": 77.09,
+      "execution_errors": 0,
+      "models_on_evaluated": {
+        "hy4": 440
+      },
+      "image_ids_on_evaluated": {
+        "sha256:4f70fdb98fa4063c97fff9a14efdb3789acdd31f458be26e7ab2103c60eedd92": 1,
+        "sha256:8bd30f934f78942d8e15896f07a4e0c32ac47d99c1e73de446aca122426fd0c0": 439
+      }
+    }
+  },
+  "acl_main_body_end_pages": {
+    "main": 8,
+    "main_review": 8
+  }
+}

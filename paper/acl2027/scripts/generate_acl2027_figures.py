@@ -81,16 +81,16 @@ def _draw_box(ax, x: float, y: float, w: float, h: float, title: str, body: str,
 def _save_fig(fig, lang: str, stem: str) -> Path:
     out_dir = FIG_ZH_DIR if lang == "zh" else FIG_EN_DIR
     png_path = out_dir / f"{stem}.png"
-    fig.savefig(png_path, dpi=300)
+    fig.savefig(png_path, dpi=300, bbox_inches="tight", pad_inches=0.06)
     if lang == "en":
-        fig.savefig(out_dir / f"{stem}.pdf")
+        fig.savefig(out_dir / f"{stem}.pdf", bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
     return png_path
 
 
 def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
-    fig = plt.figure(figsize=(11.4, 3.35), dpi=300, facecolor="white")
-    gs = fig.add_gridspec(1, 2, left=0.02, right=0.985, top=0.88, bottom=0.14, width_ratios=[1.20, 1.0], wspace=0.25)
+    fig = plt.figure(figsize=(11.4, 3.45), dpi=300, facecolor="white")
+    gs = fig.add_gridspec(1, 2, left=0.02, right=0.985, top=0.89, bottom=0.22, width_ratios=[1.20, 1.0], wspace=0.25)
 
     ax_a = fig.add_subplot(gs[0, 0])
     ax_a.set_xlim(0, 1)
@@ -159,37 +159,37 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="x")
     if lang == "zh":
-        ax_b.set_title("b  代表性套件结果（各柱明确标注配置与指标口径）", loc="left", fontsize=9.1, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  代表性套件对比（三类智能体范式分色）", loc="left", fontsize=9.1, fontweight="bold", color=INK, pad=6)
         cats = [
-            "OSWorld 2.0 部分分\n(108题全集: 固定HY4)",
-            "OSW-2.0-Sys36 部分分\n(36题受控: A2 vs StateAct*)",
-            "GCBench 二值全通\n(440题: 基板 vs 技能/GUI)",
-            "OSWorld-Ver. 均分\n(361题全集: 固定HY4)",
+            "OSWorld 2.0 部分分\n(108题: CLI/GUI vs Zen)",
+            "OSW-2.0-Sys36 部分分\n(36题同基座HY4受控)",
+            "GCBench 二值全通\n(440题: CLI/GUI vs Zen)",
+            "OSWorld-Ver. 均分\n(361题: CLI/GUI vs Zen)",
         ]
-        b1_lbl = "DSH+工具桥接 / A0 Shell / 预置技能 CLI"
-        b2_lbl = "同基座 StateAct* (HY4) / GPT-5.4 GUI / OS-Symphony"
-        z_lbl = "Zen 对应配置（HY4）"
+        b_cli_lbl = "CLI 为主智能体 (StateAct* HY4 / Codex Skill / DSH)"
+        b_gui_lbl = "GUI 为主智能体 (GPT-5.5/5.4 / ScreenAg.* / OS-Symph.)"
+        z_lbl = "Zen（本文 · HY4）"
     else:
-        ax_b.set_title("b  Representative Results (Explicit Config & Metric)", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  Representative Suites (3 Agent Paradigms)", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
         cats = [
-            "OSWorld 2.0 Partial\n(108 Full: Fixed HY4)",
-            "Sys36 Partial Mean\n(36 HY4: Zen A2 vs A0/SA*)",
-            "GCBench Full Pass\n(440: Substrate vs Skill/GUI)",
-            "OSWorld-Ver. Mean\n(361 Full: Fixed HY4)",
+            "OSWorld 2.0 Partial\n(108: CLI/GUI vs Zen)",
+            "Sys36 Partial Mean\n(36 Fixed-HY4 Controlled)",
+            "GCBench Full Pass\n(440: CLI/GUI vs Zen)",
+            "OSWorld-Ver. Mean\n(361: CLI/GUI vs Zen)",
         ]
-        b1_lbl = "DSH+Middleware / A0 Shell / Skill CLI"
-        b2_lbl = "StateAct* (HY4) / GPT-5.4 GUI / OS-Symphony"
-        z_lbl = "Zen Configuration (HY4)"
+        b_cli_lbl = "CLI-Primary Agents (StateAct* HY4 / Codex / DSH)"
+        b_gui_lbl = "GUI-Primary Agents (GPT-5.5/5.4 / ScreenAg.* / OS-Symph.)"
+        z_lbl = "Zen (Ours · HY4)"
 
-    v_b1 = [
-        float(v2_full["raw_dsh"]["mean_pct"]),
-        float(s36_arms["raw_shell_hy4"]["mean_pct"]),
+    v_cli = [
+        float(v2_full["stateact_hy4"]["mean_pct"]),
+        float(s36_arms["stateact_hy4"]["mean_pct"]),
         48.20,
         float(osw_full["raw_dsh"]["mean_361_pct"]),
     ]
-    v_b2 = [
-        float(v2_full["stateact_hy4"]["mean_pct"]),
-        float(s36_arms["stateact_hy4"]["mean_pct"]),
+    v_gui = [
+        49.50,
+        float(s36_arms["os_symphony_s3_hy4"]["mean_pct"]),
         59.10,
         65.84,
     ]
@@ -202,20 +202,20 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
     y = np.arange(len(cats))
     h = 0.25
 
-    ax_b.barh(y - h, v_b1, height=h, color="#E2E8F0", edgecolor="#94A3B8", lw=0.6, label=b1_lbl)
-    ax_b.barh(y, v_b2, height=h, color="#94A3B8", edgecolor="#64748B", lw=0.6, label=b2_lbl)
-    ax_b.barh(y + h, v_zn, height=h, color=CRIMSON, edgecolor="#7F1D1D", lw=0.6, label=z_lbl)
+    ax_b.barh(y - h, v_cli, height=h, color="#059669", edgecolor="#064E3B", lw=0.6, label=b_cli_lbl)
+    ax_b.barh(y, v_gui, height=h, color="#2563EB", edgecolor="#1E3A8A", lw=0.6, label=b_gui_lbl)
+    ax_b.barh(y + h, v_zn, height=h, color="#DC2626", edgecolor="#7F1D1D", lw=0.6, label=z_lbl)
 
     for i in range(len(cats)):
-        ax_b.text(v_b1[i] + 0.9, y[i] - h, f"{v_b1[i]:.1f}%", va="center", fontsize=6.9, color=SUB)
-        ax_b.text(v_b2[i] + 0.9, y[i], f"{v_b2[i]:.1f}%", va="center", fontsize=6.9, color=INK)
-        ax_b.text(v_zn[i] + 0.9, y[i] + h, f"{v_zn[i]:.2f}%", va="center", fontsize=7.3, fontweight="bold", color=CRIMSON)
+        ax_b.text(v_cli[i] + 0.9, y[i] - h, f"{v_cli[i]:.1f}%", va="center", fontsize=6.9, color="#065F46")
+        ax_b.text(v_gui[i] + 0.9, y[i], f"{v_gui[i]:.1f}%", va="center", fontsize=6.9, color="#1E40AF")
+        ax_b.text(v_zn[i] + 0.9, y[i] + h, f"{v_zn[i]:.2f}%", va="center", fontsize=7.3, fontweight="bold", color="#991B1B")
 
     ax_b.set_yticks(y)
     ax_b.set_yticklabels(cats, fontsize=7.3)
     ax_b.set_xlim(0, 96)
-    ax_b.set_xlabel("二值通过率或连续均分 (%)" if lang == "zh" else "Binary Pass or Mean Partial Score (%)", fontsize=8.2, fontweight="bold", color=INK)
-    ax_b.legend(loc="lower right", fontsize=6.3, frameon=True, edgecolor=BORDER, framealpha=0.96)
+    ax_b.set_xlabel("二值通过率或连续均分 (%)" if lang == "zh" else "Binary Pass or Mean Partial Score (%)", fontsize=8.1, fontweight="bold", color=INK)
+    ax_b.legend(loc="upper center", bbox_to_anchor=(0.45, -0.22), ncol=1, fontsize=6.25, frameon=True, edgecolor=BORDER, framealpha=0.96)
 
     return _save_fig(fig, lang, "fig1_acl_overview")
 
@@ -365,32 +365,37 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
 
     b_vals = [2.80, raw_b, 13.00, sa_b, zn_b, 20.60, 26.90, 27.34, 31.43, 44.33]
     p_vals = [21.50, raw_p, 49.50, sa_p, zn_p, 54.80, 61.60, 62.72, 68.31, 77.67]
-    is_ours = [False, False, False, False, True, False, False, False, False, False]
-    is_frontier_top = [False, False, False, False, False, False, False, False, False, True]
+    p_cats = ["gui", "cli", "gui", "cli", "zen", "gui", "cli", "gui", "gui", "gui_hat"]
     ym = np.arange(len(models))
     h = 0.35
 
+    pal3 = {
+        "zen": ("#DC2626", "#FCA5A5", "#7F1D1D", "#991B1B", None),
+        "gui": ("#2563EB", "#BFDBFE", "#1E3A8A", "#1E40AF", None),
+        "gui_hat": ("#2563EB", "#BFDBFE", "#1E3A8A", "#1E40AF", "//"),
+        "cli": ("#059669", "#A7F3D0", "#064E3B", "#065F46", None),
+    }
+
     for i in range(len(models)):
-        cb = CRIMSON if is_ours[i] else (NAVY if is_frontier_top[i] else ("#94A3B8" if i in {2, 3} else SLATE))
-        cp = AMBER if is_ours[i] else "#CBD5E1"
-        ax_a.barh(ym[i] + h / 2, b_vals[i], height=h, color=cb, alpha=0.84 if is_frontier_top[i] else 1.0)
-        ax_a.barh(ym[i] - h / 2, p_vals[i], height=h, color=cp, edgecolor="#94A3B8" if not is_ours[i] else "#B45309", lw=0.5)
+        cb, cp, ec, tc, hat = pal3[p_cats[i]]
+        is_z = p_cats[i] == "zen"
+        ax_a.barh(ym[i] + h / 2, b_vals[i], height=h, color=cb, edgecolor=ec, lw=0.55, hatch=hat, alpha=0.88 if hat else 1.0)
+        ax_a.barh(ym[i] - h / 2, p_vals[i], height=h, color=cp, edgecolor=ec, lw=0.55, hatch=hat, alpha=0.88 if hat else 1.0)
         ax_a.text(b_vals[i] + 0.8, ym[i] + h / 2, f"{b_vals[i]:.2f}%", va="center",
-                  fontsize=6.6, fontweight="bold" if is_ours[i] else "normal", color=CRIMSON if is_ours[i] else INK)
+                  fontsize=6.6, fontweight="bold" if is_z else "normal", color=tc)
         ax_a.text(p_vals[i] + 0.8, ym[i] - h / 2, f"{p_vals[i]:.1f}%", va="center",
-                  fontsize=6.4, fontweight="bold" if is_ours[i] else "normal", color="#B45309" if is_ours[i] else SUB)
+                  fontsize=6.4, fontweight="bold" if is_z else "normal", color=tc)
 
     ax_a.set_yticks(ym)
     ax_a.set_yticklabels(models, fontsize=7.1)
-    ax_a.set_xlim(0, 93)
-    ax_a.set_xlabel("二值完成率 / 子目标部分分 (%)" if lang == "zh" else "Binary / Partial Score (%)", fontsize=8.1, fontweight="bold")
+    ax_a.set_xlim(0, 95)
+    ax_a.set_xlabel("二值完成率(深) / 子目标部分分(浅) (%)" if lang == "zh" else "Binary (Dark) / Partial (Light) (%)", fontsize=8.0, fontweight="bold")
     leg_a = [
-        mpatches.Patch(facecolor=CRIMSON, label="Zen 二值" if lang == "zh" else "Zen Binary"),
-        mpatches.Patch(facecolor=AMBER, label="Zen 部分分" if lang == "zh" else "Zen Partial"),
-        mpatches.Patch(facecolor=SLATE, label="对照二值" if lang == "zh" else "Baseline Binary"),
-        mpatches.Patch(facecolor="#CBD5E1", edgecolor="#94A3B8", label="对照部分分" if lang == "zh" else "Baseline Partial"),
+        mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen (本文)" if lang == "zh" else "Zen (Ours)"),
+        mpatches.Patch(facecolor="#2563EB", edgecolor="#1E3A8A", label="GUI 为主智能体" if lang == "zh" else "GUI-Primary Agents"),
+        mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", label="CLI 为主智能体" if lang == "zh" else "CLI-Primary Agents"),
     ]
-    ax_a.legend(handles=leg_a, loc="lower right", fontsize=6.4, ncol=2, frameon=True, edgecolor=BORDER)
+    ax_a.legend(handles=leg_a, loc="lower right", fontsize=6.4, ncol=1, frameon=True, edgecolor=BORDER)
 
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="y")
@@ -402,18 +407,18 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
 
     x = np.arange(len(wfs))
     w = 0.25
-    ax_b.bar(x - w, cli_orig, width=w, color="#CBD5E1", edgecolor="#64748B", lw=0.5,
-             label="受限技能 CLI (Codex 5.5: 48.2%)" if lang == "zh" else "Skill-Only CLI (Codex 5.5: 48.2%)")
-    ax_b.bar(x, gui_gpt54, width=w, color=NAVY, alpha=0.82,
-             label="屏幕 GUI (GPT-5.4: 59.1%)" if lang == "zh" else "Screen GUI (GPT-5.4: 59.1%)")
-    ax_b.bar(x + w, zen_vals, width=w, color=CRIMSON,
+    ax_b.bar(x - w, cli_orig, width=w, color="#059669", edgecolor="#064E3B", lw=0.5, alpha=0.88,
+             label="CLI 为主技能代理 (Codex 5.5: 48.2%)" if lang == "zh" else "CLI-Primary Skill Agent (Codex 5.5: 48.2%)")
+    ax_b.bar(x, gui_gpt54, width=w, color="#2563EB", edgecolor="#1E3A8A", lw=0.5, alpha=0.88,
+             label="GUI 为主屏幕代理 (GPT-5.4: 59.1%)" if lang == "zh" else "GUI-Primary Screen Agent (GPT-5.4: 59.1%)")
+    ax_b.bar(x + w, zen_vals, width=w, color="#DC2626", edgecolor="#7F1D1D", lw=0.5,
              label="Zen 结构化基板+脚本 (66.1%)" if lang == "zh" else "Zen Substrate + Scripting (66.1%)")
-    ax_b.plot(x + w, cli_patch, linestyle="--", marker="D", markersize=3.8, linewidth=1.15, color=TEAL,
-              label="含验证器信息补丁参照 (69.3%*)" if lang == "zh" else "Grader-Patched Skill Ref. (69.3%*)")
+    ax_b.plot(x + w, cli_patch, linestyle="--", marker="D", markersize=3.8, linewidth=1.15, color="#065F46",
+              label="含验证器补丁 CLI 参照 (69.3%*)" if lang == "zh" else "Grader-Patched CLI Ref. (69.3%*)")
 
     ax_b.set_xticks(x)
     ax_b.set_xticklabels(wfs, fontsize=7.5, rotation=18)
-    ax_b.set_ylim(0, 115)
+    ax_b.set_ylim(0, 128)
     ax_b.set_ylabel("完整通过率 (%)" if lang == "zh" else "Full Pass Rate (%)", fontsize=8.1, fontweight="bold")
     title_b = (
         "b  GCBench（440 题，12 类工作流：三种动作空间设置对比）"
@@ -438,70 +443,67 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
     _clean_ax(ax_a, grid_axis="y")
 
     sota_keys = [
-        ("os_symphony_s3_hy4", "OS-Symph.*\n(Local)"),
-        ("openhands_codeact_hy4", "OpenHands*\n(Local)"),
-        ("osworld_screen_hy4", "ScreenAg.*\n(Local)"),
-        ("miniswe_hy4", "mini-SWE*\n(Local)"),
-        ("codex_vanilla_hy4", "Codex CLI\nv0.163"),
-        ("claude_vanilla_hy4", "Claude Code\nv2.1.332"),
-        ("stateact_hy4", "StateAct*\n(Local)"),
-        ("zen_proj_anchor_hy4", "Zen A2\n(Proj+Anch)" if lang == "en" else "Zen A2\n(保状态保持)"),
-        ("zen_k1_guarded_hy4", "Zen A3b\n(Guarded)" if lang == "en" else "Zen A3b\n(守卫核验)"),
+        ("os_symphony_s3_hy4", "OS-Symph.*\n(GUI)", "gui"),
+        ("osworld_screen_hy4", "ScreenAg.*\n(GUI)", "gui"),
+        ("openhands_codeact_hy4", "OpenHands*\n(CLI)", "cli"),
+        ("miniswe_hy4", "mini-SWE*\n(CLI)", "cli"),
+        ("codex_vanilla_hy4", "Codex CLI\n(CLI)", "cli"),
+        ("claude_vanilla_hy4", "Claude Code\n(CLI)", "cli"),
+        ("stateact_hy4", "StateAct*\n(CLI)", "cli"),
+        ("zen_proj_anchor_hy4", "Zen A2\n(Proj+Anch)" if lang == "en" else "Zen A2\n(保状态保持)", "zen"),
+        ("zen_k1_guarded_hy4", "Zen A3b\n(Guarded)" if lang == "en" else "Zen A3b\n(守卫核验)", "zen"),
     ]
 
-    v50_bin = [v50[k]["binary_pct"] for k, _ in sota_keys]
-    s36_bin = [sys36[k]["binary_pct"] for k, _ in sota_keys]
-    s36_part = [sys36[k]["mean_pct"] for k, _ in sota_keys]
+    v50_bin = [v50[k]["binary_pct"] for k, _, _ in sota_keys]
+    s36_bin = [sys36[k]["binary_pct"] for k, _, _ in sota_keys]
+    s36_part = [sys36[k]["mean_pct"] for k, _, _ in sota_keys]
+
+    trio_pal = {
+        "gui": ("#1D4ED8", "#60A5FA", "#BFDBFE", "#1E3A8A"),
+        "cli": ("#047857", "#34D399", "#A7F3D0", "#064E3B"),
+        "zen": ("#DC2626", "#F87171", "#FECACA", "#7F1D1D"),
+    }
 
     xa = np.arange(len(sota_keys))
     w3 = 0.26
-    for i, (k, _) in enumerate(sota_keys):
-        is_z = k.startswith("zen_")
-        ax_a.bar(
-            xa[i] - w3, v50_bin[i], width=w3,
-            color=CRIMSON if is_z else NAVY, alpha=1.0 if is_z else 0.78,
-        )
-        ax_a.bar(
-            xa[i], s36_part[i], width=w3,
-            color=AMBER if is_z else "#94A3B8", alpha=0.95,
-        )
-        ax_a.bar(
-            xa[i] + w3, s36_bin[i], width=w3,
-            color=TEAL if is_z else "#CBD5E1", edgecolor="#0F766E" if is_z else "#64748B", lw=0.5,
-        )
+    for i, (k, _, pcat) in enumerate(sota_keys):
+        is_z = pcat == "zen"
+        c1, c2, c3, ec = trio_pal[pcat]
+        ax_a.bar(xa[i] - w3, v50_bin[i], width=w3, color=c1, edgecolor=ec, lw=0.45)
+        ax_a.bar(xa[i], s36_part[i], width=w3, color=c2, edgecolor=ec, lw=0.45)
+        ax_a.bar(xa[i] + w3, s36_bin[i], width=w3, color=c3, edgecolor=ec, lw=0.45)
         ax_a.text(xa[i] - w3, v50_bin[i] + 1.0, f"{v50_bin[i]:.0f}", ha="center", va="bottom",
-                  fontsize=6.2, fontweight="bold" if is_z else "normal", color=CRIMSON if is_z else INK)
+                  fontsize=6.2, fontweight="bold" if is_z else "normal", color=ec)
         ax_a.text(xa[i], s36_part[i] + 1.0, f"{s36_part[i]:.1f}", ha="center", va="bottom",
-                  fontsize=6.0, fontweight="bold" if is_z else "normal", color="#92400E" if is_z else SUB)
+                  fontsize=6.0, fontweight="bold" if is_z else "normal", color=ec)
         ax_a.text(xa[i] + w3, s36_bin[i] + 1.0, f"{s36_bin[i]:.1f}", ha="center", va="bottom",
-                  fontsize=6.0, fontweight="bold" if is_z else "normal", color=TEAL if is_z else SUB)
+                  fontsize=6.0, fontweight="bold" if is_z else "normal", color=ec)
 
     if lang == "zh":
-        ax_a.set_title("a  同模型（HY4）七款外部实现与 Zen 非拼接对比（*本地复现循环）",
-                       loc="left", fontsize=8.85, fontweight="bold", color=INK, pad=6)
+        ax_a.set_title("a  同模型（HY4）七款外部实现与 Zen 对比（每组左→右：Ver50二值 / Sys36部分 / Sys36二值）",
+                       loc="left", fontsize=8.35, fontweight="bold", color=INK, pad=6)
     else:
-        ax_a.set_title("a  Same-Model (HY4) Non-Stitched Comparison (*Local Impl.)",
-                       loc="left", fontsize=8.75, fontweight="bold", color=INK, pad=6)
+        ax_a.set_title("a  Same-Model (HY4) Comparison (Bars L->R: Ver50 Bin / Sys36 Part / Sys36 Bin)",
+                       loc="left", fontsize=8.4, fontweight="bold", color=INK, pad=6)
 
     ax_a.set_xticks(xa)
-    ax_a.set_xticklabels([lbl for _, lbl in sota_keys], fontsize=6.45)
+    ax_a.set_xticklabels([lbl for _, lbl, _ in sota_keys], fontsize=6.45)
     ax_a.set_ylim(0, 103)
     ax_a.set_ylabel("得分 (%)" if lang == "zh" else "Score (%)", fontsize=8.1, fontweight="bold")
     leg_patches_a = [
-        mpatches.Patch(facecolor=NAVY, alpha=0.78, label="Ver-50 二值 (%)" if lang == "zh" else "Ver-50 Binary (%)"),
-        mpatches.Patch(facecolor="#94A3B8", label="Sys36 部分分 (%)" if lang == "zh" else "Sys36 Partial (%)"),
-        mpatches.Patch(facecolor="#CBD5E1", edgecolor="#64748B", label="Sys36 二值 (%)" if lang == "zh" else "Sys36 Binary (%)"),
-        mpatches.Patch(facecolor=CRIMSON, label="Zen 配置 (A2 / A3b)" if lang == "zh" else "Zen Configs (A2 / A3b)"),
+        mpatches.Patch(facecolor="#2563EB", edgecolor="#1E3A8A", label="GUI 为主 (深/中/浅)" if lang == "zh" else "GUI-Primary (V50/S36P/S36B)"),
+        mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", label="CLI 为主 (深/中/浅)" if lang == "zh" else "CLI-Primary (V50/S36P/S36B)"),
+        mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen (本文 A2 / A3b)" if lang == "zh" else "Zen (Ours A2 / A3b)"),
     ]
-    ax_a.legend(handles=leg_patches_a, loc="upper left", fontsize=6.3, ncol=2, frameon=True, edgecolor=BORDER)
+    ax_a.legend(handles=leg_patches_a, loc="upper left", fontsize=6.25, ncol=1, frameon=True, edgecolor=BORDER)
 
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="y")
 
     ab_arms = [
-        ("claude_zen_outer_hy4", "Claude\n+外层" if lang == "zh" else "Claude\n+Outer", "outer"),
-        ("codex_zen_outer_hy4", "Codex\n+外层" if lang == "zh" else "Codex\n+Outer", "outer"),
-        ("raw_shell_hy4", "A0\nShell", "zen"),
+        ("claude_zen_outer_hy4", "Claude\n+外层" if lang == "zh" else "Claude\n+Outer", "cli_outer"),
+        ("codex_zen_outer_hy4", "Codex\n+外层" if lang == "zh" else "Codex\n+Outer", "cli_outer"),
+        ("raw_shell_hy4", "A0\nShell", "cli_raw"),
         ("zen_proj_only_hy4", "A1\n+Proj", "zen"),
         ("zen_proj_anchor_hy4", "A2\n+Anch", "zen"),
         ("zen_k1_hy4", "A3a\nSplit", "zen"),
@@ -513,46 +515,46 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
     for i, (arm_k, lbl, kind) in enumerate(ab_arms):
         bv = sys36[arm_k]["binary_pct"]
         pv = sys36[arm_k]["mean_pct"]
-        is_outer = kind == "outer"
+        is_cli = kind.startswith("cli")
+        hat = "//" if kind == "cli_outer" else None
         ax_b.bar(
             xb[i] - wb / 2, bv, width=wb,
-            color="#94A3B8" if is_outer else CRIMSON,
-            edgecolor=INK if is_outer else None,
-            hatch="//" if is_outer else None,
-            lw=0.6 if is_outer else 0.0,
+            color="#059669" if is_cli else "#DC2626",
+            edgecolor="#064E3B" if is_cli else "#7F1D1D",
+            hatch=hat, lw=0.6, alpha=0.84 if hat else 1.0,
         )
         ax_b.bar(
             xb[i] + wb / 2, pv, width=wb,
-            color="#E2E8F0" if is_outer else AMBER,
-            edgecolor="#64748B" if is_outer else None,
-            hatch="//" if is_outer else None,
-            lw=0.6 if is_outer else 0.0,
+            color="#A7F3D0" if is_cli else "#FCA5A5",
+            edgecolor="#064E3B" if is_cli else "#7F1D1D",
+            hatch=hat, lw=0.6, alpha=0.88 if hat else 1.0,
         )
+        tc_b = "#065F46" if is_cli else "#991B1B"
         ax_b.text(xb[i] - wb / 2, bv + 0.9, f"{bv:.1f}", ha="center", va="bottom",
                   fontsize=6.3, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k1_guarded_hy4"} else "normal",
-                  color=SUB if is_outer else CRIMSON)
+                  color=tc_b)
         ax_b.text(xb[i] + wb / 2, pv + 0.9, f"{pv:.1f}", ha="center", va="bottom",
                   fontsize=6.3, fontweight="bold" if arm_k in {"zen_proj_anchor_hy4", "zen_k1_guarded_hy4"} else "normal",
-                  color=SUB if is_outer else "#92400E")
+                  color=tc_b)
 
     ax_b.axvline(1.5, color="#94A3B8", linestyle=":", linewidth=1.0)
     if lang == "zh":
-        ax_b.set_title("b  外层文档挂载与各环节配置消融（Sys36：A0–A3b）",
-                       loc="left", fontsize=8.8, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  CLI 外层文档挂载与 Zen 各环节消融（深色二值 / 浅色部分分）",
+                       loc="left", fontsize=8.55, fontweight="bold", color=INK, pad=6)
     else:
-        ax_b.set_title("b  Outer-Tool Mounting & Stage Ablation (Sys36: A0–A3b)",
-                       loc="left", fontsize=8.7, fontweight="bold", color=INK, pad=6)
+        ax_b.set_title("b  CLI Outer Mounting & Zen Stage Ablation (Dark Bin / Light Part)",
+                       loc="left", fontsize=8.5, fontweight="bold", color=INK, pad=6)
 
     ax_b.set_xticks(xb)
     ax_b.set_xticklabels([x[1] for x in ab_arms], fontsize=6.8)
     ax_b.set_ylim(0, 66)
     ax_b.set_ylabel("得分 (%)" if lang == "zh" else "Score (%)", fontsize=8.1, fontweight="bold")
     leg_b = [
-        mpatches.Patch(facecolor="#94A3B8", edgecolor=INK, hatch="//", label="外层文档挂载" if lang == "zh" else "Outer Docs Only"),
-        mpatches.Patch(facecolor=CRIMSON, label="二值完成率 (%)" if lang == "zh" else "Binary Completion (%)"),
-        mpatches.Patch(facecolor=AMBER, label="检查点部分分 (%)" if lang == "zh" else "Partial Score (%)"),
+        mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", hatch="//", label="CLI + 外层文档" if lang == "zh" else "CLI + Outer Docs"),
+        mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", label="A0 基础 CLI Shell" if lang == "zh" else "A0 Base CLI Shell"),
+        mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen 二值 / 部分(浅)" if lang == "zh" else "Zen Bin / Part (Light)"),
     ]
-    ax_b.legend(handles=leg_b, loc="upper left", fontsize=6.3, ncol=2, frameon=True, edgecolor=BORDER)
+    ax_b.legend(handles=leg_b, loc="upper left", fontsize=6.25, ncol=2, frameon=True, edgecolor=BORDER)
 
     return _save_fig(fig, lang, "fig4_acl_ablation_generality")
 

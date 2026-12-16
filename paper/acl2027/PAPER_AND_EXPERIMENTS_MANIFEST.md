@@ -47,10 +47,10 @@
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/conference-submission/figures/fig4_acl_ablation_generality.png`
 
 ### 1.4 独立全量 Benchmark 对比 Word 报告、实验章节论文稿与核验证据
-1. **14 项公开 Benchmark 逐表逐图实验结果、公开论文/榜单溯源与真题样例 Word 报告（一基准一表一图，共 14 张独立对比表 + 14 幅专属柱状图）**：
+1. **14 项公开 Benchmark 逐表逐指标实验结果、公开论文/榜单溯源与真题样例 Word 报告（共 14 张独立对比表 + 22 幅逐基准逐指标三色区分柱状图：Zen 正红 / GUI 为主宝蓝 / CLI 为主翠绿）**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/Zen-全量Benchmark实验结果与公开SOTA全景对比报告.docx`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/Zen-全量Benchmark实验结果与公开SOTA全景对比报告.md`
-   - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/figures/fig_bench_01_osworld_v2.png` 至 `fig_bench_14_starshell.png`（共 14 幅逐基准柱状图）
+   - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/figures/fig_bench_01a_osworld_v2_partial.png`、`fig_bench_01b_osworld_v2_binary.png` 至 `fig_bench_14b_starshell_cost.png`（共 22 幅逐指标柱状图）
 2. **中文实验章节独立论文稿（第 4–6 节，零正文加粗）**：
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/ACL2027-Zen-实验章节论文稿-CN.docx`
    - `/apdcephfs_qyqx/share_304944189/louisyuzhao/buddy1/konyye/AgenticOS/timeline-task/1210-benchmark/ACL2027-Zen-实验章节论文稿-CN.md`

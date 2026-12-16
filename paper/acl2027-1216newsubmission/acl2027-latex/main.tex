@@ -1,0 +1,441 @@
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{stfloats}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage[compact]{titlesec}
+\titlespacing*{\section}{0pt}{5.2pt plus 1.4pt minus 1.0pt}{2.6pt plus 0.8pt}
+\titlespacing*{\subsection}{0pt}{4.2pt plus 1.2pt minus 0.8pt}{2.0pt plus 0.6pt}
+\titlespacing*{\paragraph}{0pt}{2.4pt plus 0.8pt minus 0.5pt}{0.6em}
+
+\setlength{\textfloatsep}{3.2pt plus 1.0pt minus 1.0pt}
+\setlength{\dbltextfloatsep}{3.2pt plus 1.0pt minus 1.0pt}
+\setlength{\intextsep}{3.0pt plus 1.0pt minus 1.0pt}
+\setlength{\abovecaptionskip}{1.6pt}
+\setlength{\belowcaptionskip}{0.5pt}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.88}
+\renewcommand{\dblfloatpagefraction}{0.88}
+
+\title{Zen Agent: Prioritized Tool Projection, Context Anchoring, and Pre-Submission Verification for Long-Horizon Computer Tasks}
+
+\author{Anonymous ACL 2027 Submission}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Autonomous agents operating through command-line and programmatic interfaces (CLI agents) offer fast, coordinate-free execution on computer tasks, yet they still lag behind screen-based GUI agents on complex multi-application workflows. We trace this gap to three agent-level bottlenecks: (1) tool space overload and stateless fragmentation, where exposing dozens or hundreds of flat application tools or verbose skill guides dilutes LLM attention while stateless calls repeatedly reset live software sessions; (2) long-horizon context flooding and constraint forgetting, where multi-step runs accumulate verbose logs and stack traces that drown critical details while generic history summarization drops early user rules and skips intermediate plan steps; and (3) silent execution defects and premature termination, where zero exit codes conceal uncomputed spreadsheet formulas, unsubmitted draft web forms, or unfulfilled sub-goals.
+
+To resolve these bottlenecks in one closed loop, we present Zen Agent, built on open-source \texttt{DeepSeek-Harness} around three coordinated modules: Project organizes capabilities into a two-tier priority hierarchy exposing only six high-frequency core tools---including dedicated fact-pinning and plan-tracking actions---at the top level while routing domain operations on demand through persistent browser sessions, structured content summaries, and protective edits; Anchor bounds observation noise via upfront workspace pre-staging, paginated head-tail previews, and sliding-window decay while re-injecting pinned facts and plans verbatim across context compaction; and Verify pairs an automated deliverable health check with a rollback-guarded clean-context audit. Across complete official benchmarks with unmodified upstream graders, Zen Agent enables a CLI agent to surpass both same-model CLI/skill agents and strong published GUI agents, reaching 66.14\% on \texttt{GCBench} (all 440 tasks, $+40.69$~pp over same-model \texttt{Codex CLI + CLI-Anything} and $+7.04$~pp at $2.0\times$ speed over \texttt{GPT-5.4} GUI), 22.22\% binary and 48.47\% partial credit on \texttt{OSWorld~2.0} (all 108 workflows, surpassing \texttt{DeepSeek-Harness} at 6.48\%, same-model \texttt{StateAct*} at 19.44\% / 39.96\%, and \texttt{Claude Opus 4.8} GUI at 20.60\% binary), 73.33\% on \texttt{OfficeWorld} (180 tasks), 62.67\% on \texttt{OfficeBench} (300 tasks), and 63.78\% on \texttt{OpenComputer} (900 tasks).
+\end{abstract}
+
+\section{Introduction}
+Automating realistic computer workflows---reconciling spreadsheets across email threads, editing multi-slide decks, completing multi-page web forms, and updating local databases---requires translating natural-language goals into sustained state changes \citep{xie2024osworld,zhou2024webarena,yuan2026osworld2}. Computer-use agents follow two main paradigms: GUI agents inspect screenshots and predict pointer/keyboard actions, whereas CLI agents interact with software via shell commands, scripts, and structured tools \citep{wang2024codeact,yang2024sweagent,nguyen2025guisurvey}. In principle, CLI execution aligns naturally with LLMs trained on text and code: rule-based screening across 3,599 official tasks from 12 public benchmarks shows that only 0.75\% (27/3,599) genuinely require continuous real-time visual rendering or freehand pointer loops, leaving 99.25\% addressable without pixel-clicking loops (Appendix~\ref{app:screening}). Yet a sharp empirical gap persists on multi-application benchmarks: on all 440 \texttt{GCBench} tasks \citep{zhou2026gcbench}, the strongest skill-equipped CLI agent (\texttt{Codex + GPT-5.5}, 48.2\%) trails screen-only \texttt{GPT-5.4} (59.1\%) by over 10 points; on all 108 long-horizon \texttt{OSWorld~2.0} workflows, \texttt{DeepSeek-Harness} completes only 6.48\% (7/108).
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.77\textwidth]{figures/fig1_overview_1216.pdf}
+  \caption{Overview of Zen Agent. (a) Three core bottlenecks limiting CLI agents on complex computer workflows and their one-to-one resolution via Project, Anchor, and Verify. (b) Full-denominator performance across four multi-application benchmarks, surpassing both same-backbone CLI/skill baselines and strong published GUI baselines.}
+  \label{fig:overview}
+\end{figure*}
+
+Why do CLI agents underperform on tasks that do not inherently require continuous GUI control? Failure analysis across desktop, office, and web suites reveals three general agent-level bottlenecks (Figure~\ref{fig:overview}a):
+
+First, tool space overload and stateless fragmentation degrade decision quality. Realistic environments span dozens of applications and hundreds of operations. Exposing over a hundred flat per-application tools \citep{osworldmcp2026} or long static skill manuals \citep{zhou2026gcbench,han2026sweskills} crowds the prompt, dilutes attention, and forces the LLM to spend reasoning capacity choosing among overlapping tools rather than solving the task \citep{patil2024gorilla,du2024anytool}. Embedding-based tool retrieval trims prompt length but suffers recall misses on cross-app tasks and treats vital cognitive actions (recording constraints, updating plans) at the same low priority as niche APIs. Meanwhile, stateless CLI wrappers spawn fresh processes at every step, losing live sessions such as logged-in browser tabs.
+
+Second, long-horizon context flooding causes constraint and plan forgetting. Multi-stage tasks run 50--180 turns and generate millions of characters of command logs, stack traces, and page dumps. Unbounded outputs rapidly flood the context window with low-utility noise \citep{liu2024lost}, where only a few lines carry diagnostic signal. When token limits trigger generic LLM history summarization \citep{kang2026acon}, exact numerical rules, user clarifications, and intermediate checklist items are often compressed away, causing step skipping and goal drift.
+
+Third, silent execution defects cause premature termination. Unlike compiler-checked coding tasks where syntax errors halt execution, multi-app deliverables often fail silently with exit code zero: spreadsheet formulas lack updated cached values, web forms remain unsubmitted in draft state, or open desktop apps overwrite disk edits on exit. In-context self-reflection rarely catches such errors due to confirmation bias \citep{kamoi2024selfcorrect}.
+
+We propose Zen Agent, built on open-source \texttt{DeepSeek-Harness} around three coordinated modules: Project, Anchor, and Verify. Project resolves tool overload via a two-tier priority hierarchy: it keeps only six high-frequency core tools---including dedicated fact-pinning and plan-tracking primitives---always visible to focus model reasoning on task logic, while routing domain operations on demand through persistent sessions, structured content summaries, and protective editing. Anchor governs long-horizon context by pairing upfront workspace pre-staging and paginated head-tail previews with compaction-proof re-injection of pinned facts and plan checklists. Verify intercepts silent defects via an automated deliverable health check and an independent clean-context audit with snapshot rollback. Our main contributions are:
+\begin{itemize}[leftmargin=1.2em,itemsep=0.3pt,topsep=1.2pt]
+  \item We diagnose three bottlenecks behind CLI agent failures on complex computer tasks---tool overload, context flooding with constraint forgetting, and silent execution defects---and formulate a unified Project--Anchor--Verify closed loop.
+  \item We introduce prioritized two-tier tool projection with elevated cognitive tools (\texttt{pin\_fact}, \texttt{update\_plan}), pagination-bounded context decay with compaction-proof anchoring, and rollback-guarded clean-context verification without task-specific heuristics or grader feedback.
+  \item Across complete official benchmarks totaling over 3,100 tasks, Zen Agent consistently outperforms same-model CLI/skill agents and matches or surpasses strong published GUI agents, with gains growing as task horizon increases.
+\end{itemize}
+
+\section{Related Work}
+\paragraph{Tool Selection and Hierarchical Organization in LLM Agents.}
+Scaling agents to large tool ecosystems is a central NLP challenge \citep{patil2024gorilla,qin2024toolllm}. Large flat tool lists or lengthy static \texttt{SKILL.md} files increase token cost, parameter errors, and attention dilution \citep{osworldmcp2026,han2026sweskills}. Prior remedies retrieve candidate tools per query via embedding similarity or trees, as in \texttt{ToolLLM} \citep{qin2024toolllm} and \texttt{AnyTool} \citep{du2024anytool}, yet similarity search can miss state-coupled tools in multi-app tasks and static wrappers cover only 37.6\% of software states in \texttt{GCBench} \citep{zhou2026gcbench}. Zen Agent's Project module instead organizes capabilities by frequency and cognitive priority into six permanent Tier-1 tools over stateful on-demand domain controllers.
+
+\paragraph{Long-Horizon Context Management and Memory Anchoring.}
+Even long-context LLMs degrade when key constraints sit amidst noisy middle turns \citep{liu2024lost}. Recent frameworks page working context against external memory \citep[\texttt{MemGPT};][]{packer2023memgpt}, optimize compression prompts \citep[\texttt{ACON};][]{kang2026acon}, evolve prompt playbooks \citep[\texttt{ACE};][]{zhang2026ace}, build procedural task graphs \citep[\texttt{SEPM};][]{liu2026sepm}, or expose compression as a tool \citep[\texttt{CaT};][]{liu2025cat}. However, free-form summarization can drop exact thresholds, file paths, or unfinished steps. Zen Agent's Anchor module bounds observation noise at ingress and re-injects structured pinned facts and plans verbatim across compaction.
+
+\paragraph{Computer-Use Paradigms and Agent Self-Verification.}
+Screen-based GUI agents \citep{cheng2024seeclick,xie2024osworld,xu2025aguvis,qin2025uitars,wang2025opencua,xue2026evocua} and hybrids \citep{agashe2025agents,zhang2026ossymphony,colorbrowser2026} act universally over pixels but incur high latency and coordinate drift over long horizons \citep{yuan2026osworld2}. CLI and coding agents \citep{wang2024codeact,yang2024sweagent,wang2025openhands,merrill2026terminalbench,bechard2026terminal} and code-first hybrids \citep{song2025coact,yang2026stateact} run faster, yet scripts often exit silently on defective values or state. Because unassisted self-correction \citep{yao2023react,shinn2023reflexion} rarely succeeds without external diagnostic signals \citep{kamoi2024selfcorrect}, Verify feeds deterministic deliverable health checks into a rollback-guarded clean-context audit.
+
+\section{Method: Zen Agent}
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.80\textwidth]{figures/fig2_architecture_1216.pdf}
+  \caption{Three-stage closed-loop architecture of Zen Agent: Project (two-tier prioritized tool space), Anchor (noise-bounded context and compaction-proof anchoring), and Verify (health check and rollback-guarded clean-context audit).}
+  \label{fig:arch}
+\end{figure*}
+
+Figure~\ref{fig:arch} shows Zen Agent's closed-loop design. We formalize long-horizon error compounding (Section~\ref{sec:formulation}) and detail Project (Section~\ref{sec:project}), Anchor (Section~\ref{sec:anchor}), and Verify (Section~\ref{sec:verify}), stating each module's design principle before its runtime mechanism.
+
+\subsection{Task Formulation and Long-Horizon Error Compounding}
+\label{sec:formulation}
+We model an open-ended computer task as an interactive decision process given natural-language instruction $g$ and optional user clarification channel $\mathcal{U}$. At step $t$, the environment state $s_t \in \mathcal{S}$ encompasses local workspace files and office documents, databases and application configurations, active browser tabs and session storage, and running background processes. At termination step $T$, an external evaluator checks $M$ requirement predicates $\{c_j(s_T) \in \{0,1\}\}_{j=1}^M$ (with weights $\sum_{j=1}^M w_j = 1$), yielding both partial progress $\bar{\mathcal{C}}_g(s_T) = \sum_{j=1}^M w_j c_j(s_T)$ and strict binary completion:
+\begin{equation}
+  \mathcal{C}_g(s_T) = \prod_{j=1}^{M} c_j(s_T) \in \{0, 1\}.
+  \label{eq:conjunctive}
+\end{equation}
+In long-horizon benchmarks such as \texttt{OSWorld~2.0}, a single task averages $M \approx 27$ checkpoints. Under Equation~\eqref{eq:conjunctive}, even 95\% per-checkpoint reliability yields $0.95^{25} \approx 27.7\%$ full task completion: a single wrong tool choice, one forgotten budget constraint from Turn~3, or one unsubmitted form zeroes out binary success. Zen Agent is designed to raise per-step reliability simultaneously across action selection (Project), state retention (Anchor), and terminal validation (Verify).
+
+\subsection{Project: Two-Tier Prioritized Tool Organization and Stateful Projection}
+\label{sec:project}
+\paragraph{Design Principle.}
+Exposing every software command in one flat list forces the LLM to scan massive descriptions at each turn, increasing latency and selection errors; conversely, hiding all tools behind retrieval buries vital bookkeeping actions (saving constraints or tracking plans) that models rarely retrieve voluntarily. Project adopts a two-tier priority hierarchy: Tier~1 reserves the top-level prompt exclusively for six high-frequency, high-value primitives so reasoning focuses on task logic, while Tier~2 organizes domain software operations on demand behind a unified controller that preserves live application state.
+
+\paragraph{Tier-1 High-Priority Core Interface.}
+At every turn, the LLM sees at most six top-level tools:
+(1)~\texttt{bash} for general shell execution, data processing, and external script extensibility;
+(2)~\texttt{zen\_ctl} as a single structured gateway to Tier-2 application operations and snapshots;
+(3)~\texttt{view\_image} for on-demand visual rendering of documents, slides, or web pages (with an optional 10\% coordinate ruler grid);
+(4)~\texttt{pin\_fact(key, value)} for recording verified task constraints, IDs, and cross-source rules;
+(5)~\texttt{update\_plan(checklist)} for maintaining an explicit step-by-step execution checklist; and
+(6)~\texttt{ask\_user(question)} (enabled when user channel $\mathcal{U}$ is present) for concise clarification of missing or ambiguous requirements.
+Elevating \texttt{pin\_fact} and \texttt{update\_plan} to permanent Tier-1 tools turns memory and planning into explicit high-priority actions invoked throughout execution.
+
+\paragraph{Tier-2 Stateful Domain Projection.}
+Behind \texttt{zen\_ctl}, domain capabilities are discovered on demand (\texttt{discover}) and invoked via uniform observation (\texttt{obs}) and modification (\texttt{mut}) calls following three general abstractions:
+(i)~persistent session management: a background daemon maintains a continuous Chromium session across turns so logins, multi-step forms, and session storage never reset between commands, syncing external config changes without spurious restarts;
+(ii)~structured content summarization: rather than dumping binary archives or raw DOMs, \texttt{obs} extracts compact structural summaries of documents, sheets, fillable PDF forms, and web controls with stable element references; and
+(iii)~protective targeted editing: \texttt{mut} updates requested sections, fields, or cells while preserving template styles and layouts, recalculating spreadsheet formula caches in an isolated headless profile, and synchronizing database write-ahead logs and open desktop processes so edits persist on disk.
+
+\subsection{Anchor: Noise-Bounded Context Governance and Compaction-Proof Anchoring}
+\label{sec:anchor}
+\paragraph{Design Principle.}
+Over a 100-step trajectory, raw observations can exceed millions of characters while task-governing constraints occupy under a thousand tokens. Append-only histories let logs crowd out rules until lossy summarization erases them. Anchor separates transient observations from permanent invariants across initial exploration, output ingress, and history compaction.
+
+\paragraph{Initial Workspace Pre-Staging.}
+Before Turn~1, Anchor runs a fast (<2~s) read-only scan indexing workspace files, pre-opened browser tabs, local service hosts, and mail folders into a compact summary, avoiding dozens of blind exploratory commands in early context.
+
+\paragraph{Output Truncation, Paginated Preview, and Sliding-Window Decay.}
+Any single tool output exceeding $B_{\max} = 12{,}000$ characters is truncated at ingress to a 6,000-character head and 6,000-character tail preview with on-demand pagination for middle pages. Before each turn, sliding-window decay retains only the latest $F = 3$ visual frames and folds tool outputs older than $W = 18$ tool turns (when $>1{,}200$ chars) into brief head-tail digests, cutting cumulative prompt token growth by $\sim$60\%.
+
+\paragraph{Compaction-Proof Fact and Plan Re-Injection.}
+Whenever prompt usage approaches $\tau_{\text{tok}} = 65{,}000$ tokens or $N_{\text{msg}} = 72$ messages, Anchor compacts older intermediate turns $h_{\text{old}}$ into a deterministic digest $\mathcal{D}(h_{\text{old}})$ summarizing up to 40 prior tool actions. Crucially, unlike generic LLM summarization, the external fact store $\mathcal{K}_t$ populated via \texttt{pin\_fact}, the live checklist $\mathcal{P}_t$ maintained via \texttt{update\_plan}, and modified workspace files $\mathcal{F}_t$ are exempt from compression and re-injected verbatim ahead of the latest 26 messages $h_{\text{rec}}$:
+\begin{equation}
+  h'_t = \big[h_{\text{sys}}, h_g, \langle \mathcal{K}_t, \mathcal{P}_t, \mathcal{F}_t, \mathcal{D}(h_{\text{old}})\rangle\big] \oplus h_{\text{rec}}.
+  \label{eq:anchor}
+\end{equation}
+Equation~\eqref{eq:anchor} keeps verified constraints and unfinished plan steps in high-attention positions from Turn~1 to Turn~$T$.
+
+\begin{algorithm}[!t]
+\footnotesize
+\caption{Zen Agent Closed-Loop Execution (Project--Anchor--Verify)}
+\label{alg:zen}
+\begin{algorithmic}[1]
+\Require Task instruction $g$, initial environment $s_0$ (optional user channel $\mathcal{U}$), budget $(T_{\max}, t_{\max})$
+\Ensure Verified terminal state $s_T^*$
+\State Run Turn-0 workspace pre-staging; initialize fact store $\mathcal{K}_0 \gets \emptyset$, plan $\mathcal{P}_0 \gets \emptyset$, context $h_1$
+\For{$t = 1 \dots T_{\max}$ while wall-clock budget remains}
+  \State Decay stale outputs ($>W{=}18$ tool turns, $>F{=}3$ frames); if tokens $>65\text{K}$ or msgs $>72$, compact via Eq.~\eqref{eq:anchor}
+  \State Query LLM over Tier-1 6-tool schema to sample actions $A_t$
+  \If{$A_t = \emptyset$ (proposed completion)}
+    \State Run Verify Stage~A health check $\mathcal{W}(s_t)$ and Stage~B clean-context audit against $(g, \mathcal{K}_t, \mathcal{P}_t)$
+    \State \textbf{if} audit passes with zero alerts \textbf{then break} \textbf{else} append actionable repair items to $h_t$
+  \Else
+    \State Execute $A_t$ via Project tools (updating $\mathcal{K}_t, \mathcal{P}_t$ or Tier-2 session/summary/protective-edit operations)
+    \State Bound each tool output to $B_{\max}{=}12\text{K}$ head-tail preview and append to $h_{t+1}$
+  \EndIf
+\EndFor
+\State Flush persistent browser/database state (rolling back via snapshot \texttt{tx} if post-verify repair raised defect count); \Return $s_T^*$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Verify: Two-Stage Pre-Submission Verification and Rollback Guard}
+\label{sec:verify}
+\paragraph{Design Principle.}
+Self-checks inside a long conversation suffer confirmation bias and lack error signals when silent defects return exit code zero, while unguarded repairs risk breaking valid files. Verify enforces a judge-blind gate (zero access to grading scripts) pairing deterministic deliverable health checks with a rollback-guarded clean-context audit (Algorithm~\ref{alg:zen}).
+
+\paragraph{Stage A: Automated Deliverable Health Check.}
+Upon proposed completion, a fast probe $\mathcal{W}(s_t)$ scans modified deliverables and sessions for silent structural anomalies: zero-byte or corrupted archives, spreadsheet formulas with blank cached values, open desktop apps holding unsaved config locks, and unflushed browser state, emitting concrete repair alerts.
+
+\paragraph{Stage B: Clean-Context Requirement Audit and Snapshot Protection.}
+Next, an independent audit runs in a fresh prompt containing only instruction $g$, pinned facts $\mathcal{K}_t$, plan checklist $\mathcal{P}_t$, latest visual render, and health report $\mathcal{W}(s_t)$ to verify every requirement, path, form submission, and user clarification (requesting a read-only check if an output artifact was never inspected). Before post-audit repairs on long tasks, \texttt{zen\_ctl tx} records an out-of-workspace snapshot (zero \texttt{.git} clutter) and rolls back automatically if a repair increases defects in $\mathcal{W}$.
+
+\section{Experimental Setup}
+\paragraph{Benchmarks and Full-Denominator Evaluation Protocol.}
+We evaluate Zen Agent exclusively on complete official benchmarks using their unmodified upstream grading containers and metrics, retaining any environment-blocked tasks as 0.0 in the full official denominators without deleting or subsampling tasks:
+(1)~\texttt{GCBench} \citep{zhou2026gcbench}: all 440 tasks across 18 desktop applications and 12 workflow categories, measuring strict full-checklist pass rate and wall-clock time;
+(2)~\texttt{OSWorld~2.0} \citep{yuan2026osworld2} and \texttt{OSWorld-Verified} \citep{xie2024osworld}: all 108 long-horizon multi-application workflows (15--35 checkpoints per task, interactive \texttt{ask\_user}, and infeasibility detection) and all 361 official \texttt{test\_nogdrive} desktop tasks across 10 domains, reporting both strict Binary completion ($\mathcal{C}_g{=}1$) and continuous Mean/Partial checkpoint scores ($\bar{\mathcal{C}}_g$);
+(3)~three complete multi-application and office automation suites totaling 1,380 tasks: \texttt{OfficeWorld} \citep[all 180 LibreOffice document, spreadsheet, and presentation editing tasks;][]{lai2026computerrl}, \texttt{OfficeBench} \citep[all 300 cross-application Word/Excel/PDF/email/calendar tasks;][]{wang2024officebench}, and \texttt{OpenComputer} \citep[all 900 publicly released tasks across 32 desktop applications;][]{wei2026opencomputer}; and
+(4)~four complete mechanism-diagnostic and native-CLI boundary suites totaling 774 tasks: \texttt{SWE-Skills-Bench} \citep[all 98 paired skill commits;][]{han2026sweskills}, \texttt{SkillsBench} \citep[all 87 paired tasks;][]{li2026skillsbench}, \texttt{SWE-bench Verified} (all 500 repository issues), and \texttt{Terminal-Bench~2.0} \citep[all 89 command-line engineering tasks;][]{merrill2026terminalbench}.
+
+\paragraph{Controlled Same-Model Baselines and Published Comparisons.}
+To isolate agent architecture from backbone model capacity, all our controlled experiments fix the underlying LLM to \texttt{HY4} under decontaminated containers (zero access to \texttt{zen\_ctl} or \texttt{AGENTS.md} in external baselines) and identical official evaluators:
+(i)~\texttt{DeepSeek-Harness} (the base CLI harness bridged to structured tools without two-tier cognitive anchoring or Verify guards);
+(ii)~\texttt{StateAct*} \citep[same-model reproduction of code-first execution with GUI/web subagents and structural finish gate;][]{yang2026stateact} on all 108 \texttt{OSWorld~2.0} and all 361 \texttt{OSWorld-Verified} tasks (under identical 1,800~s and 600~s caps);
+(iii)~standalone \texttt{OpenAI Codex CLI + CLI-Anything Skills} on all 440 \texttt{GCBench} tasks (and \texttt{OpenComputer}); and
+(iv)~standalone \texttt{OpenAI Codex CLI} on all 180 \texttt{OfficeWorld} tasks (plus same-model baselines on \texttt{OfficeBench}, \texttt{Terminal-Bench~2.0}, and \texttt{SWE-bench Verified}).
+Alongside same-model baselines, we compare against primary-source published GUI and CLI systems from each benchmark's paper and official releases. Statistical significance is assessed via exact two-sided McNemar tests for binary outcomes and 50,000-draw paired permutation tests with 10,000-draw bootstrap 95\% confidence intervals for continuous scores.
+
+\begin{table*}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{0.90\textwidth}{!}{%
+\begin{tabular}{lcccccccccccccc}
+\toprule
+\textbf{System / Tool Organization} & \textbf{All} & \textbf{Time(s)} & \textbf{Vis.} & \textbf{Aud.} & \textbf{Know.} & \textbf{CAD.} & \textbf{Gra.} & \textbf{Doc.} & \textbf{Vid.} & \textbf{Sheet.} & \textbf{Slide.} & \textbf{Comm.} & \textbf{Game} & \textbf{Web} \\
+\midrule
+Qwen3.5-27B (Open-Source GUI) & 19.3 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+EvoCUA-32B (Open-Source GUI) & 23.9 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+Claude Code + CLI-Anything (Opus 4.7) & 24.3 & 248.8 & 41.2 & 20.4 & 8.2 & 36.7 & 17.1 & 12.8 & 39.5 & 5.6 & 15.6 & 0.0 & 100.0 & 5.9 \\
+Codex CLI + CLI-Anything (GPT-5.4) & 24.3 & 254.4 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+Claude Code + CLI-Anything (Sonnet 4.6) & 25.2 & 208.6 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+Codex CLI + CLI-Anything (HY4, Same-Model) & 25.4 & 54.6 & 29.4 & 38.8 & 6.1 & 30.6 & 0.0 & 2.6 & 18.4 & 52.8 & 62.5 & 0.0 & 94.7 & 0.0 \\
+Kimi-K2.6 (Screen-Only GUI) & 38.6 & 1421.2 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+Codex CLI + CLI-Anything (GPT-5.5, Best CLI) & 48.2 & 188.1 & 54.9 & 42.9 & 22.4 & 67.3 & 9.8 & 64.1 & 60.5 & 47.2 & 46.9 & 50.0 & 100.0 & 35.3 \\
+Claude Sonnet 4.6 (Screen-Only GUI) & 49.1 & 245.4 & 43.1 & 69.4 & 34.7 & 63.3 & 56.1 & 25.6 & 50.0 & 33.3 & 34.4 & 45.0 & 84.2 & 70.6 \\
+Claude Opus 4.7 (Screen-Only GUI) & 55.9 & 346.4 & 37.3 & 81.6 & 34.7 & 59.2 & 70.7 & 53.9 & 55.3 & 63.9 & 56.3 & 15.0 & 73.7 & 70.6 \\
+GPT-5.4 (Best Blind Screen-Only GUI) & 59.1 & 455.8 & 47.1 & 73.5 & 42.9 & 46.9 & 51.2 & 51.3 & 60.5 & 61.1 & 78.1 & 70.0 & 84.2 & 88.2 \\
+Zen Agent (Project--Anchor--Verify, HY4) & 66.1 & 227.9 & 60.8 & 44.9 & 53.1 & 67.3 & 75.6 & 82.1 & 55.3 & 58.3 & 78.1 & 100.0 & 94.7 & 64.7 \\
+\bottomrule
+\end{tabular}}
+\caption{Full-denominator pass rates (\%, ordered ascending) and mean execution time across all 440 \texttt{GCBench} tasks and 12 workflows. Published blind GUI and CLI-Anything rows are from \citet{zhou2026gcbench} Table~1 (their grader-informed post-hoc patched skill diagnostic is 69.3\%*). Under identical \texttt{HY4}, Zen Agent improves over \texttt{Codex CLI + CLI-Anything} by $+40.69$~pp (291/440 vs.\ 112/440) and exceeds \texttt{GPT-5.4} GUI by $+7.04$~pp at $2.0\times$ speed.}
+\label{tab:gcbench}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{0.90\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{System / Agent Architecture} & \textbf{Paradigm \& Mechanism} & \textbf{Backbone} & \textbf{OSW-Ver.\ Bin.} & \textbf{OSW-Ver.\ Mean} & \textbf{OSW 2.0 Bin.} & \textbf{OSW 2.0 Part.} \\
+\midrule
+CoAct-1* (Same-Model Reproduction) & Code-First Orchestrator + GUI Operator & HY4 & 14.68 (53/361) & 15.51 & -- & -- \\
+OSWorld-MCP \citep{osworldmcp2026} & CLI/Hybrid + 158 Flat App Tools (ICLR'26) & Claude-4-Sonnet & 49.50 & 43.30 & -- & -- \\
+CoAct-1 \citep{song2025coact} & Code-First Multi-Agent Orchestrator & o3 + o4-mini & -- & 60.76 & -- & -- \\
+OS-Symphony \citep{zhang2026ossymphony} & GUI + Memory + Search + Code (ACL'26) & GPT-5 + UI-TARS & -- & 65.84 & -- & -- \\
+Agent-S3 (Simular, Best-of-10) & Multi-Trajectory GUI + Code Hybrid & Opus 4.5 + GPT-5 & -- & 72.58 & -- & -- \\
+\midrule
+Qwen 3.7-Plus (Official Paper GUI) & OSWorld-V2 Official E2E GUI (500t) & Qwen 3.7-Plus & -- & 73.30 & 2.80 & 21.50 \\
+Kimi 2.6 / MiniMax M3 (Paper GUI) & OSWorld-V2 Official E2E GUI (500t) & Kimi 2.6 / M3 & -- & 73.10 & 4.60 & 22.30 \\
+DeepSeek-Harness (Base Harness) & CLI + Bridged Tools (No Anchor/Verify) & HY4 & 36.57 (132/361) & 38.69 & 6.48 (7/108) & 9.26 \\
+Claude Sonnet 4.6 (Official Paper GUI) & OSWorld-V2 Official E2E GUI (500t) & Claude Sonnet 4.6 & -- & 72.50 & 8.30 & 41.50 \\
+StateAct \citep{yang2026stateact} & Code-First + Subagents + Finish Gate & Claude Sonnet 4.6 & -- & -- & 11.10 & 42.00 \\
+GPT-5.4 / GPT-5.5 (Official Paper GUI) & OSWorld-V2 Official E2E GUI (500t) & GPT-5.4 / 5.5 & -- & 75.00 & 13.00 & 49.50 \\
+Bash-Only CLI \citep{yang2026stateact} & Pure Shell CLI Agent Baseline & Claude Opus 4.8 & -- & -- & 15.70 & 45.90 \\
+Claude Opus 4.7 (Official Paper GUI) & OSWorld-V2 Official E2E GUI (500t) & Claude Opus 4.7 & -- & -- & 18.20 & 48.91 \\
+StateAct* (Same-Model Reproduction) & Code-First + Subagents + Finish Gate & HY4 & 78.67 (284/361) & 81.81 & 19.44 (21/108) & 39.96 \\
+Claude Opus 4.8 \citep{yuan2026osworld2} & Best OSWorld 2.0 Paper Official GUI & Claude Opus 4.8 & -- & -- & 20.60 & 54.80 \\
+Zen Agent (Ours) & Project--Anchor--Verify Closed Loop & HY4 & 73.41 (265/361) & 76.30 & 22.22 (24/108) & 48.47 \\
+\bottomrule
+\end{tabular}}
+\caption{Full-denominator results (\%, ordered ascending by \texttt{OSWorld~2.0} official primary metric Binary \%) across all 361 \texttt{OSWorld-Verified} tasks (600~s cap) and all 108 long-horizon \texttt{OSWorld~2.0} workflows (1,800~s cap) against published baselines from \citet{yuan2026osworld2} and same-backbone \texttt{HY4} agents. While \texttt{StateAct*} leads on shorter single-app tasks, Zen Agent reverses the ordering on 15--35 checkpoint \texttt{OSWorld~2.0} workflows ($+2.78$~pp Binary, $+8.51$~pp Partial, paired permutation $p{=}0.0163$; McNemar $p < 10^{-12}$ and $1.5\times 10^{-5}$ vs.\ \texttt{DeepSeek-Harness}).}
+\label{tab:osworld}
+\end{table*}
+
+\section{Main Results}
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/fig3_main_results_1216.pdf}
+  \caption{Ascending performance comparisons on (a) all 440 \texttt{GCBench} tasks and (b) all 108 long-horizon \texttt{OSWorld~2.0} workflows. Zen Agent leads all blind baselines across both suites.}
+  \label{fig:main}
+\end{figure*}
+
+\subsection{Resolving Tool Overload and Statelessness on GCBench}
+Table~\ref{tab:gcbench} and Figure~\ref{fig:main}a directly test Project's two-tier tool architecture against flat pre-built CLI skills and screen-only GUI agents across all 440 \texttt{GCBench} tasks. When \texttt{OpenAI Codex CLI} is paired with the 40+ flat \texttt{CLI-Anything} skill packages under the exact same \texttt{HY4} model, it achieves only 25.45\% (112/440, 5,384 skill invocations), closely matching published \texttt{Codex + GPT-5.4} (24.3\%) and \texttt{Claude Code + Sonnet 4.6} (25.2\%), while even \texttt{Codex + GPT-5.5} plateaus at 48.2\% due to incomplete static wrapper coverage and stateless session resets (e.g., 0\%--35.3\% on \texttt{Web}, \texttt{Know.}, and \texttt{Gra.}). Replacing sprawling per-app wrappers with Zen Agent's six-tool top-tier schema and Tier-2 stateful projection lifts full-pass accuracy under the identical \texttt{HY4} model to 66.14\% (291/440, 95\% CI $[61.59\%, 70.45\%]$)---a $+40.69$~pp gain over same-model \texttt{Codex CLI + CLI-Anything} and $+17.94$~pp over \texttt{Codex + GPT-5.5}. Simultaneously, Zen Agent outperforms the strongest blind screen-only GUI baseline (\texttt{GPT-5.4}, 59.1\%, 455.8~s/task) by $+7.04$~pp while executing $2.0\times$ faster (227.9~s/task).
+
+\subsection{Short- vs.\ Long-Horizon Crossover on OSWorld-Verified and OSWorld 2.0}
+Table~\ref{tab:osworld} and Figure~\ref{fig:main}b reveal how Anchor and Verify govern performance as task horizon scales from short single-app operations (\texttt{OSWorld-Verified}, 361 tasks) to 15--35 checkpoint cross-application workflows (\texttt{OSWorld~2.0}, 108 tasks):
+(1)~Necessity of closed-loop context and verification beyond tool access: Even with structured tools bridged in, the base \texttt{DeepSeek-Harness} completes only 36.57\% binary / 38.69\% mean on \texttt{OSWorld-Verified} and collapses to 6.48\% binary (7/108) / 9.26\% partial on \texttt{OSWorld~2.0}. Adding Zen Agent's Project--Anchor--Verify loop under the same \texttt{HY4} backbone boosts \texttt{OSWorld-Verified} to 73.41\% binary / 76.30\% mean ($+37.61$~pp, McNemar $p < 10^{-12}$, exceeding ICLR'26 \texttt{OSWorld-MCP}'s 158 flat tools at 49.50\%, ACL'26 \texttt{OS-Symphony} at 65.84\%, and \texttt{GPT-5.4} GUI at 75.00\%) and more than triples binary completion on \texttt{OSWorld~2.0} to 22.22\% (24/108) with 48.47\% partial credit ($+39.21$~pp partial, $p = 1.5\times 10^{-5}$).
+(2)~Horizon crossover against \texttt{StateAct*}: On short-horizon \texttt{OSWorld-Verified} tasks (typically 3--10 steps, where context overflow and session drift rarely occur), ad-hoc Python scripting in same-model \texttt{StateAct*} scores 81.81\% mean vs.\ Zen Agent's 76.30\%. However, once horizon length expands to 15--35 conjunctive checkpoints in \texttt{OSWorld~2.0} (average $\sim$3.4M tokens processed per episode), unanchored history compression and lack of persistent browser session filtering cause severe mid-task drift in \texttt{StateAct*} (19.44\% binary / 39.96\% partial). Zen Agent reverses the ranking on both official metrics, reaching 22.22\% binary and 48.47\% partial ($+8.51$~pp partial gain, 95\% CI $[+1.65, +15.50]$~pp, permutation $p = 0.0163$), while surpassing all seven official GUI baselines in the \texttt{OSWorld~2.0} paper including \texttt{Claude Opus 4.8} (20.60\% binary).
+
+\begin{table}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccl}
+\toprule
+\textbf{Benchmark} & \textbf{Tasks} & \textbf{Baseline System} & \textbf{Official Score} \\
+\midrule
+OfficeWorld & 180 & AutoGLM-OS (OpenAI o3, ICLR'26) & 33.90\% \\
+OfficeWorld & 180 & ComputerRL Online RL (GLM-4.1V) & 43.30\% \\
+OfficeWorld & 180 & OpenAI Codex CLI (HY4, Same-Model) & 52.22\% (94/180) \\
+OfficeWorld & 180 & Zen Agent (HY4, Ours) & 73.33\% (132/180) \\
+\midrule
+OfficeBench & 300 & Official Multi-App Agent (HY4) & 38.67\% (116/300) \\
+OfficeBench & 300 & Official Multi-App Agent (GPT-4o) & 47.00\% \\
+OfficeBench & 300 & AutoGen + G-Memory (GPT-5-mini) & 50.00\% (150/300) \\
+OfficeBench & 300 & SEPM Task-Graph (GPT-5-mini / Qwen3.5) & 54.67\% / 55.67\% \\
+OfficeBench & 300 & SEPM Task-Graph (GLM-5.2, 2026) & 60.67\% (182/300) \\
+OfficeBench & 300 & Zen Agent (HY4, Ours) & 62.67\% (188/300) \\
+\midrule
+OpenComputer & 900 & Claude Code + CLI-Anything (Sonnet 4.6) & 23.05\% (343-sub 67.2\%) \\
+OpenComputer & 900 & Codex CLI + CLI-Anything (HY4) & 29.89\% (269/900) \\
+OpenComputer & 900 & Qwen3.5-27B / Kimi-K2.6 (GUI) & 32.30\% / 58.80\% \\
+OpenComputer & 900 & Zen Agent (HY4, Ours) & 63.78\% (574/900)$^\ddagger$ \\
+\bottomrule
+\end{tabular}}
+\caption{Full-denominator evaluation across three multi-application and office benchmarks (1,380 tasks total) under unmodified official verifiers. $^\ddagger$Co-equal Average Checklist Reward on \texttt{OpenComputer} reaches 76.61\% (surpassing \texttt{Kimi-K2.6} at 70.70\% and matching \texttt{Claude Sonnet 4.6} at 76.60\%).}
+\label{tab:multiapp}
+\end{table}
+
+\subsection{Generality Across Multi-Application and Office Benchmarks}
+Table~\ref{tab:multiapp} confirms consistent gains across 1,380 tasks in three further complete suites:
+(1)~On \texttt{OfficeWorld} (all 180 LibreOffice tasks from ICLR'26 \texttt{ComputerRL}, retaining 16 upstream empty ZIPs as 0.0), standalone \texttt{OpenAI Codex CLI} under identical \texttt{HY4} reaches 52.22\% (94/180), often losing master template inheritance or leaving spreadsheet formulas uncached; Zen Agent's structured summaries, protective edits, and Verify formula check lift accuracy by $+21.11$~pp to 73.33\% (132/180), exceeding \texttt{ComputerRL}'s best RL-trained GUI baseline (43.30\%) by $+30.03$~pp.
+(2)~On \texttt{OfficeBench} (all 300 cross-app workflows spanning Word, Excel, PDF, OCR, email, and calendar), Zen Agent achieves 62.67\% (188/300), outperforming both the original \texttt{GPT-4o} multi-app agent (47.00\%) and recent 2026 task-graph multi-agent baselines \citep[\texttt{SEPM} across \texttt{GPT-5-mini}, \texttt{Qwen3.5-27B}, and \texttt{GLM-5.2}, 54.67\%--60.67\%;][]{liu2026sepm}.
+(3)~On \texttt{OpenComputer} (all 900 released tasks across 32 desktop apps), where static \texttt{CLI-Anything} wrappers support only 14/33 apps (23.05\% full-set equivalent), Zen Agent reaches 63.78\% full success (574/900) and 76.61\% checklist reward.
+
+\section{Mechanism and Scope Analysis}
+\label{sec:analysis}
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/fig4_mechanism_1216.pdf}
+  \caption{Mechanism diagnostics under fixed \texttt{HY4}. (a) Score-strata distribution across all 108 \texttt{OSWorld~2.0} workflows: Anchor and Verify reduce non-visual zero-score failures from 87 (\texttt{DeepSeek-Harness}) and 47 (\texttt{StateAct*}) to 32. (b) Controlled same-model gains of Zen Agent across six complete benchmarks.}
+  \label{fig:mechanism}
+\end{figure*}
+
+\paragraph{Why Two-Tier Tool Prioritization Outperforms Flat Skill Catalogs (Project).}
+Paired experiments across skill benchmarks directly validate our diagnosis of Bottleneck~1. On \texttt{SWE-Skills-Bench} (all 98 repository commits, Table~\ref{tab:boundary}), injecting verbose static \texttt{SKILL.md} manuals into the prompt degrades test pass ratio from 66.97\% to 63.99\% ($-2.98$~pp), confirming that lengthy tool documentation dilutes model focus \citep{han2026sweskills}, whereas concise procedural hints on \texttt{SkillsBench} (87 tasks) yield $+14.95$~pp (32.18\% $\to$ 47.13\%). Similarly, across the 10 domains of \texttt{OSWorld-Verified} (Appendix Table~\ref{tab:domains}), the base \texttt{DeepSeek-Harness} already scores 70.21\% on self-contained \texttt{Calc} files but collapses to 6.52\% on \texttt{Chrome}, 23.00\% on \texttt{VLC}, and 36.38\% on \texttt{Multi-Apps} due to stateless browser restarts and app config lock clashes; Project's persistent browser daemon and protective state sync raise these to 65.22\% ($+58.70$~pp), 92.22\% ($+69.22$~pp), and 76.18\% ($+39.80$~pp).
+
+\paragraph{How Context Anchoring and Pre-Submission Verification Curb Long-Horizon Drift (Anchor \& Verify).}
+Figure~\ref{fig:mechanism}a breaks down all 108 \texttt{OSWorld~2.0} trajectories by checkpoint completion strata (Appendix Table~\ref{tab:v2_strata}). Without output decay and compaction-exempt anchoring, \texttt{DeepSeek-Harness} suffers 87 non-visual zero-score failures; \texttt{StateAct*} reduces zero-outs to 47 via Python scripting, yet still loses partial progress on multi-turn browser and cross-source rule tasks. By bounding single outputs to 12K previews, decaying outputs older than 18 tool turns, and re-injecting \texttt{pin\_fact} ($\mathcal{K}_t$) and \texttt{update\_plan} ($\mathcal{P}_t$) verbatim across compactions, Zen Agent cuts non-visual zero-outs to 32 and expands high-completion ($\ge 0.70$) workflows from 40/108 to 48/108 while using slightly fewer tokens per task (3.37M vs.\ 3.52M). In a representative 32-checkpoint travel-reimbursement workflow (\texttt{T034}), unanchored agents either lost the live web form session (0.00) or forgot an email budget cap and missed one user clarification item (31/32 = 0.9688, binary 0); Project kept the live browser session intact, Anchor preserved the pinned budget cap across three compactions, and Verify caught the unapplied \texttt{ask\_user} answer to reach 32/32 (1.0000).
+
+\begin{table}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcll}
+\toprule
+\textbf{Diagnostic / CLI Suite} & \textbf{Tasks} & \textbf{Zen Agent (HY4)} & \textbf{Comparison / Mechanism Finding} \\
+\midrule
+SWE-Skills-Bench & 98$\times$2 & 66.97 $\to$ 63.99\% ($-2.98$) & Verbose static \texttt{SKILL.md} dilutes attention \\
+SkillsBench & 87$\times$2 & 32.18 $\to$ 47.13\% ($+14.95$) & Concise on-demand guidance aids execution \\
+Terminal-Bench 2.0 & 89 & 43.82\% (39/89) & Claude Code Sonnet 4.5: 40.1\%; mini-SWE (HY4): 35.96\% \\
+SWE-bench Verified & 500 & 56.60\% (283/500) & OpenHands Sonnet 3.5: 53.0\%; mini-SWE (HY4): 48.00\% \\
+\bottomrule
+\end{tabular}}
+\caption{Skill-overload diagnostics and native-CLI scope boundary across four complete suites (774 tasks).}
+\label{tab:boundary}
+\end{table}
+
+\paragraph{Scope Boundary on Pure Native-CLI Benchmarks.}
+Table~\ref{tab:boundary} also delineates Zen Agent's scope boundary. On pure software-engineering and terminal suites---\texttt{SWE-bench Verified} (500 issues, 56.60\%, outperforming published \texttt{OpenHands + Claude 3.5 Sonnet} at 53.00\% and \texttt{SWE-agent} at 33.60\%) and \texttt{Terminal-Bench~2.0} (89 tasks, 43.82\%, outperforming \texttt{Claude Code + Sonnet 4.5} at 40.10\%)---tasks already reside in plain-text Git repositories and shell environments with zero multi-app session state or binary office deliverables. Here Tier-2 domain tools incur zero overhead (0 unnecessary calls on \texttt{SWE-bench}), and remaining headroom is governed primarily by the base LLM's low-level systems coding capacity.
+
+\section{Conclusion}
+We presented Zen Agent, a closed-loop agent framework addressing three core bottlenecks of CLI agents on complex computer workflows: tool space overload, long-horizon context flooding with constraint forgetting, and silent execution defects. By coupling two-tier prioritized tool organization and stateful projection (Project), paginated output decay and compaction-proof fact/plan anchoring (Anchor), and health-checked clean-context verification with rollback safety (Verify), Zen Agent consistently outperforms same-backbone CLI/skill baselines and matches or surpasses strong published GUI agents across complete multi-application benchmarks.
+
+\clearpage
+\section*{Limitations}
+First, while 99.25\% of the 3,599 tasks in our rule-based screening do not require continuous real-time visual mouse loops, static on-demand visual rendering (\texttt{view\_image} with coordinate grids) remains less agile than pixel-level interactive loops on fine-grained 2D graphic manipulation tasks (reflected in Zen Agent trailing \texttt{StateAct*} on single-app \texttt{GIMP} and \texttt{Impress} tasks in Appendix Table~\ref{tab:domains}), and the 0.75\% live 3D/OpenGL/canvas tasks cannot execute in headless CPU-only containers (retained as 0.0 in all full denominators). Second, Project currently uses a fixed two-tier priority boundary (six permanent Tier-1 core tools over on-demand Tier-2 domain operations); learning adaptive multi-level tool hierarchies from interaction traces is a promising future direction. Third, our controlled experiments fix the backbone model to \texttt{HY4}; pairing Zen Agent with stronger frontier backbones (such as \texttt{Claude Opus} or \texttt{GPT-5} series models) is expected to further lift absolute ceilings on both multi-application workflows and native coding benchmarks.
+
+\section*{Ethics Statement}
+All evaluations in this work are conducted inside isolated local Docker containers over publicly released academic benchmarks, involving no private user data, human subjects, or live external production services. Because autonomous CLI agents can modify local files, databases, and authenticated web sessions rapidly, real-world deployments should retain Zen Agent's out-of-workspace snapshot rollback (\texttt{zen\_ctl tx}), enforce explicit directory and domain allowlists, and require human confirmation before irreversible external transactions.
+
+\bibliography{custom}
+
+\clearpage
+\appendix
+\section{Rule-Based Screening of Continuous Visual Dependencies}
+\label{app:screening}
+Table~\ref{tab:reducibility} summarizes our rule-based screening across 3,599 official tasks from 12 public computer-use and coding benchmarks. A task is flagged only when its official specification or environment requires continuous real-time visual rendering, live X11 window-focus events, 3D/WebGL hardware loops, or freehand raster canvas trajectories (27/3,599 = 0.75\%); the remaining 99.25\% (3,572/3,599) operate over discrete files, documents, databases, web DOM/HTTP states, or terminal environments where on-demand static visual inspection suffices.
+
+\begin{table}[!ht]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Benchmark Suite} & \textbf{Total} & \textbf{Discrete/CLI} & \textbf{Live Vis.} & \textbf{Discrete (\%)} \\
+\midrule
+MiniWoB++ (All Envs) & 128 & 120 & 8 & 93.75 \\
+OSWorld 2.0 \citep{yuan2026osworld2} & 108 & 103 & 5 & 95.37 \\
+OSWorld \citep{xie2024osworld} & 369 & 355 & 14 & 96.21 \\
+GCBench \citep{zhou2026gcbench} & 440 & 440 & 0 & 100.00 \\
+OpenComputer \citep{wei2026opencomputer} & 900 & 900 & 0 & 100.00 \\
+OfficeBench \citep{wang2024officebench} & 300 & 300 & 0 & 100.00 \\
+OfficeWorld \citep{lai2026computerrl} & 180 & 180 & 0 & 100.00 \\
+SpreadsheetBench & 400 & 400 & 0 & 100.00 \\
+Terminal-Bench 2.0 & 89 & 89 & 0 & 100.00 \\
+SkillsBench & 87 & 87 & 0 & 100.00 \\
+SWE-bench \& SWE-Skills & 598 & 598 & 0 & 100.00 \\
+\midrule
+Total (12 Public Suites) & 3,599 & 3,572 & 27 & 99.25 (0.75\% Live Vis.) \\
+\bottomrule
+\end{tabular}}
+\caption{Rule-based screening of continuous live visual dependencies across 3,599 official benchmark tasks. All 27 flagged live-visual tasks and any operational blockers are retained as 0.0 in full official denominators.}
+\label{tab:reducibility}
+\end{table}
+
+\section{OSWorld 2.0 Long-Horizon Score Strata and Runtime Details}
+\label{app:strata}
+Table~\ref{tab:v2_strata} details the checkpoint score-strata distribution across all 108 \texttt{OSWorld~2.0} workflows for \texttt{DeepSeek-Harness}, same-model \texttt{StateAct*}, and \texttt{Zen Agent} under fixed \texttt{HY4} and unmodified \texttt{Task\_XXX.evaluate} grading scripts.
+
+\begin{table}[!ht]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{OSWorld 2.0 Score Stratum (All 108 Tasks)} & \textbf{DeepSeek-Harness} & \textbf{StateAct* (HY4)} & \textbf{Zen Agent (HY4)} \\
+\midrule
+Full Completion ($\mathcal{C}_g = 1.00$) & 7 (6.48\%) & 21 (19.44\%) & 24 (22.22\%) \\
+Near-Complete ($\bar{\mathcal{C}}_g \in [0.70, 1.00)$) & 1 & 19 & 24 \\
+Partial Progress ($\bar{\mathcal{C}}_g \in (0.00, 0.70)$) & 8 & 16 & 23 \\
+Non-Visual Zero ($\bar{\mathcal{C}}_g = 0.00$, Drift/Forgot) & 87 & 47 & 32 \\
+Live 3D/OpenGL Blocked ($\bar{\mathcal{C}}_g = 0.00$) & 5 & 5 & 5 \\
+\midrule
+Mean Partial Score (\%) / Avg Tokens & 9.26\% / 0.16M & 39.96\% / 3.52M & 48.47\% / 3.37M \\
+\bottomrule
+\end{tabular}}
+\caption{Full 108-task checkpoint score-strata breakdown on \texttt{OSWorld~2.0} under fixed \texttt{HY4}.}
+\label{tab:v2_strata}
+\end{table}
+
+\section{Per-Domain Breakdown on OSWorld-Verified}
+\label{app:domains}
+Table~\ref{tab:domains} reports per-domain Binary and Mean scores across all 361 official \texttt{OSWorld-Verified} tasks under fixed \texttt{HY4}.
+
+\begin{table}[!ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{OSWorld-Verified Domain} & \textbf{Tasks} & \textbf{DeepSeek-Harness} & \textbf{StateAct* (HY4)} & \textbf{Zen Agent (HY4)} \\
+\midrule
+Chrome Browser & 46 & 6.52 / 6.52 & 63.04 / 65.06 & 65.22 / 65.22 \\
+VLC Media Player & 17 & 11.76 / 23.00 & 82.35 / 98.22 & 76.47 / 92.22 \\
+System \& File Management & 24 & 20.83 / 20.83 & 87.50 / 87.50 & 75.00 / 75.00 \\
+GIMP Image Editing & 26 & 26.92 / 26.92 & 92.31 / 92.31 & 69.23 / 69.23 \\
+Multi-Apps Workflows & 93 & 32.26 / 36.38 & 72.04 / 78.29 & 69.89 / 76.18 \\
+Thunderbird Mail & 15 & 40.00 / 40.00 & 86.67 / 86.67 & 80.00 / 80.00 \\
+LibreOffice Impress & 47 & 40.43 / 42.37 & 72.34 / 74.29 & 63.83 / 65.76 \\
+VS Code & 23 & 52.17 / 52.17 & 86.96 / 86.96 & 86.96 / 86.96 \\
+LibreOffice Writer & 23 & 65.22 / 69.56 & 82.61 / 86.95 & 86.96 / 91.29 \\
+LibreOffice Calc & 47 & 70.21 / 70.21 & 91.49 / 91.49 & 82.98 / 82.98 \\
+\midrule
+All 361 Official Tasks & 361 & 36.57 / 38.69 & 78.67 / 81.81 & 73.41 / 76.30 \\
+\bottomrule
+\end{tabular}}
+\caption{Per-domain Binary / Mean scores (\%) across all 361 \texttt{OSWorld-Verified} tasks under fixed \texttt{HY4}, isolating gains on session-stateful domains (\texttt{Chrome}, \texttt{VLC}, \texttt{Multi-Apps}).}
+\label{tab:domains}
+\end{table}
+
+\end{document}

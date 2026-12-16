@@ -1,0 +1,313 @@
+\begin{thebibliography}{38}
+\providecommand{\natexlab}[1]{#1}
+
+\bibitem[{Agashe et~al.(2025)Agashe, Wong, Tu, Yang, Li, and
+  Wang}]{agashe2025agents}
+Saaket Agashe, Kyle Wong, Vincent Tu, Jiachen Yang, Ang Li, and Xin~Eric Wang.
+  2025.
+\newblock {Agent S2}: A compositional generalist-specialist framework for
+  computer use agents.
+\newblock In \emph{Proceedings of the Second Conference on Language Modeling
+  (COLM)}.
+
+\bibitem[{B{\'e}chard et~al.(2026)B{\'e}chard, Marquez~Ayala, Chen, Skelton,
+  Davasam, Sunkara, Yadav, and Rajeswar}]{bechard2026terminal}
+Patrice B{\'e}chard, Orlando Marquez~Ayala, Emily Chen, Jordan Skelton, Sagar
+  Davasam, Srinivas Sunkara, Vikas Yadav, and Sai Rajeswar. 2026.
+\newblock Terminal agents suffice for enterprise automation.
+\newblock \emph{Transactions on Machine Learning Research (TMLR)}.
+
+\bibitem[{Cheng et~al.(2024)Cheng, Sun, Chu, Xu, Li, Zhang, and
+  Wu}]{cheng2024seeclick}
+Kanzhi Cheng, Qiushi Sun, Yougang Chu, Fangzhi Xu, Yantao Li, Jianbing Zhang,
+  and Zhiyong Wu. 2024.
+\newblock \href {https://aclanthology.org/2024.acl-long.505/} {{SeeClick}:
+  Harnessing {GUI} grounding for advanced visual {GUI} agents}.
+\newblock In \emph{Proceedings of the 62nd Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pages 9313--9332.
+
+\bibitem[{Du et~al.(2024)Du, Wei, and Zhang}]{du2024anytool}
+Yu~Du, Fangyun Wei, and Hongyang Zhang. 2024.
+\newblock {AnyTool}: Self-reflective, hierarchical agents for large-scale {API}
+  calls.
+\newblock In \emph{Proceedings of the 41st International Conference on Machine
+  Learning (ICML)}.
+
+\bibitem[{Han et~al.(2026)Han, Zhang, Song, Fang, Chen, Sun, and
+  Hu}]{han2026sweskills}
+Tingxu Han, Yi~Zhang, Wei Song, Chunrong Fang, Zhenyu Chen, Youcheng Sun, and
+  Lijie Hu. 2026.
+\newblock {SWE-Skills-Bench}: Do agent skills actually help in real-world
+  software engineering?
+\newblock \emph{arXiv preprint arXiv:2603.15401}.
+
+\bibitem[{Jia et~al.(2026)Jia, Liao, Zhang, Xu, Xie, Jiang, Yan, Liu, Ye, and
+  Huang}]{osworldmcp2026}
+Hongrui Jia, Jitong Liao, Xi~Zhang, Haiyang Xu, Tianbao Xie, Chaoya Jiang, Ming
+  Yan, Si~Liu, Wei Ye, and Fei Huang. 2026.
+\newblock {OSWorld-MCP}: Benchmarking {MCP} tool invocation in computer-use
+  agents.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Kamoi et~al.(2024)Kamoi, Zhang, Zhang, Han, and
+  Zhang}]{kamoi2024selfcorrect}
+Ryo Kamoi, Yusen Zhang, Nan Zhang, Jiawei Han, and Rui Zhang. 2024.
+\newblock \href {https://aclanthology.org/2024.tacl-1.78/} {When can {LLMs}
+  actually correct their own mistakes? a critical survey of self-correction of
+  {LLMs}}.
+\newblock \emph{Transactions of the Association for Computational Linguistics
+  (TACL)}, 12:1417--1440.
+
+\bibitem[{Kang et~al.(2026)Kang, Chen, Han, Inan et~al.}]{kang2026acon}
+Minki Kang, Wei-Ning Chen, Dongge Han, Huseyin~A. Inan, et~al. 2026.
+\newblock {ACON}: Optimizing context compression for long-horizon {LLM} agents.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Lai et~al.(2026)Lai, Liu, Zhao, Xu, Zhang, Jing, Ren, Yao, Dong, and
+  Tang}]{lai2026computerrl}
+Hanyu Lai, Xiao Liu, Yanxiao Zhao, Han Xu, Hanchen Zhang, Bohao Jing, Yanyu
+  Ren, Shuntian Yao, Yuxiao Dong, and Jie Tang. 2026.
+\newblock {ComputerRL}: Scaling end-to-end online reinforcement learning for
+  computer use agents.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Li et~al.(2026)Li, Liu, Chen, You, Di, He, Zheng, Choe, Sun, Wang
+  et~al.}]{li2026skillsbench}
+Xiangyi Li, Yimin Liu, Wenbo Chen, Bingran You, Zonglin Di, Yifeng He, Shenghan
+  Zheng, Kyoung~Whan Choe, Jiankai Sun, Shuyi Wang, et~al. 2026.
+\newblock {SkillsBench}: Benchmarking how well agent skills work across diverse
+  tasks.
+\newblock \emph{arXiv preprint arXiv:2602.12670}.
+
+\bibitem[{Liu et~al.(2024)Liu, Lin, Hewitt, Paranjape, Bevilacqua, Petroni, and
+  Liang}]{liu2024lost}
+Nelson~F. Liu, Kevin Lin, John Hewitt, Ashwin Paranjape, Michele Bevilacqua,
+  Fabio Petroni, and Percy Liang. 2024.
+\newblock \href {https://aclanthology.org/2024.tacl-1.9/} {Lost in the middle:
+  How language models use long contexts}.
+\newblock \emph{Transactions of the Association for Computational Linguistics
+  (TACL)}, 12:157--173.
+
+\bibitem[{Liu et~al.(2025)Liu, Jiang, Yang, Li et~al.}]{liu2025cat}
+Shukai Liu, Bo~Jiang, Jian Yang, Yizhi Li, et~al. 2025.
+\newblock Context as a tool: Context management for long-horizon {SWE}-agents.
+\newblock \emph{arXiv preprint arXiv:2512.22087}.
+
+\bibitem[{Liu et~al.(2026)Liu, Zhao, Sun, Zhang, and Su}]{liu2026sepm}
+Yi~Liu, Junwei Zhao, Li~Sun, Jiansong Zhang, and Sen Su. 2026.
+\newblock {SEPM}: Self-evolving procedural memory grounded in task graphs for
+  multi-agent collaboration.
+\newblock \emph{arXiv preprint arXiv:2610.14515}.
+
+\bibitem[{Merrill et~al.(2026)Merrill, Shaw et~al.}]{merrill2026terminalbench}
+Mike~A. Merrill, Alexander~G. Shaw, et~al. 2026.
+\newblock {Terminal-Bench}: Benchmarking agents on hard, realistic tasks in
+  command line interfaces.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Nguyen et~al.(2025)Nguyen, Chen, Wang, Wu, Park, Hu, Lyu, Wu, Aponte,
+  Xia et~al.}]{nguyen2025guisurvey}
+Dang Nguyen, Jian Chen, Yu~Wang, Gang Wu, Namyong Park, Zhengmian Hu, Hanjia
+  Lyu, Junda Wu, Ryan Aponte, Yu~Xia, et~al. 2025.
+\newblock \href {https://aclanthology.org/2025.findings-acl.1158/} {{GUI}
+  agents: A survey}.
+\newblock In \emph{Findings of the Association for Computational Linguistics:
+  ACL 2025}.
+
+\bibitem[{Packer et~al.(2023)Packer, Wooders, Lin, Fang, Patil, Stoica, and
+  Gonzalez}]{packer2023memgpt}
+Charles Packer, Sarah Wooders, Kevin Lin, Vivian Fang, Shishir~G. Patil, Ion
+  Stoica, and Joseph~E. Gonzalez. 2023.
+\newblock {MemGPT}: Towards {LLMs} as operating systems.
+\newblock \emph{arXiv preprint arXiv:2310.08560}.
+
+\bibitem[{Patil et~al.(2024)Patil, Zhang, Wang, and
+  Gonzalez}]{patil2024gorilla}
+Shishir~G. Patil, Tianjun Zhang, Xin Wang, and Joseph~E. Gonzalez. 2024.
+\newblock {Gorilla}: Large language model connected with massive {APIs}.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}.
+
+\bibitem[{Qin et~al.(2024)Qin, Liang, Ye, Zhu, Yan, Lu, Lin, Cong, Tang, Qian,
+  Zhao, Hong, Tian, Xie, Zhou, Gerstein, Li, Liu, and Sun}]{qin2024toolllm}
+Yujia Qin, Shihao Liang, Yining Ye, Kunlun Zhu, Lan Yan, Yaxi Lu, Yankai Lin,
+  Xin Cong, Xiangru Tang, Bill Qian, Sihan Zhao, Lauren Hong, Runchu Tian,
+  Ruobing Xie, Jie Zhou, Mark Gerstein, Dahai Li, Zhiyuan Liu, and Maosong Sun.
+  2024.
+\newblock {ToolLLM}: Facilitating large language models to master 16000+
+  real-world {APIs}.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Qin et~al.(2025)Qin, Ye, Fang et~al.}]{qin2025uitars}
+Yujia Qin, Yining Ye, Junjie Fang, et~al. 2025.
+\newblock {UI-TARS}: Pioneering automated {GUI} interaction with native agents.
+\newblock \emph{arXiv preprint arXiv:2501.12326}.
+
+\bibitem[{Shinn et~al.(2023)Shinn, Cassano, Gopinath, Narasimhan, and
+  Yao}]{shinn2023reflexion}
+Noah Shinn, Federico Cassano, Ashwin Gopinath, Karthik Narasimhan, and Shunyu
+  Yao. 2023.
+\newblock {Reflexion}: Language agents with verbal reinforcement learning.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}.
+
+\bibitem[{Song et~al.(2025)Song, Dai, Prabhu, Zhang, Shi, Li, Li, Savarese,
+  Chen, Zhao, Xu, and Xiong}]{song2025coact}
+Linxin Song, Yutong Dai, Viraj Prabhu, Jieyu Zhang, Taiwei Shi, Li~Li, Junnan
+  Li, Silvio Savarese, Zeyuan Chen, Jieyu Zhao, Ran Xu, and Caiming Xiong.
+  2025.
+\newblock {CoAct-1}: Computer-using multi-agent system with coding actions.
+\newblock \emph{arXiv preprint arXiv:2508.03923}.
+
+\bibitem[{Wang et~al.(2026)Wang, Zhou, Zhang, Wang, Liu, Zhang, Lou, Zhang,
+  Deng, and Wang}]{colorbrowser2026}
+Jihong Wang, Jiamu Zhou, Weiming Zhang, Teng Wang, Weiwen Liu, Zhuosheng Zhang,
+  Xingyu Lou, Weinan Zhang, Huarong Deng, and Jun Wang. 2026.
+\newblock \href {https://aclanthology.org/2026.acl-industry.46/}
+  {{ColorBrowserAgent}: Complex long-horizon browser agent with adaptive
+  knowledge evolution}.
+\newblock In \emph{Proceedings of the 64th Annual Meeting of the Association
+  for Computational Linguistics (Volume 6: Industry Track)}.
+
+\bibitem[{Wang et~al.(2024{\natexlab{a}})Wang, Chen, Yuan, Zhang, Li, Peng, and
+  Ji}]{wang2024codeact}
+Xingyao Wang, Yangyi Chen, Lifan Yuan, Yizhe Zhang, Yunzhu Li, Hao Peng, and
+  Heng Ji. 2024{\natexlab{a}}.
+\newblock Executable code actions elicit better {LLM} agents.
+\newblock In \emph{Proceedings of the 41st International Conference on Machine
+  Learning (ICML)}.
+
+\bibitem[{Wang et~al.(2025{\natexlab{a}})Wang, Li, Song, Xu, Tang, Zhuge, Pan,
+  Song, Li, Singh et~al.}]{wang2025openhands}
+Xingyao Wang, Boxuan Li, Yufan Song, Frank~F. Xu, Xiangru Tang, Mingchen Zhuge,
+  Jiayi Pan, Yueqi Song, Bowen Li, Jaskirat Singh, et~al. 2025{\natexlab{a}}.
+\newblock {OpenHands}: An open platform for {AI} software developers as
+  generalist agents.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Wang et~al.(2025{\natexlab{b}})Wang, Wang, Lu
+  et~al.}]{wang2025opencua}
+Xinyuan Wang, Bowen Wang, Dunjie Lu, et~al. 2025{\natexlab{b}}.
+\newblock {OpenCUA}: Open foundations for computer-use agents.
+\newblock \emph{arXiv preprint arXiv:2508.09123}.
+
+\bibitem[{Wang et~al.(2024{\natexlab{b}})Wang, Cui, Zhong
+  et~al.}]{wang2024officebench}
+Zilong Wang, Yuedong Cui, Li~Zhong, et~al. 2024{\natexlab{b}}.
+\newblock {OfficeBench}: Benchmarking language agents across multiple
+  applications for office automation.
+\newblock \emph{arXiv preprint arXiv:2407.19056}.
+
+\bibitem[{Wei et~al.(2026)Wei, Zhou, Zhang, Zhao, Song, Cohan, and
+  Zhao}]{wei2026opencomputer}
+Jinbiao Wei, Xiao Zhou, Siyue Zhang, Yilun Zhao, Tingyu Song, Arman Cohan, and
+  Chen Zhao. 2026.
+\newblock {OpenComputer}: Scaling realistic multi-application desktop
+  environments for computer-use agents.
+\newblock \emph{arXiv preprint arXiv:2605.19769}.
+
+\bibitem[{Xie et~al.(2024)Xie, Zhang, Chen, Li, Zhao, Cao, Hua, Cheng, Shin,
+  Lei, Liu, Xu, Zhou, Savarese, Xiong, Zhong, and Yu}]{xie2024osworld}
+Tianbao Xie, Danyang Zhang, Jixuan Chen, Xiaochuan Li, Siheng Zhao, Ruisheng
+  Cao, Toh~Jing Hua, Zhoujun Cheng, Dongchan Shin, Fangyu Lei, Yitao Liu,
+  Yiheng Xu, Shuyan Zhou, Silvio Savarese, Caiming Xiong, Victor Zhong, and Tao
+  Yu. 2024.
+\newblock {OSWorld}: Benchmarking multimodal agents for open-ended tasks in
+  real computer environments.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS),
+  Datasets and Benchmarks Track}.
+
+\bibitem[{Xu et~al.(2025)Xu, Wang, Wang, Lu, Xie, Saha, Sahoo, Yu, and
+  Xiong}]{xu2025aguvis}
+Yiheng Xu, Zekun Wang, Junli Wang, Dunjie Lu, Tianbao Xie, Amrita Saha, Doyen
+  Sahoo, Tao Yu, and Caiming Xiong. 2025.
+\newblock {Aguvis}: Unified pure vision agents for autonomous {GUI}
+  interaction.
+\newblock In \emph{Proceedings of the 42nd International Conference on Machine
+  Learning (ICML)}.
+
+\bibitem[{Xue et~al.(2026)Xue, Peng, Huang, Guo, Han, Wang, Wang, Qiu
+  et~al.}]{xue2026evocua}
+Taofeng Xue, Chong Peng, Mianqiu Huang, Linsen Guo, Tiancheng Han, Haozhe Wang,
+  Jianing Wang, Xipeng Qiu, et~al. 2026.
+\newblock {EvoCUA}: Evolving computer-use agents via learning from scalable
+  synthetic experience.
+\newblock \emph{arXiv preprint arXiv:2601.15876}.
+
+\bibitem[{Yang et~al.(2026{\natexlab{a}})Yang, Jin, Wu, Liu, Sun, Li, Xie, Liu,
+  Xu, Cheng, Wang, Li, Qiao, Wang, and Ding}]{zhang2026ossymphony}
+Bowen Yang, Kaiming Jin, Zhenyu Wu, Zhaoyang Liu, Qiushi Sun, Zehao Li,
+  JingJing Xie, Zhoumianze Liu, Fangzhi Xu, Kanzhi Cheng, Yian Wang, Qingyun
+  Li, Yu~Qiao, Zun Wang, and Zichen Ding. 2026{\natexlab{a}}.
+\newblock \href {https://aclanthology.org/2026.acl-long.1021/} {{OS-Symphony}:
+  A holistic framework for robust and generalist computer-using agents}.
+\newblock In \emph{Proceedings of the 64th Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}.
+
+\bibitem[{Yang et~al.(2024)Yang, Jimenez, Wettig et~al.}]{yang2024sweagent}
+John Yang, Carlos~E. Jimenez, Alexander Wettig, et~al. 2024.
+\newblock {SWE-agent}: Agent-computer interfaces enable automated software
+  engineering.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}.
+
+\bibitem[{Yang et~al.(2026{\natexlab{b}})Yang, Jian, Luo, Zhao, Dai, Shi, Yan,
+  Liew, Savarese, and Li}]{yang2026stateact}
+Yan Yang, Xiangru Jian, Ziyang Luo, Zirui Zhao, Yutong Dai, Ziji Shi, Hanshu
+  Yan, Jun~Hao Liew, Silvio Savarese, and Junnan Li. 2026{\natexlab{b}}.
+\newblock {StateAct}: Program state, before pixels, for long-horizon
+  computer-use agents.
+\newblock \emph{arXiv preprint arXiv:2607.22798}.
+
+\bibitem[{Yao et~al.(2023)Yao, Zhao, Yu, Du, Shafran, Narasimhan, and
+  Cao}]{yao2023react}
+Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan,
+  and Yuan Cao. 2023.
+\newblock {ReAct}: Synergizing reasoning and acting in language models.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Yuan et~al.(2026)Yuan, Zhou, Xiong, Wu, Sun, Song, Cui, Wang, Wu, Li,
+  Lu, Lu, Zhen, Wang, Deng, Yang, Chen, Zheng, Su, Yu, Zou, Agashe, Lu, Kaur,
+  Qi, Chen, Sala, Liu, Lin, Yu, Su, Reddy, Wang, Qi, Xie, and
+  Yu}]{yuan2026osworld2}
+Mengqi Yuan, Zilong Zhou, Xinzhuang Xiong, Weiming Wu, Jiayang Sun, Jiamin
+  Song, Kaiqian Cui, Bowen Wang, Haoyuan Wu, Yitong Li, Dunjie Lu, Haikong Lu,
+  Qi~Zhen, Xinyuan Wang, Jiaqi Deng, Yuhao Yang, Cheng Chen, Boyuan Zheng, Alex
+  Su, and 17 others. 2026.
+\newblock {OSWorld 2.0}: Benchmarking computer use agents on long-horizon
+  real-world tasks.
+\newblock \emph{arXiv preprint arXiv:2606.29537}.
+
+\bibitem[{Zhang et~al.(2026)Zhang, Hu, Upasani, Ma, Hong, Kamanuru, Rainton,
+  Wu, Ji, Li, Thakker, Zou, and Olukotun}]{zhang2026ace}
+Qizheng Zhang, Changran Hu, Shubhangi Upasani, Boyuan Ma, Fenglu Hong,
+  Vamsidhar Kamanuru, Jay Rainton, Chen Wu, Mengmeng Ji, Hanchen Li, Urmish
+  Thakker, James Zou, and Kunle Olukotun. 2026.
+\newblock Agentic context engineering: Evolving contexts for self-improving
+  language models.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Zhou et~al.(2024)Zhou, Xu, Zhu et~al.}]{zhou2024webarena}
+Shuyan Zhou, Frank~F. Xu, Hao Zhu, et~al. 2024.
+\newblock {WebArena}: A realistic web environment for building autonomous
+  agents.
+\newblock In \emph{Proceedings of the International Conference on Learning
+  Representations (ICLR)}.
+
+\bibitem[{Zhou et~al.(2026)Zhou, Zhang, Zhao, Wei, Song, Cohan, and
+  Zhao}]{zhou2026gcbench}
+Xiao Zhou, Siyue Zhang, Yilun Zhao, Jinbiao Wei, Tingyu Song, Arman Cohan, and
+  Chen Zhao. 2026.
+\newblock {GUI} vs. {CLI}: Execution bottlenecks in screen-only and
+  skill-mediated computer-use agents.
+\newblock \emph{arXiv preprint arXiv:2606.24551}.
+
+\end{thebibliography}

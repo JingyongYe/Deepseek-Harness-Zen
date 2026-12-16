@@ -208,6 +208,7 @@ def build_fig1_teaser(pm: dict, lang: str = "zh") -> Path:
         ax_b.text(v_gui[i] + 0.9, y[i], f"{v_gui[i]:.1f}%", va="center", fontsize=6.9, color="#1E40AF")
         ax_b.text(v_zn[i] + 0.9, y[i] + h, f"{v_zn[i]:.2f}%", va="center", fontsize=7.3, fontweight="bold", color="#991B1B")
 
+    ax_b.invert_yaxis()  # Top-to-bottom ascending order (48.47% -> 66.14% -> 72.50% -> 76.30%)
     ax_b.set_yticks(y)
     ax_b.set_yticklabels(cats, fontsize=7.3)
     ax_b.set_xlim(0, 96)
@@ -334,37 +335,41 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
     if lang == "zh":
         ax_a.set_title("a  OSWorld 2.0（108 题）全量同基座与公开基线对比", loc="left", fontsize=9.0, fontweight="bold", color=INK, pad=6)
         models = [
-            "Qwen 3.7-Plus (GUI)",
+            "Qwen 3.7-Plus (原论文 GUI)",
             "DeepSeek-Harness (HY4)",
             "GPT-5.5 (原论文 GUI)",
             "StateAct* (本地复现, HY4)",
-            "Zen Agent (HY4)",
             "Claude Opus 4.8 (原论文 GUI)",
+            "Zen Agent (HY4)",
+            "MiniMax M3.1 Flash* (自报 GUI)",
             "StateAct (Opus 4.8)",
-            "GPT-5.6 Sol (GUI 榜单)",
-            "Claude Opus 5 (v26.08)",
-            "Claude Opus 5 max (v2.1)*",
+            "GPT-5.6 Sol (官方实测 GUI)",
+            "Claude Opus 5 (官方 v26.08)",
+            "Claude Opus 5 max (官方 v2.1)",
         ]
     else:
         ax_a.set_title("a  OSWorld 2.0 (108 Tasks): Same-Model & Public Baselines", loc="left", fontsize=8.9, fontweight="bold", color=INK, pad=6)
         models = [
-            "Qwen 3.7-Plus (GUI)",
+            "Qwen 3.7-Plus (Official GUI)",
             "DeepSeek-Harness (HY4)",
-            "GPT-5.5 (Paper GUI)",
+            "GPT-5.5 (Official GUI)",
             "StateAct* (Local, HY4)",
+            "Claude Opus 4.8 (Official GUI)",
             "Zen Agent (HY4)",
-            "Claude Opus 4.8 (Paper GUI)",
+            "MiniMax M3.1 Flash* (Self-Rep.)",
             "StateAct (Opus 4.8)",
-            "GPT-5.6 Sol (GUI)",
-            "Claude Opus 5 (v26.08)",
-            "Claude Opus 5 max (v2.1)*",
+            "GPT-5.6 Sol (Official GUI)",
+            "Claude Opus 5 (Official v26.08)",
+            "Claude Opus 5 max (Official v2.1)",
         ]
 
-    b_vals = [2.80, raw_b, 13.00, sa_b, zn_b, 20.60, 26.90, 27.34, 31.43, 44.33]
-    p_vals = [21.50, raw_p, 49.50, sa_p, zn_p, 54.80, 61.60, 62.72, 68.31, 77.67]
-    p_cats = ["gui", "cli", "gui", "cli", "zen", "gui", "cli", "gui", "gui", "gui_hat"]
+    b_vals = [2.80, raw_b, 13.00, sa_b, 20.60, zn_b, 26.85, 26.90, 27.34, 31.43, 44.33]
+    p_vals = [21.50, raw_p, 49.50, sa_p, 54.80, zn_p, 62.01, 61.60, 62.72, 68.31, 77.67]
+    p_cats = ["gui", "cli", "gui", "cli", "gui", "zen", "gui_hat", "cli", "gui", "gui", "gui"]
+    for idx_chk in range(len(b_vals) - 1):
+        assert b_vals[idx_chk] <= b_vals[idx_chk + 1], f"Fig 3a Binary not ascending at {idx_chk}"
     ym = np.arange(len(models))
-    h = 0.35
+    h = 0.36
 
     pal3 = {
         "zen": ("#DC2626", "#FCA5A5", "#7F1D1D", "#991B1B", None),
@@ -376,31 +381,42 @@ def build_fig3_main_results(pm: dict, lang: str = "zh") -> Path:
     for i in range(len(models)):
         cb, cp, ec, tc, hat = pal3[p_cats[i]]
         is_z = p_cats[i] == "zen"
-        ax_a.barh(ym[i] + h / 2, b_vals[i], height=h, color=cb, edgecolor=ec, lw=0.55, hatch=hat, alpha=0.88 if hat else 1.0)
-        ax_a.barh(ym[i] - h / 2, p_vals[i], height=h, color=cp, edgecolor=ec, lw=0.55, hatch=hat, alpha=0.88 if hat else 1.0)
-        ax_a.text(b_vals[i] + 0.8, ym[i] + h / 2, f"{b_vals[i]:.2f}%", va="center",
-                  fontsize=6.6, fontweight="bold" if is_z else "normal", color=tc)
-        ax_a.text(p_vals[i] + 0.8, ym[i] - h / 2, f"{p_vals[i]:.1f}%", va="center",
-                  fontsize=6.4, fontweight="bold" if is_z else "normal", color=tc)
+        ax_a.barh(ym[i] - h / 2, b_vals[i], height=h, color=cb, edgecolor=ec, lw=0.55, hatch=hat, alpha=0.86 if hat else 1.0)
+        ax_a.barh(ym[i] + h / 2, p_vals[i], height=h, color=cp, edgecolor=ec, lw=0.55, hatch=hat, alpha=0.86 if hat else 1.0)
+        ax_a.text(b_vals[i] + 0.8, ym[i] - h / 2, f"{b_vals[i]:.2f}%", va="center",
+                  fontsize=6.3, fontweight="bold" if is_z else "normal", color=tc)
+        ax_a.text(p_vals[i] + 0.8, ym[i] + h / 2, f"{p_vals[i]:.1f}%", va="center",
+                  fontsize=6.15, fontweight="bold" if is_z else "normal", color=tc)
 
+    ax_a.invert_yaxis()  # Top-to-bottom ascending order (2.80% at top -> 44.33% at bottom)
     ax_a.set_yticks(ym)
-    ax_a.set_yticklabels(models, fontsize=7.1)
-    ax_a.set_xlim(0, 95)
+    ax_a.set_yticklabels(models, fontsize=6.75)
+    ax_a.set_xlim(0, 96)
     ax_a.set_xlabel("二值完成率(深) / 子目标部分分(浅) (%)" if lang == "zh" else "Binary (Dark) / Partial (Light) (%)", fontsize=8.0, fontweight="bold")
     leg_a = [
         mpatches.Patch(facecolor="#DC2626", edgecolor="#7F1D1D", label="Zen Agent"),
         mpatches.Patch(facecolor="#2563EB", edgecolor="#1E3A8A", label="GUI 为主智能体" if lang == "zh" else "GUI-Primary Agents"),
         mpatches.Patch(facecolor="#059669", edgecolor="#064E3B", label="CLI 为主智能体" if lang == "zh" else "CLI-Primary Agents"),
     ]
-    ax_a.legend(handles=leg_a, loc="lower right", fontsize=6.4, ncol=1, frameon=True, edgecolor=BORDER)
+    ax_a.legend(handles=leg_a, loc="upper right", fontsize=6.25, ncol=1, frameon=True, edgecolor=BORDER, framealpha=0.96)
 
     ax_b = fig.add_subplot(gs[0, 1])
     _clean_ax(ax_b, grid_axis="y")
-    wfs = ["Vis.", "Aud.", "Know.", "CAD.", "Gra.", "Doc.", "Vid.", "Sheet.", "Slide.", "Comm.", "Game", "Web"]
-    cli_orig = [54.9, 42.9, 22.4, 67.3, 9.8, 64.1, 60.5, 47.2, 46.9, 50.0, 100.0, 35.3]
-    gui_gpt54 = [47.1, 73.5, 42.9, 46.9, 51.2, 51.3, 60.5, 61.1, 78.1, 70.0, 84.2, 88.2]
-    cli_patch = [66.7, 81.6, 81.6, 73.5, 48.8, 56.4, 86.8, 41.7, 65.6, 95.0, 100.0, 35.3]
-    zen_vals = [60.8, 44.9, 53.1, 67.3, 75.6, 82.1, 55.3, 58.3, 78.1, 100.0, 94.7, 64.7]
+    wf_tuples = sorted(
+        zip(
+            ["Vis.", "Aud.", "Know.", "CAD.", "Gra.", "Doc.", "Vid.", "Sheet.", "Slide.", "Comm.", "Game", "Web"],
+            [54.9, 42.9, 22.4, 67.3, 9.8, 64.1, 60.5, 47.2, 46.9, 50.0, 100.0, 35.3],
+            [47.1, 73.5, 42.9, 46.9, 51.2, 51.3, 60.5, 61.1, 78.1, 70.0, 84.2, 88.2],
+            [66.7, 81.6, 81.6, 73.5, 48.8, 56.4, 86.8, 41.7, 65.6, 95.0, 100.0, 35.3],
+            [60.8, 44.9, 53.1, 67.3, 75.6, 82.1, 55.3, 58.3, 78.1, 100.0, 94.7, 64.7],
+        ),
+        key=lambda t: t[4],
+    )
+    wfs = [t[0] for t in wf_tuples]
+    cli_orig = [t[1] for t in wf_tuples]
+    gui_gpt54 = [t[2] for t in wf_tuples]
+    cli_patch = [t[3] for t in wf_tuples]
+    zen_vals = [t[4] for t in wf_tuples]
 
     x = np.arange(len(wfs))
     w = 0.25
@@ -440,18 +456,24 @@ def build_fig4_ablation_generality(pm: dict, lang: str = "zh") -> Path:
     ax_a = fig.add_subplot(gs[0, 0])
     _clean_ax(ax_a, grid_axis="y")
 
-    dom_specs = [
-        ("chrome", "Chrome\n(46)"),
-        ("vlc", "VLC\n(17)"),
-        ("os", "OS\n(24)"),
-        ("multi_apps", "Multi\n(93)"),
-        ("thunderbird", "Mail\n(15)"),
-        ("libreoffice_writer", "Writer\n(23)"),
-        ("vs_code", "VSCode\n(23)"),
-        ("libreoffice_calc", "Calc\n(47)"),
-        ("libreoffice_impress", "Impress\n(47)"),
-        ("gimp", "GIMP\n(26)"),
-    ]
+    dom_specs = sorted(
+        [
+            ("chrome", "Chrome\n(46)"),
+            ("vlc", "VLC\n(17)"),
+            ("os", "OS\n(24)"),
+            ("multi_apps", "Multi\n(93)"),
+            ("thunderbird", "Mail\n(15)"),
+            ("libreoffice_writer", "Writer\n(23)"),
+            ("vs_code", "VSCode\n(23)"),
+            ("libreoffice_calc", "Calc\n(47)"),
+            ("libreoffice_impress", "Impress\n(47)"),
+            ("gimp", "GIMP\n(26)"),
+        ],
+        key=lambda kv: (
+            float(osw_f["zen_hy4"]["by_domain_361"][kv[0]]["mean_pct"]),
+            float(osw_f["zen_hy4"]["by_domain_361"][kv[0]]["binary_pct"]),
+        ),
+    )
     raw_d = [float(osw_f["raw_dsh"]["by_domain_361"][k]["mean_pct"]) for k, _ in dom_specs]
     sa_d = [float(osw_f["stateact_hy4"]["by_domain_361"][k]["mean_pct"]) for k, _ in dom_specs]
     zn_d = [float(osw_f["zen_hy4"]["by_domain_361"][k]["mean_pct"]) for k, _ in dom_specs]

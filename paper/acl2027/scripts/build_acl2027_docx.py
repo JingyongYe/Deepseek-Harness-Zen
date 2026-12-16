@@ -598,26 +598,28 @@ def build_manuscript(strict_complete: bool = True) -> Path:
     add_sec_heading(doc, "5  主实验结果（Main Results）", level=1, allowed_bold=allowed_bold)
     add_booktabs_table(
         doc,
-        "表 2：`OSWorld-Verified`（全部 361 道官方 `test_nogdrive` 标准集）与 `OSWorld 2.0`（全部 108 题全集）结果（%），严格区分二值全通率（Binary, C_g=1）与连续均分/部分分（Mean/Partial, C̄_g）。",
+        "表 2：`OSWorld-Verified`（全部 361 道官方 `test_nogdrive` 标准集）与 `OSWorld 2.0`（全部 108 题全集）结果（%，按主指标表现从上至下递增排列），严格区分二值全通率（Binary, C_g=1）与连续均分/部分分（Mean/Partial, C̄_g）。",
         ["系统 / 评测配置", "环境交互模式与运行时限", "智能体模型", "OSW-Ver. 二值", "OSW-Ver. 均分", "OSW 2.0 二值", "OSW 2.0 部分分"],
         [
             ["OSWorld-MCP (Jia et al., ICLR'26)", "屏幕 GUI + 158 个手工软件工具", "Claude-4-Sonnet", "49.50", "—", "—", "—"],
             ["OS-Symphony (Yang et al., ACL'26)", "屏幕 GUI + 记忆 + 检索 + 代码", "GPT-5 + UI-TARS", "—", "65.84§", "—", "—"],
             ["Agent S3 (Best-of-10, Simular)", "多次采样视觉 + 代码混合", "Opus 4.5 + GPT-5", "—", "72.58§", "—", "—"],
-            ["Qwen 3.7-Plus (官方视觉基线)", "以人为中心屏幕像素交互", "Qwen 3.7-Plus", "—", "73.30§", "2.80", "21.50"],
-            ["GPT-5.4 / GPT-5.5 (官方视觉基线)", "以人为中心屏幕像素交互", "GPT-5.4 / 5.5", "—", "75.00§", "13.00", "49.50"],
-            ["Claude Opus 4.8 (参考 CUA 基线)", "以人为中心屏幕像素交互", "Claude Opus 4.8", "77.30", "80.90", "20.60", "54.80"],
-            ["StateAct (Yang et al., 2026b)", "代码优先 + 视觉/网页子代理 + 门禁", "Claude Opus 4.8", "78.40", "81.90", "26.90", "61.60"],
-            ["MiniMax M3.1 / GPT-5.6 Sol (v26.08)", "端到端屏幕视觉官方榜单", "M3.1 / GPT-5.6", "—", "75.19 / —", "26.85 / 27.34", "62.01 / 62.72"],
-            ["Claude Opus 5 / Opus 5 max (v2.1)*", "前沿屏幕视觉 / 扩展思考*", "Claude Opus 5", "—", "— / 83.39", "31.43 / 44.33", "68.31 / 77.67"],
+            ["Qwen 3.7-Plus (官方 E2E 视觉)", "OSWorld-V2 官方端到端 GUI (500 步)", "Qwen 3.7-Plus", "—", "73.30§", "2.80", "21.50"],
             ["DeepSeek-Harness", "终端 CLI + 结构化工具桥接 (600 秒)", "HY4", f"{ow_raw['binary_361_pct']:.2f} ({ow_raw['passed_361']}/361)", f"{ow_raw['mean_361_pct']:.2f}", f"{v2_raw['binary_pct']:.2f} ({v2_raw['passed']}/108)", f"{v2_raw['mean_pct']:.2f}"],
+            ["GPT-5.4 / GPT-5.5 (官方 E2E 视觉)", "OSWorld-V2 官方端到端 GUI (batch tool)", "GPT-5.4 / 5.5", "—", "75.00§", "13.00", "49.50"],
             ["StateAct* (同基座本地复现)", "代码优先 + 子代理 + 门禁 (600 / 1,800 秒)", "HY4", f"{ow_sa['binary_361_pct']:.2f} ({ow_sa['passed_361']}/361)", f"{ow_sa['mean_361_pct']:.2f}", f"{v2_sa['binary_pct']:.2f} ({v2_sa['passed']}/{v2_sa['n']})", f"{v2_sa['mean_pct']:.2f}"],
+            ["Claude Opus 4.8 (官方 E2E 视觉)", "OSWorld-V2 官方端到端 GUI (batch tool)", "Claude Opus 4.8", "77.30", "80.90", "20.60", "54.80"],
             ["Zen Agent", "Project–Anchor–Verify (600 / 1,800 秒, 8eb8192c)", "HY4", f"{ow_zen['binary_361_pct']:.2f} ({ow_zen['passed_361']}/361)", f"{ow_zen['mean_361_pct']:.2f}", f"{v2_zen['binary_pct']:.2f} ({v2_zen['passed']}/{v2_zen['n']})", f"{v2_zen['mean_pct']:.2f}"],
+            ["MiniMax M3.1 Flash* (v26.08)", "OSWorld-V2 端到端 GUI (厂商自报 PR #495)*", "MiniMax M3.1 Flash", "—", "75.19§", "26.85", "62.01"],
+            ["StateAct (Yang et al., 2026b)", "代码优先 + 视觉/网页子代理 + 门禁", "Claude Opus 4.8", "78.40", "81.90", "26.90", "61.60"],
+            ["GPT-5.6 Sol (官方 E2E 视觉, v26.08)", "OSWorld-V2 官方端到端 GUI (2 轮均值)", "GPT-5.6 Sol", "—", "—", "27.34", "62.72"],
+            ["Claude Opus 5 (官方 E2E 视觉, v26.08)", "OSWorld-V2 官方端到端 GUI (7 轮均值)", "Claude Opus 5", "—", "—", "31.43", "68.31"],
+            ["Claude Opus 5 max (官方 E2E 视觉, v2.1)", "OSWorld-V2 官方端到端 GUI (v2.1)", "Claude Opus 5", "—", "83.39§", "44.33", "77.67"],
         ],
         allowed_bold,
-        shade_rows={10, 11},
-        note=f"注：§为 OSWorld-Verified 官方连续任务得分口径；*为无同行评审智能体论文的榜单记录（调用原版评测器演化的 DarwinX [Zhang et al., 2026b] 为 44.44%）。StateAct* 与 Zen Agent 均在冻结镜像 8eb8192c1cb1 上采用完全相同的纯 HY4 步数与时间预算（OSWorld-Verified：80 步 / 600 秒；OSWorld 2.0：180 步 / 1,800 秒）。Zen Agent 相对 DeepSeek-Harness 的双侧 McNemar p 值：OSWorld-Verified 为 {_sci_str(float(p_ow_zr['mcnemar_p']))}，OSWorld 2.0 为 {_sci_str(float(p_v2_zr['mcnemar_p']))}。",
-        font_pt=7.3,
+        shade_rows={8},
+        note=f"注：§为 OSWorld-Verified 官方连续任务得分口径；Claude Opus 5 与 GPT-5.6 Sol 均为港大 XLANG 官方团队在 Foundation E2E GUI 脚手架上亲自实测（official: true），*MiniMax M3.1 Flash 为官网显式标注的厂商自报记录（official: false, PR #495；调用原版评测器演化的 DarwinX [Zhang et al., 2026b] 为 44.44%）。StateAct* 与 Zen Agent 均在冻结镜像 8eb8192c1cb1 上采用完全相同的纯 HY4 步数与时间预算（OSWorld-Verified：80 步 / 600 秒；OSWorld 2.0：180 步 / 1,800 秒）。Zen Agent 相对 DeepSeek-Harness 的双侧 McNemar p 值：OSWorld-Verified 为 {_sci_str(float(p_ow_zr['mcnemar_p']))}，OSWorld 2.0 为 {_sci_str(float(p_v2_zr['mcnemar_p']))}。",
+        font_pt=7.2,
     )
     add_figure(
         doc,
@@ -631,15 +633,16 @@ def build_manuscript(strict_complete: bool = True) -> Path:
     )
 
     add_sec_heading(doc, "5.2 GCBench 扩展动作空间与四套完整办公/多应用基准迁移", level=2, allowed_bold=allowed_bold)
-    gcb_rows_zh = [[r["label_zh"], *r["vals"]] for r in pm["gcbench_published_rows"]]
+    gcb_rows_zh = [[r["label_zh"], *r["vals"]] for r in pm["gcbench_published_rows"][:5]]
     gcb_rows_zh.append(["Zen Agent (HY4)", "66.1", "227.9", "60.8", "44.9", "53.1", "67.3", "75.6", "82.1", "55.3", "58.3", "78.1", "100.0", "94.7", "64.7"])
+    gcb_rows_zh.append([pm["gcbench_published_rows"][5]["label_zh"], *pm["gcbench_published_rows"][5]["vals"]])
     add_booktabs_table(
         doc,
-        "表 3：`GCBench`（全部 440 题，12 类工作流）分项通过率（%）。公开 GUI 与受限 CLI 技能行及 §耗时严格转录自 Zhou et al. (2026) 表 1 与表 3（*为对照评分器修补的技能参考值）。Zen Agent 在未修改上游验证器下评测结构化状态基板 + 通用脚本（420 秒时限，全通率 291/440 = 66.14%，平均耗时 227.9 秒）。",
+        "表 3：`GCBench`（全部 440 题，12 类工作流）分项通过率（%，按总通过率从上至下递增排列）。公开 GUI 与受限 CLI 技能行及 §耗时严格转录自 Zhou et al. (2026) 表 1 与表 3（*为对照评分器修补的技能参考值）。Zen Agent 在未修改上游验证器下评测结构化状态基板 + 通用脚本（420 秒时限，全通率 291/440 = 66.14%，平均耗时 227.9 秒）。",
         ["系统 / 动作空间设置", "总计", "耗时(s)§", "Vis.", "Aud.", "Know.", "CAD.", "Gra.", "Doc.", "Vid.", "Sheet.", "Slide.", "Comm.", "Game", "Web"],
         gcb_rows_zh,
         allowed_bold,
-        shade_rows={6},
+        shade_rows={5},
         font_pt=7.1,
     )
     add_body_para(
@@ -652,9 +655,9 @@ def build_manuscript(strict_complete: bool = True) -> Path:
         ["完整外部评测基准", "官方题数", "公开代表性基线", "Zen Agent (HY4)"],
         [
             ["OfficeBench", "300", "GPT-4o Agent: 47.0%", "62.67% (188/300)"],
-            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (132/180)"],
-            ["SpreadsheetBench Verified", "400", "ReAct: 45.5% / SWE: 34.8%", "72.50% (290/400)"],
             ["OpenComputer", "900", "Kimi-K2.6: 58.8% / Sonnet: 64.4%", "63.78% (574/900)‡"],
+            ["SpreadsheetBench Verified", "400", "ReAct: 45.5% / SWE: 34.8%", "72.50% (290/400)"],
+            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (132/180)"],
         ],
         allowed_bold,
         font_pt=8.1,
@@ -668,18 +671,24 @@ def build_manuscript(strict_complete: bool = True) -> Path:
         "图 4：固定 `HY4` 完整官方基准机制分析：（a）`OSWorld-Verified` 全部 361 题（10 大官方软件领域）上 `DeepSeek-Harness`、`StateAct*` 与 `Zen Agent` 的连续任务均分对比；（b）`OSWorld 2.0` 全部 108 道长程工作流上的检查点得分分层任务数分布。",
     )
 
-    dom_labels_361 = [
-        ("libreoffice_writer", "LibreOffice Writer"),
-        ("vlc", "VLC Media Player"),
-        ("os", "System & File Management"),
-        ("libreoffice_calc", "LibreOffice Calc"),
-        ("thunderbird", "Thunderbird Mail"),
-        ("vs_code", "VS Code"),
-        ("gimp", "GIMP Image Manipulation"),
-        ("multi_apps", "Multi-Apps Workflows"),
-        ("chrome", "Chrome Browser"),
-        ("libreoffice_impress", "LibreOffice Impress"),
-    ]
+    dom_labels_361 = sorted(
+        [
+            ("libreoffice_writer", "LibreOffice Writer"),
+            ("vlc", "VLC Media Player"),
+            ("os", "System & File Management"),
+            ("libreoffice_calc", "LibreOffice Calc"),
+            ("thunderbird", "Thunderbird Mail"),
+            ("vs_code", "VS Code"),
+            ("gimp", "GIMP Image Manipulation"),
+            ("multi_apps", "Multi-Apps Workflows"),
+            ("chrome", "Chrome Browser"),
+            ("libreoffice_impress", "LibreOffice Impress"),
+        ],
+        key=lambda kv: (
+            float(ow_zen["by_domain_361"][kv[0]]["mean_pct"]),
+            float(ow_zen["by_domain_361"][kv[0]]["binary_pct"]),
+        ),
+    )
     dom_361_rows = [
         [
             dlbl,
@@ -721,10 +730,10 @@ def build_manuscript(strict_complete: bool = True) -> Path:
         "表 6：五套完整静态技能诊断与原生 CLI 边界基准全分母评测结果（共 902 道任务/环境，未修改官方验证器）。",
         ["完整评测基准", "官方题数", "Zen Agent (HY4)", "公开参照结果与机制发现"],
         [
-            ["SkillsBench（成对评测）", "87×2", f"{skb_no:.2f}% -> {skb_cur:.2f}% (+{skb_d:.2f} pp)", "原论文 18 组 CLI 均值：33.9% -> 50.5%"],
-            ["SWE-Skills-Bench（成对评测）", "98×2", f"{swesk_no:.2f}% -> {swesk_one:.2f}% ({swesk_d:+.2f} pp)", "原论文 4 组 CLI 均值：+0.34 pp（印证上下文稀释）"],
-            ["SWE-bench Verified", "500", f"{swe_pct:.2f}% (283/500)", "OpenHands Sonnet 3.5：53.0%（0 次桌面基板调用）"],
             ["Terminal-Bench 2.0", "89", f"{tb2_pct:.2f}% (39/89)", "Claude Code Sonnet 4.5：40.1%（纯原生命令行）"],
+            ["SkillsBench（成对评测）", "87×2", f"{skb_no:.2f}% -> {skb_cur:.2f}% (+{skb_d:.2f} pp)", "原论文 18 组 CLI 均值：33.9% -> 50.5%"],
+            ["SWE-bench Verified", "500", f"{swe_pct:.2f}% (283/500)", "OpenHands Sonnet 3.5：53.0%（0 次桌面基板调用）"],
+            ["SWE-Skills-Bench（成对评测）", "98×2", f"{swesk_no:.2f}% -> {swesk_one:.2f}% ({swesk_d:+.2f} pp)", "原论文 4 组 CLI 均值：+0.34 pp（印证上下文稀释）"],
             ["MiniWoB++（零样本全集）", "128", f"{mw_pct:.2f}% (85/128)", "官方全部 128 环境（含 8 道画布/3D 题计入分母）"],
         ],
         allowed_bold,
@@ -804,9 +813,9 @@ def build_manuscript(strict_complete: bool = True) -> Path:
         "表 7：12 个公开计算机基准共 3,599 道官方任务实例连续视觉依赖规则筛查统计。",
         ["公开基准名称", "总题数", "未触发标志", "触发实时视觉标志", "未触发占比", "实时视觉标志与非视觉运行阻塞说明"],
         [
+            ["MiniWoB++ (全集 128 环境)", "128", "120", "8", "93.75%", "8 题：光栅 `<canvas>` 多边形、三维旋转与自由轨迹"],
             ["OSWorld 2.0 (Yuan et al., 2026)", "108", "103 (含2道GitLab)", "5", "95.37%", "5 题：MuJoCo 三维遥操作与 WebGL/Wine 实时游戏"],
             ["OSWorld (Xie et al., 2024)", "369", "355 (含8道OAuth)", "14", "96.21%", "14 题：需实时 X11 窗口焦点或流媒体播放控制"],
-            ["MiniWoB++ (全集 128 环境)", "128", "120", "8", "93.75%", "8 题：光栅 `<canvas>` 多边形、三维旋转与自由轨迹"],
             ["GCBench / GUI-vs-CLI (Zhou et al., 2026)", "440", "440", "0", "100.00%", "结构化文件、配置与校验脚本"],
             ["OpenComputer (Wei et al., 2026)", "900", "900", "0", "100.00%", "各软件 `verifiers/<app>` 结构化检查"],
             ["OfficeBench (Wang et al., 2024b)", "300", "300", "0", "100.00%", "Word/Excel/PDF/邮件/日历结构"],

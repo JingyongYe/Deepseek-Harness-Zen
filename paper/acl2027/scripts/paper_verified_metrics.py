@@ -32,6 +32,18 @@ AUDIT_3599_JSON = CONF_DIR / "audit_3599_tasks_summary.json"
 # Column order: [All, Time_s, Vis, Aud, Know, CAD, Gra, Doc, Vid, Sheet, Slide, Comm, Game, Web]
 GCBENCH_PUBLISHED_ROWS: list[dict[str, Any]] = [
     {
+        "key": "cli_claude_opus_47",
+        "label_en": "Claude Code Opus 4.7 (CLI Skill)",
+        "label_zh": "Claude Code Opus 4.7 (预封装技能)",
+        "vals": ["24.3", "248.8", "41.2", "20.4", "8.2", "36.7", "17.1", "12.8", "39.5", "5.6", "15.6", "0.0", "100.0", "5.9"],
+    },
+    {
+        "key": "cli_codex_gpt_55",
+        "label_en": "Codex GPT-5.5 (Best CLI Skill)",
+        "label_zh": "Codex GPT-5.5 (最优预封装技能)",
+        "vals": ["48.2", "188.1", "54.9", "42.9", "22.4", "67.3", "9.8", "64.1", "60.5", "47.2", "46.9", "50.0", "100.0", "35.3"],
+    },
+    {
         "key": "gui_sonnet_46",
         "label_en": "Claude Sonnet 4.6 (Screen GUI)",
         "label_zh": "Claude Sonnet 4.6 (屏幕视觉)",
@@ -48,18 +60,6 @@ GCBENCH_PUBLISHED_ROWS: list[dict[str, Any]] = [
         "label_en": "GPT-5.4 (Best Screen GUI)",
         "label_zh": "GPT-5.4 (最优屏幕视觉)",
         "vals": ["59.1", "455.8", "47.1", "73.5", "42.9", "46.9", "51.2", "51.3", "60.5", "61.1", "78.1", "70.0", "84.2", "88.2"],
-    },
-    {
-        "key": "cli_claude_opus_47",
-        "label_en": "Claude Code Opus 4.7 (CLI Skill)",
-        "label_zh": "Claude Code Opus 4.7 (预封装技能)",
-        "vals": ["24.3", "248.8", "41.2", "20.4", "8.2", "36.7", "17.1", "12.8", "39.5", "5.6", "15.6", "0.0", "100.0", "5.9"],
-    },
-    {
-        "key": "cli_codex_gpt_55",
-        "label_en": "Codex GPT-5.5 (Best CLI Skill)",
-        "label_zh": "Codex GPT-5.5 (最优预封装技能)",
-        "vals": ["48.2", "188.1", "54.9", "42.9", "22.4", "67.3", "9.8", "64.1", "60.5", "47.2", "46.9", "50.0", "100.0", "35.3"],
     },
     {
         "key": "patched_skill_bound",

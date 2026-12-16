@@ -333,24 +333,38 @@ def build_tex_source(pm: dict, mode: str = "final") -> str:
     p_ow_zr = osw_f["zen_vs_raw_361"]
     p_ow_zsa = osw_f["zen_vs_stateact_361"]
 
+    gcb_rows_all = [
+        *pm["gcbench_published_rows"][:5],
+        {
+            "label_en": "Zen Agent (HY4)",
+            "vals": ["66.1", "227.9", "60.8", "44.9", "53.1", "67.3", "75.6", "82.1", "55.3", "58.3", "78.1", "100.0", "94.7", "64.7"],
+        },
+        pm["gcbench_published_rows"][5],
+    ]
     gcb_rows_tex = []
-    for row in pm["gcbench_published_rows"]:
+    for row in gcb_rows_all:
         cells = " & ".join(row["vals"])
         gcb_rows_tex.append(f"{row['label_en']} & {cells} \\\\")
     gcb_block = "\n".join(gcb_rows_tex)
 
-    dom_labels_361 = [
-        ("libreoffice_writer", "LibreOffice Writer"),
-        ("vlc", "VLC Media Player"),
-        ("os", "System \\& File Management"),
-        ("libreoffice_calc", "LibreOffice Calc"),
-        ("thunderbird", "Thunderbird Mail"),
-        ("vs_code", "VS Code"),
-        ("gimp", "GIMP Image Manipulation"),
-        ("multi_apps", "Multi-Apps Workflows"),
-        ("chrome", "Chrome Browser"),
-        ("libreoffice_impress", "LibreOffice Impress"),
-    ]
+    dom_labels_361 = sorted(
+        [
+            ("libreoffice_writer", "LibreOffice Writer"),
+            ("vlc", "VLC Media Player"),
+            ("os", "System \\& File Management"),
+            ("libreoffice_calc", "LibreOffice Calc"),
+            ("thunderbird", "Thunderbird Mail"),
+            ("vs_code", "VS Code"),
+            ("gimp", "GIMP Image Manipulation"),
+            ("multi_apps", "Multi-Apps Workflows"),
+            ("chrome", "Chrome Browser"),
+            ("libreoffice_impress", "LibreOffice Impress"),
+        ],
+        key=lambda kv: (
+            float(ow_zen["by_domain_361"][kv[0]]["mean_pct"]),
+            float(ow_zen["by_domain_361"][kv[0]]["binary_pct"]),
+        ),
+    )
     dom_361_rows = []
     for dk, dlbl in dom_labels_361:
         dm_r = ow_raw["by_domain_361"][dk]
@@ -530,19 +544,21 @@ External SHA-256 snapshots (\\texttt{{zen\\_ctl tx}}) enable rollback without le
 OSWorld-MCP \\citep{{osworldmcp2026}} & Screen GUI + 158 Manual App Tools (ICLR'26) & Claude-4-Sonnet & 49.50 & -- & -- & -- \\\\
 OS-Symphony \\citep{{zhang2026ossymphony}} & Screen GUI + Memory + Search + Code (ACL'26) & GPT-5 + UI-TARS & -- & 65.84$^\S$ & -- & -- \\\\
 Agent S3 (Best-of-10, Simular) & Multi-Trajectory GUI + Code Hybrid & Opus 4.5 + GPT-5 & -- & 72.58$^\S$ & -- & -- \\\\
-Qwen 3.7-Plus (Official GUI) & Human-Centric Screen Pixels & Qwen 3.7-Plus & -- & 73.30$^\S$ & 2.80 & 21.50 \\\\
-GPT-5.4 / GPT-5.5 (Official GUI) & Human-Centric Screen Pixels & GPT-5.4 / 5.5 & -- & 75.00$^\S$ & 13.00 & 49.50 \\\\
-Claude Opus 4.8 \\citep{{yuan2026osworld2,yang2026stateact}} & Human-Centric Screen Pixels (Ref.\\ CUA) & Claude Opus 4.8 & 77.30 & 80.90 & 20.60 & 54.80 \\\\
-StateAct \\citep{{yang2026stateact}} & Code-First + GUI/Web Subagents + Finish Gate & Claude Opus 4.8 & 78.40 & 81.90 & 26.90 & 61.60 \\\\
-MiniMax M3.1 / GPT-5.6 Sol (v26.08) & End-to-End Screen GUI Leaderboard & M3.1 / GPT-5.6 & -- & 75.19 / -- & 26.85 / 27.34 & 62.01 / 62.72 \\\\
-Claude Opus 5 / Opus 5 max (v2.1)* & Frontier Screen GUI / Extended Thinking* & Claude Opus 5 & -- & -- / 83.39 & 31.43 / 44.33 & 68.31 / 77.67 \\\\
 \\midrule
+Qwen 3.7-Plus (Official E2E GUI) & OSWorld-V2 Official E2E GUI (500t) & Qwen 3.7-Plus & -- & 73.30$^\S$ & 2.80 & 21.50 \\\\
 DeepSeek-Harness & Terminal CLI + Structured-Tool Bridge (600~s cap) & HY4 & {ow_raw['binary_361_pct']:.2f} ({ow_raw['passed_361']}/361) & {ow_raw['mean_361_pct']:.2f} & {v2_raw['binary_pct']:.2f} ({v2_raw['passed']}/108) & {v2_raw['mean_pct']:.2f} \\\\
+GPT-5.4 / GPT-5.5 (Official E2E GUI) & OSWorld-V2 Official E2E GUI (batch tool, 500t) & GPT-5.4 / 5.5 & -- & 75.00$^\S$ & 13.00 & 49.50 \\\\
 StateAct* (Same-Model Local Baseline) & Code-First + Subagents + Finish Gate (600 / 1,800~s) & HY4 & {ow_sa['binary_361_pct']:.2f} ({ow_sa['passed_361']}/361) & {ow_sa['mean_361_pct']:.2f} & {v2_sa['binary_pct']:.2f} ({v2_sa['passed']}/{v2_sa['n']}) & {v2_sa['mean_pct']:.2f} \\\\
+Claude Opus 4.8 \\citep{{yuan2026osworld2,yang2026stateact}} & OSWorld-V2 Official E2E GUI (batch tool, 500t) & Claude Opus 4.8 & 77.30 & 80.90 & 20.60 & 54.80 \\\\
 Zen Agent & Project--Anchor--Verify (600 / 1,800~s, Image \\texttt{{8eb8192c}}) & HY4 & {ow_zen['binary_361_pct']:.2f} ({ow_zen['passed_361']}/361) & {ow_zen['mean_361_pct']:.2f} & {v2_zen['binary_pct']:.2f} ({v2_zen['passed']}/{v2_zen['n']}) & {v2_zen['mean_pct']:.2f} \\\\
+MiniMax M3.1 Flash* (v26.08) & OSWorld-V2 E2E GUI (Self-Reported PR \\#495)* & MiniMax M3.1 Flash & -- & 75.19$^\S$ & 26.85 & 62.01 \\\\
+StateAct \\citep{{yang2026stateact}} & Code-First + GUI/Web Subagents + Finish Gate & Claude Opus 4.8 & 78.40 & 81.90 & 26.90 & 61.60 \\\\
+GPT-5.6 Sol (Official E2E GUI, v26.08) & OSWorld-V2 Official E2E GUI (batch tool, 2-run avg) & GPT-5.6 Sol & -- & -- & 27.34 & 62.72 \\\\
+Claude Opus 5 (Official E2E GUI, v26.08) & OSWorld-V2 Official E2E GUI (batch tool, 7-run avg) & Claude Opus 5 & -- & -- & 31.43 & 68.31 \\\\
+Claude Opus 5 max (Official E2E GUI, v2.1) & OSWorld-V2 Official E2E GUI (batch tool, v2.1) & Claude Opus 5 & -- & 83.39$^\S$ & 44.33 & 77.67 \\\\
 \\bottomrule
 \\end{{tabular}}}}
-\\caption{{Full-denominator results (\\%) separating Binary ($\\mathcal{{C}}_g{{=}}1$) and Mean/Partial ($\\bar{{\\mathcal{{C}}}}_g$) on OSWorld-Verified (all 361 official \\texttt{{test\\_nogdrive}} tasks) and OSWorld~2.0 (all 108 tasks). $^\S$Official OSWorld-Verified continuous task-score metric; *leaderboard entries without peer-reviewed agent papers (grader-evolved DarwinX \\citep{{zhang2026darwinx}}: 44.44\\%). Both \\texttt{{StateAct*}} and \\texttt{{Zen Agent}} run pure \\texttt{{HY4}} on frozen image \\texttt{{8eb8192c1cb1}} under identical step and time caps (80t / 600~s on OSWorld-Verified; 180t / 1,800~s on OSWorld~2.0). Two-sided McNemar $p$ of Zen Agent vs.\\ DeepSeek-Harness: ${_sci_tex(float(p_ow_zr['mcnemar_p']))}$ (OSWorld-Verified) and ${_sci_tex(float(p_v2_zr['mcnemar_p']))}$ (OSWorld~2.0).}}
+\\caption{{Full-denominator results (\\%, ordered ascending by primary performance) separating Binary ($\\mathcal{{C}}_g{{=}}1$) and Mean/Partial ($\\bar{{\\mathcal{{C}}}}_g$) on OSWorld-Verified (all 361 official \\texttt{{test\\_nogdrive}} tasks) and OSWorld~2.0 (all 108 tasks). $^\S$Official OSWorld-Verified continuous task-score metric; \\texttt{{Claude Opus 5}} and \\texttt{{GPT-5.6 Sol}} are XLANG-official \\texttt{{Foundation E2E GUI}} evaluations (\\texttt{{official: true}}), whereas *\\texttt{{MiniMax M3.1 Flash}} is vendor self-reported (\\texttt{{official: false}}, PR~\\#495; grader-evolved DarwinX \\citep{{zhang2026darwinx}}: 44.44\\%). Both \\texttt{{StateAct*}} and \\texttt{{Zen Agent}} run pure \\texttt{{HY4}} on frozen image \\texttt{{8eb8192c1cb1}} under identical caps (80t / 600~s on OSWorld-Verified; 180t / 1,800~s on OSWorld~2.0). McNemar $p$ of Zen Agent vs.\\ DeepSeek-Harness: ${_sci_tex(float(p_ow_zr['mcnemar_p']))}$ (OSWorld-Verified) and ${_sci_tex(float(p_v2_zr['mcnemar_p']))}$ (OSWorld~2.0).}}
 \\label{{tab:osworld}}
 \\vspace{{-2.4mm}}
 \\end{{table*}}
@@ -606,8 +622,6 @@ Table~\\ref{{tab:osworld}} and Figure~\\ref{{fig:main}}a report full-denominator
 \\textbf{{System / Action Setting}} & \\textbf{{All}} & \\textbf{{Time(s)$^\S$}} & \\textbf{{Vis.}} & \\textbf{{Aud.}} & \\textbf{{Know.}} & \\textbf{{CAD.}} & \\textbf{{Gra.}} & \\textbf{{Doc.}} & \\textbf{{Vid.}} & \\textbf{{Sheet.}} & \\textbf{{Slide.}} & \\textbf{{Comm.}} & \\textbf{{Game}} & \\textbf{{Web}} \\\\
 \\midrule
 {gcb_block}
-\\midrule
-Zen Agent (HY4) & 66.1 & 227.9 & 60.8 & 44.9 & 53.1 & 67.3 & 75.6 & 82.1 & 55.3 & 58.3 & 78.1 & 100.0 & 94.7 & 64.7 \\\\
 \\bottomrule
 \\end{{tabular}}}}
 \\caption{{Per-workflow pass rates (\\%) across all 440 GCBench tasks and 12 workflows. Published GUI and skill-restricted CLI rows and $^\S$latencies are transcribed from \\citet{{zhou2026gcbench}} Tables~1 \\& 3 (*grader-informed patched skill reference). Zen Agent evaluates structured state substrates + general scripting under unmodified upstream verifiers (420~s cap, 291/440 = 66.14\\% full pass rate, mean time 227.9~s).}}
@@ -625,9 +639,9 @@ Zen Agent (HY4) & 66.1 & 227.9 & 60.8 & 44.9 & 53.1 & 67.3 & 75.6 & 82.1 & 55.3 
 \\textbf{{Benchmark (Full Set)}} & \\textbf{{Tasks}} & \\textbf{{Public Baseline}} & \\textbf{{Zen Agent (HY4)}} \\\\
 \\midrule
 OfficeBench & 300 & GPT-4o Agent: 47.0\\% & 62.67\\% (188/300) \\\\
-OfficeWorld & 180 & AutoGLM-OS-9B: 48.1\\% & 73.33\\% (132/180) \\\\
-SpreadsheetBench & 400 & ReAct: 45.5 / SWE: 34.8\\% & 72.50\\% (290/400) \\\\
 OpenComputer & 900 & Kimi-K2.6: 58.8 / Sonnet: 64.4\\% & 63.78\\% (574/900)$^\\ddagger$ \\\\
+SpreadsheetBench & 400 & ReAct: 45.5 / SWE: 34.8\\% & 72.50\\% (290/400) \\\\
+OfficeWorld & 180 & AutoGLM-OS-9B: 48.1\\% & 73.33\\% (132/180) \\\\
 \\bottomrule
 \\end{{tabular}}}}
 \\caption{{Full-denominator evaluation across four external office and multi-application benchmarks under unmodified official verifiers (\\texttt{{HY4}}, 330--420~s caps). $^\\ddagger$Official co-equal Average Checklist Reward: 76.61\\% (vs.\\ Claude Sonnet 4.6 at 76.60\\% and Kimi-K2.6 at 70.70\\%).}}
@@ -682,10 +696,10 @@ Comparing \\texttt{{DeepSeek-Harness}}, \\texttt{{StateAct*}}, and \\texttt{{Zen
 \\toprule
 \\textbf{{Full Benchmark Suite}} & \\textbf{{Tasks}} & \\textbf{{Zen Agent (HY4)}} & \\textbf{{Public Reference / Finding}} \\\\
 \\midrule
-SkillsBench (Paired) & 87$\\times$2 & {skb_no:.2f} $\\to$ {skb_cur:.2f}\\% ($+{skb_d:.2f}$) & Paper 18-CLI Mean: 33.9 $\\to$ 50.5\\% \\\\
-SWE-Skills-Bench (Paired) & 98$\\times$2 & {swesk_no:.2f} $\\to$ {swesk_one:.2f}\\% (${swesk_d:+.2f}$) & Paper 4-CLI Mean: $+0.34$~pp (dilution) \\\\
-SWE-bench Verified & 500 & {swe_pct:.2f}\\% (283/500) & OpenHands Sonnet 3.5: 53.0\\% (0 sub.\\ calls) \\\\
 Terminal-Bench 2.0 & 89 & {tb2_pct:.2f}\\% (39/89) & Claude Code Sonnet 4.5: 40.1\\% (pure CLI) \\\\
+SkillsBench (Paired) & 87$\\times$2 & {skb_no:.2f} $\\to$ {skb_cur:.2f}\\% ($+{skb_d:.2f}$) & Paper 18-CLI Mean: 33.9 $\\to$ 50.5\\% \\\\
+SWE-bench Verified & 500 & {swe_pct:.2f}\\% (283/500) & OpenHands Sonnet 3.5: 53.0\\% (0 sub.\\ calls) \\\\
+SWE-Skills-Bench (Paired) & 98$\\times$2 & {swesk_no:.2f} $\\to$ {swesk_one:.2f}\\% (${swesk_d:+.2f}$) & Paper 4-CLI Mean: $+0.34$~pp (dilution) \\\\
 MiniWoB++ (Zero-Shot) & 128 & {mw_pct:.2f}\\% (85/128) & Full 128 envs incl.\\ 8 canvas/3D tasks \\\\
 \\bottomrule
 \\end{{tabular}}}}
@@ -744,9 +758,9 @@ Table~\\ref{{tab:dimensions}} maps the five human-vs-agent operational differenc
 \\toprule
 \\textbf{{Benchmark Suite}} & \\textbf{{Total}} & \\textbf{{Unflagged}} & \\textbf{{Flagged Vis.}} & \\textbf{{Unflagged (\\%)}} \\\\
 \\midrule
+MiniWoB++ (All 128 Envs) & 128 & 120 & 8 & 93.75 \\\\
 OSWorld 2.0 \\citep{{yuan2026osworld2}} & 108 & 103* & 5 & 95.37 \\\\
 OSWorld \\citep{{xie2024osworld}} & 369 & 355* & 14 & 96.21 \\\\
-MiniWoB++ (All 128 Envs) & 128 & 120 & 8 & 93.75 \\\\
 GCBench / GUI-vs-CLI \\citep{{zhou2026gcbench}} & 440 & 440 & 0 & 100.00 \\\\
 OpenComputer \\citep{{wei2026opencomputer}} & 900 & 900 & 0 & 100.00 \\\\
 OfficeBench \\citep{{wang2024officebench}} & 300 & 300 & 0 & 100.00 \\\\

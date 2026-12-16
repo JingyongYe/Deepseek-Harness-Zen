@@ -570,25 +570,27 @@ def build_english_docx(strict_complete: bool = True) -> Path:
     add_heading(doc, "5  Main Results", level=1, allowed_bold_paragraphs=allowed_bold)
     add_booktabs_table(
         doc,
-        f"Table 1: Full-denominator results (%) separating Binary (C_g=1) and Mean/Partial (C̄_g) on OSWorld-Verified (all 361 official test_nogdrive tasks) and OSWorld 2.0 (all 108 tasks). §Official OSWorld-Verified continuous task-score metric; *leaderboard entries without peer-reviewed agent papers (grader-evolved DarwinX [Zhang et al., 2026b]: 44.44%). Both StateAct* and Zen Agent run pure HY4 on frozen image 8eb8192c1cb1 under identical step and time caps (80t / 600 s on OSWorld-Verified; 180t / 1,800 s on OSWorld 2.0). Two-sided McNemar p of Zen Agent vs. DeepSeek-Harness: {_sci_str(float(p_ow_zr['mcnemar_p']))} (OSWorld-Verified) and {_sci_str(float(p_v2_zr['mcnemar_p']))} (OSWorld 2.0).",
+        f"Table 1: Full-denominator results (%, ordered ascending by primary performance) separating Binary (C_g=1) and Mean/Partial (C̄_g) on OSWorld-Verified (all 361 official test_nogdrive tasks) and OSWorld 2.0 (all 108 tasks). §Official OSWorld-Verified continuous task-score metric; Claude Opus 5 and GPT-5.6 Sol are XLANG-official Foundation E2E GUI evaluations (official: true), whereas *MiniMax M3.1 Flash is vendor self-reported (official: false, PR #495; grader-evolved DarwinX [Zhang et al., 2026b]: 44.44%). Both StateAct* and Zen Agent run pure HY4 on frozen image 8eb8192c1cb1 under identical step and time caps (80t / 600 s on OSWorld-Verified; 180t / 1,800 s on OSWorld 2.0). Two-sided McNemar p of Zen Agent vs. DeepSeek-Harness: {_sci_str(float(p_ow_zr['mcnemar_p']))} (OSWorld-Verified) and {_sci_str(float(p_v2_zr['mcnemar_p']))} (OSWorld 2.0).",
         ["System / Evaluated Configuration", "Interaction Mode & Runtime Cap", "Actor Model", "OSW-Ver. Bin.", "OSW-Ver. Mean", "OSW 2.0 Bin.", "OSW 2.0 Part."],
         [
             ["OSWorld-MCP (Jia et al., 2026)", "Screen GUI + 158 Manual App Tools (ICLR'26)", "Claude-4-Sonnet", "49.50", "—", "—", "—"],
             ["OS-Symphony (Yang et al., 2026a)", "Screen GUI + Memory + Search + Code (ACL'26)", "GPT-5 + UI-TARS", "—", "65.84§", "—", "—"],
             ["Agent S3 (Best-of-10, Simular)", "Multi-Trajectory GUI + Code Hybrid", "Opus 4.5 + GPT-5", "—", "72.58§", "—", "—"],
-            ["Qwen 3.7-Plus (Official GUI)", "Human-Centric Screen Pixels", "Qwen 3.7-Plus", "—", "73.30§", "2.80", "21.50"],
-            ["GPT-5.4 / GPT-5.5 (Official GUI)", "Human-Centric Screen Pixels", "GPT-5.4 / 5.5", "—", "75.00§", "13.00", "49.50"],
-            ["Claude Opus 4.8 (Yuan et al., 2026; Yang et al., 2026b)", "Human-Centric Screen Pixels (Ref. CUA)", "Claude Opus 4.8", "77.30", "80.90", "20.60", "54.80"],
-            ["StateAct (Yang et al., 2026b)", "Code-First + GUI/Web Subagents + Finish Gate", "Claude Opus 4.8", "78.40", "81.90", "26.90", "61.60"],
-            ["MiniMax M3.1 / GPT-5.6 Sol (v26.08)", "End-to-End Screen GUI Leaderboard", "M3.1 / GPT-5.6", "—", "75.19 / —", "26.85 / 27.34", "62.01 / 62.72"],
-            ["Claude Opus 5 / Opus 5 max (v2.1)*", "Frontier Screen GUI / Extended Thinking*", "Claude Opus 5", "—", "— / 83.39", "31.43 / 44.33", "68.31 / 77.67"],
+            ["Qwen 3.7-Plus (Official E2E GUI)", "OSWorld-V2 Official E2E GUI (500t)", "Qwen 3.7-Plus", "—", "73.30§", "2.80", "21.50"],
             ["DeepSeek-Harness", "Terminal CLI + Structured-Tool Bridge (600 s cap)", "HY4", f"{ow_raw['binary_361_pct']:.2f} ({ow_raw['passed_361']}/361)", f"{ow_raw['mean_361_pct']:.2f}", f"{v2_raw['binary_pct']:.2f} ({v2_raw['passed']}/108)", f"{v2_raw['mean_pct']:.2f}"],
+            ["GPT-5.4 / GPT-5.5 (Official E2E GUI)", "OSWorld-V2 Official E2E GUI (batch tool, 500t)", "GPT-5.4 / 5.5", "—", "75.00§", "13.00", "49.50"],
             ["StateAct* (Same-Model Local Baseline)", "Code-First + Subagents + Finish Gate (600 / 1,800 s)", "HY4", f"{ow_sa['binary_361_pct']:.2f} ({ow_sa['passed_361']}/361)", f"{ow_sa['mean_361_pct']:.2f}", f"{v2_sa['binary_pct']:.2f} ({v2_sa['passed']}/{v2_sa['n']})", f"{v2_sa['mean_pct']:.2f}"],
+            ["Claude Opus 4.8 (Yuan et al., 2026; Yang et al., 2026b)", "OSWorld-V2 Official E2E GUI (batch tool, 500t)", "Claude Opus 4.8", "77.30", "80.90", "20.60", "54.80"],
             ["Zen Agent", "Project–Anchor–Verify (600 / 1,800 s, Image 8eb8192c)", "HY4", f"{ow_zen['binary_361_pct']:.2f} ({ow_zen['passed_361']}/361)", f"{ow_zen['mean_361_pct']:.2f}", f"{v2_zen['binary_pct']:.2f} ({v2_zen['passed']}/{v2_zen['n']})", f"{v2_zen['mean_pct']:.2f}"],
+            ["MiniMax M3.1 Flash* (v26.08)", "OSWorld-V2 E2E GUI (Self-Reported PR #495)*", "MiniMax M3.1 Flash", "—", "75.19§", "26.85", "62.01"],
+            ["StateAct (Yang et al., 2026b)", "Code-First + GUI/Web Subagents + Finish Gate", "Claude Opus 4.8", "78.40", "81.90", "26.90", "61.60"],
+            ["GPT-5.6 Sol (Official E2E GUI, v26.08)", "OSWorld-V2 Official E2E GUI (batch tool, 2-run avg)", "GPT-5.6 Sol", "—", "—", "27.34", "62.72"],
+            ["Claude Opus 5 (Official E2E GUI, v26.08)", "OSWorld-V2 Official E2E GUI (batch tool, 7-run avg)", "Claude Opus 5", "—", "—", "31.43", "68.31"],
+            ["Claude Opus 5 max (Official E2E GUI, v2.1)", "OSWorld-V2 Official E2E GUI (batch tool, v2.1)", "Claude Opus 5", "—", "83.39§", "44.33", "77.67"],
         ],
         allowed_bold,
-        shade_rows={10, 11},
-        font_pt=7.7,
+        shade_rows={8},
+        font_pt=7.6,
     )
     add_figure(
         doc,
@@ -602,15 +604,16 @@ def build_english_docx(strict_complete: bool = True) -> Path:
     )
 
     add_heading(doc, "5.2  Expanded Action Space on GCBench and Full-Suite Multi-Application Transfer", level=2, allowed_bold_paragraphs=allowed_bold)
-    gcb_rows_docx = [[r["label_en"], *r["vals"]] for r in pm["gcbench_published_rows"]]
+    gcb_rows_docx = [[r["label_en"], *r["vals"]] for r in pm["gcbench_published_rows"][:5]]
     gcb_rows_docx.append(["Zen Agent (HY4)", "66.1", "227.9", "60.8", "44.9", "53.1", "67.3", "75.6", "82.1", "55.3", "58.3", "78.1", "100.0", "94.7", "64.7"])
+    gcb_rows_docx.append([pm["gcbench_published_rows"][5]["label_en"], *pm["gcbench_published_rows"][5]["vals"]])
     add_booktabs_table(
         doc,
-        "Table 2: Per-workflow pass rates (%) across all 440 GCBench tasks and 12 workflows. Published GUI and skill-restricted CLI rows and §latencies are transcribed from Zhou et al. (2026) Tables 1 & 3 (*grader-informed patched skill reference). Zen Agent evaluates structured state substrates + general scripting under unmodified upstream verifiers (420 s cap, 291/440 = 66.14% full pass rate, mean time 227.9 s).",
+        "Table 2: Per-workflow pass rates (%, ordered ascending by overall pass rate) across all 440 GCBench tasks and 12 workflows. Published GUI and skill-restricted CLI rows and §latencies are transcribed from Zhou et al. (2026) Tables 1 & 3 (*grader-informed patched skill reference). Zen Agent evaluates structured state substrates + general scripting under unmodified upstream verifiers (420 s cap, 291/440 = 66.14% full pass rate, mean time 227.9 s).",
         ["System / Action Setting", "All", "Time(s)§", "Vis.", "Aud.", "Know.", "CAD.", "Gra.", "Doc.", "Vid.", "Sheet.", "Slide.", "Comm.", "Game", "Web"],
         gcb_rows_docx,
         allowed_bold,
-        shade_rows={6},
+        shade_rows={5},
         font_pt=7.4,
     )
     add_body_para(
@@ -623,9 +626,9 @@ def build_english_docx(strict_complete: bool = True) -> Path:
         ["Benchmark (Full Set)", "Tasks", "Public Baseline", "Zen Agent (HY4)"],
         [
             ["OfficeBench", "300", "GPT-4o Agent: 47.0%", "62.67% (188/300)"],
-            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (132/180)"],
-            ["SpreadsheetBench Verified", "400", "ReAct: 45.5% / SWE: 34.8%", "72.50% (290/400)"],
             ["OpenComputer", "900", "Kimi-K2.6: 58.8% / Sonnet: 64.4%", "63.78% (574/900)‡"],
+            ["SpreadsheetBench Verified", "400", "ReAct: 45.5% / SWE: 34.8%", "72.50% (290/400)"],
+            ["OfficeWorld", "180", "AutoGLM-OS-9B: 48.1%", "73.33% (132/180)"],
         ],
         allowed_bold,
         font_pt=8.4,
@@ -639,18 +642,24 @@ def build_english_docx(strict_complete: bool = True) -> Path:
         "Figure 4: Full-benchmark mechanism analysis under fixed `HY4`: (a) per-domain continuous task scores (%) across all 361 `OSWorld-Verified` tasks (10 official domains), contrasting `DeepSeek-Harness`, `StateAct*`, and `Zen Agent`; (b) checkpoint score-strata counts across all 108 `OSWorld 2.0` long-horizon workflows.",
     )
 
-    dom_labels_361 = [
-        ("libreoffice_writer", "LibreOffice Writer"),
-        ("vlc", "VLC Media Player"),
-        ("os", "System & File Management"),
-        ("libreoffice_calc", "LibreOffice Calc"),
-        ("thunderbird", "Thunderbird Mail"),
-        ("vs_code", "VS Code"),
-        ("gimp", "GIMP Image Manipulation"),
-        ("multi_apps", "Multi-Apps Workflows"),
-        ("chrome", "Chrome Browser"),
-        ("libreoffice_impress", "LibreOffice Impress"),
-    ]
+    dom_labels_361 = sorted(
+        [
+            ("libreoffice_writer", "LibreOffice Writer"),
+            ("vlc", "VLC Media Player"),
+            ("os", "System & File Management"),
+            ("libreoffice_calc", "LibreOffice Calc"),
+            ("thunderbird", "Thunderbird Mail"),
+            ("vs_code", "VS Code"),
+            ("gimp", "GIMP Image Manipulation"),
+            ("multi_apps", "Multi-Apps Workflows"),
+            ("chrome", "Chrome Browser"),
+            ("libreoffice_impress", "LibreOffice Impress"),
+        ],
+        key=lambda kv: (
+            float(ow_zen["by_domain_361"][kv[0]]["mean_pct"]),
+            float(ow_zen["by_domain_361"][kv[0]]["binary_pct"]),
+        ),
+    )
     dom_361_rows = [
         [
             dlbl,
@@ -691,10 +700,10 @@ def build_english_docx(strict_complete: bool = True) -> Path:
         "Table 5: Full-denominator static-skill diagnostics and native-CLI scope boundary across five complete benchmarks (902 tasks/environments, unmodified official verifiers).",
         ["Full Benchmark Suite", "Tasks", "Zen Agent (HY4)", "Public Reference / Finding"],
         [
-            ["SkillsBench (Paired)", "87×2", f"{skb_no:.2f} -> {skb_cur:.2f}% (+{skb_d:.2f} pp)", "Paper 18-CLI Mean: 33.9 -> 50.5%"],
-            ["SWE-Skills-Bench (Paired)", "98×2", f"{swesk_no:.2f} -> {swesk_one:.2f}% ({swesk_d:+.2f} pp)", "Paper 4-CLI Mean: +0.34 pp (dilution)"],
-            ["SWE-bench Verified", "500", f"{swe_pct:.2f}% (283/500)", "OpenHands Sonnet 3.5: 53.0% (0 sub. calls)"],
             ["Terminal-Bench 2.0", "89", f"{tb2_pct:.2f}% (39/89)", "Claude Code Sonnet 4.5: 40.1% (pure CLI)"],
+            ["SkillsBench (Paired)", "87×2", f"{skb_no:.2f} -> {skb_cur:.2f}% (+{skb_d:.2f} pp)", "Paper 18-CLI Mean: 33.9 -> 50.5%"],
+            ["SWE-bench Verified", "500", f"{swe_pct:.2f}% (283/500)", "OpenHands Sonnet 3.5: 53.0% (0 sub. calls)"],
+            ["SWE-Skills-Bench (Paired)", "98×2", f"{swesk_no:.2f} -> {swesk_one:.2f}% ({swesk_d:+.2f} pp)", "Paper 4-CLI Mean: +0.34 pp (dilution)"],
             ["MiniWoB++ (Zero-Shot)", "128", f"{mw_pct:.2f}% (85/128)", "Full 128 envs incl. 8 canvas/3D tasks"],
         ],
         allowed_bold,
@@ -791,9 +800,9 @@ def build_english_docx(strict_complete: bool = True) -> Path:
         "Table 7: Rule-based continuous visual/interactive dependency screening across 3,599 official task instances from 12 public suites. *Includes 2 external GitLab and 8 OAuth tasks; †includes 16 upstream corrupt ZIP inputs (all retained in full denominators as 0.0).",
         ["Benchmark Suite", "Total", "Unflagged", "Flagged Vis.", "Unflagged (%)"],
         [
+            ["MiniWoB++ (All 128 Envs)", "128", "120", "8", "93.75"],
             ["OSWorld 2.0 (Yuan et al., 2026)", "108", "103*", "5", "95.37"],
             ["OSWorld (Xie et al., 2024)", "369", "355*", "14", "96.21"],
-            ["MiniWoB++ (All 128 Envs)", "128", "120", "8", "93.75"],
             ["GCBench / GUI-vs-CLI (Zhou et al., 2026)", "440", "440", "0", "100.00"],
             ["OpenComputer (Wei et al., 2026)", "900", "900", "0", "100.00"],
             ["OfficeBench (Wang et al., 2024b)", "300", "300", "0", "100.00"],

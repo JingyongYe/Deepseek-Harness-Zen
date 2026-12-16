@@ -1358,133 +1358,398 @@ def build_all_14_benchmarks() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return suites, osw
 
 
-def generate_comparison_charts(suites: list[dict[str, Any]], osw: dict[str, Any]) -> tuple[Path, Path]:
+def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, Any]) -> dict[str, Path]:
+    """Generate 14 dedicated high-resolution bar charts — strictly ONE chart per benchmark."""
     _configure_cjk_matplotlib()
     FIG_DIR.mkdir(parents=True, exist_ok=True)
 
-    # ------------------------------------------------------------------
-    # Chart 1: All 13 Runnable Benchmarks — Zen (HY4) vs Published Reference Baselines
-    # ------------------------------------------------------------------
-    runnable = [s for s in suites if s.get("zen_chart_val") is not None]
-    labels = [s["zen_chart_label"] for s in runnable]
-    zen_vals = [float(s["zen_chart_val"]) for s in runnable]
-    ref_vals = [float(s["sota_gui_val"]) for s in runnable]
-    ref_tags = [s["sota_gui_tag"].replace("\n", " ") for s in runnable]
+    gvc = _load_full_summary("gui_vs_cli")
+    oc = _load_full_summary("opencomputer")
+    ssb = _load_full_summary("spreadsheetbench")
+    ob = _load_full_summary("officebench")
+    ow = _load_full_summary("officeworld")
+    skb_no = _load_full_summary("skillsbench_no_skills")
+    skb_cur = _load_full_summary("skillsbench_curated_skills")
+    tb2 = _load_full_summary("terminal_bench_2")
+    swe = _load_full_summary("swebench")
+    swesk_no = _load_full_summary("swe_skills_bench_none")
+    swesk_one = _load_full_summary("swe_skills_bench_one")
+    mw = _load_full_summary("miniwob")
 
-    fig, ax = plt.subplots(figsize=(14.5, 6.8), dpi=300)
-    x = np.arange(len(runnable))
-    w = 0.36
+    z_v2, sa_v2, dsh_v2 = osw["zen_v2_108"], osw["sa_v2_108"], osw["dsh_v2_108"]
+    z_361, sa_361, dsh_361 = osw["zen_osw_361"], osw["sa_osw_361"], osw["dsh_osw_361"]
+    z_369, sa_369, dsh_369 = osw["zen_osw_369"], osw["sa_osw_369"], osw["dsh_osw_369"]
+    s36, v50 = osw["s36_arms"], osw["v50_arms"]
 
-    bars_zen = ax.bar(x - w / 2, zen_vals, width=w, color="#B91C1C", edgecolor="#7F1D1D", linewidth=0.8, label="Zen + HY4（本文统一版本实测）", zorder=3)
-    bars_ref = ax.bar(x + w / 2, ref_vals, width=w, color="#475569", edgecolor="#1E293B", linewidth=0.8, alpha=0.88, label="公开论文代表性权威基线（各基准原论文/榜单主流 SOTA，含闭源旗舰模型）", zorder=3)
+    # Bar tuple schema for single-metric charts:
+    #   (y_label, value_pct, extra_note_str, kind)
+    #   kind in {"zen", "hy4_same", "pub", "special"}
+    single_specs: dict[str, dict[str, Any]] = {
+        "osworld_v2": {
+            "title": "图 1：OSWorld 2.0（108 题全集 & Sys36 子集）各智能体表现对比",
+            "xlabel": "Partial Checkpoint Score (%) [括号附 Binary 全通率]",
+            "items": [
+                ("StateAct [Claude Opus 4.7]", 78.40, "78.4%", "pub"),
+                ("Anthropic CUA [Claude Opus 5 max]", 77.67, "77.7% (Bin 44.3%)", "pub"),
+                ("Zen（本文）[HY4 · 全量 108 题]", z_v2["mean_pct"], f"{z_v2['mean_pct']:.2f}% (Bin {z_v2['bin_pct']:.2f}%)", "zen"),
+                ("Anthropic Claude Code v2.1 [HY4 · Sys36]", float(s36["claude_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{s36['claude_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% (Sys36)", "hy4_same"),
+                ("OpenAI Codex CLI v0.163 [HY4 · Sys36]", float(s36["codex_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{s36['codex_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% (Sys36)", "hy4_same"),
+                ("mini-SWE-agent [HY4 · Sys36]", float(s36["miniswe_hy4"]["mean_score_pct_on_completed"]), f"{s36['miniswe_hy4']['mean_score_pct_on_completed']:.2f}% (Sys36)", "hy4_same"),
+                ("StateAct（同模型复测）[HY4 · 全量 108 题]", sa_v2["mean_pct"], f"{sa_v2['mean_pct']:.2f}% (Bin {sa_v2['bin_pct']:.2f}%)", "hy4_same"),
+                ("UI-TARS Desktop [UI-TARS-72B]", 34.20, "34.2%", "pub"),
+                ("Anthropic CUA [Claude 3.5 Sonnet]", 31.00, "31.0%", "pub"),
+                ("OSWorld Screen+A11y [GPT-4o]", 20.00, "20.0%", "pub"),
+                ("Qwen2-VL GUI [Qwen2-VL-72B]", 15.80, "15.8%", "pub"),
+                ("Vanilla DSH（同模型基线）[HY4 · 全量 108 题]", dsh_v2["mean_pct"], f"{dsh_v2['mean_pct']:.2f}% (Bin {dsh_v2['bin_pct']:.2f}%)", "hy4_same"),
+                ("OpenHands CodeAct [HY4 · Sys36]", float(s36["openhands_codeact_hy4"]["mean_score_pct_on_completed"]), f"{s36['openhands_codeact_hy4']['mean_score_pct_on_completed']:.2f}% (Sys36)", "hy4_same"),
+                ("OS-Symphony / Agent-S3 [HY4 · Sys36]", float(s36["os_symphony_s3_hy4"]["mean_score_pct_on_completed"]), f"{s36['os_symphony_s3_hy4']['mean_score_pct_on_completed']:.2f}% (Sys36)", "hy4_same"),
+                ("OSWorld-ScreenAgent [HY4 · Sys36]", float(s36["osworld_screen_hy4"]["mean_score_pct_on_completed"]), f"{s36['osworld_screen_hy4']['mean_score_pct_on_completed']:.2f}% (Sys36)", "hy4_same"),
+            ],
+        },
+        "osworld_verified": {
+            "title": "图 2：OSWorld-Verified（361 题官方标准集 & Ver-50 子集）各智能体表现对比",
+            "xlabel": "Mean Task Score (%) [括号附 Binary 通过率或子集说明]",
+            "items": [
+                ("StateAct [Claude Opus 4.7]", 85.10, "85.1%", "pub"),
+                ("StateAct（同模型复测）[HY4 · 全量 361 题]", sa_361["mean_pct"], f"{sa_361['mean_pct']:.2f}% (Bin {sa_361['bin_pct']:.2f}%)", "hy4_same"),
+                ("Anthropic Claude Code v2.1 [HY4 · Ver-50]", float(v50["claude_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{v50['claude_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% (Ver-50)", "hy4_same"),
+                ("mini-SWE-agent [HY4 · Ver-50]", float(v50["miniswe_hy4"]["mean_score_pct_on_completed"]), f"{v50['miniswe_hy4']['mean_score_pct_on_completed']:.2f}% (Ver-50)", "hy4_same"),
+                ("Zen（本文）[HY4 · 全量 361 题]", z_361["mean_pct"], f"{z_361['mean_pct']:.2f}% (Bin {z_361['bin_pct']:.2f}%)", "zen"),
+                ("OpenAI Frontier CUA [GPT-5.4]", 75.00, "75.0%", "pub"),
+                ("Kimi CUA [Kimi-K2.6]", 73.10, "73.1%", "pub"),
+                ("Anthropic CUA [Claude Sonnet 4.6]", 72.50, "72.5%", "pub"),
+                ("Agent-S3 [GPT-5 + UI-TARS-1.5]", 69.90, "69.9%", "pub"),
+                ("OpenAI Codex CLI v0.163 [HY4 · Ver-50]", float(v50["codex_vanilla_hy4"]["mean_score_pct_on_completed"]), f"{v50['codex_vanilla_hy4']['mean_score_pct_on_completed']:.2f}% (Ver-50)", "hy4_same"),
+                ("OS-Symphony (ACL'26) [GPT-5 + UI-TARS]", 65.84, "65.8%", "pub"),
+                ("CoAct-1 [o3 + GUI Grounder]", 60.76, "60.8%", "pub"),
+                ("EvoCUA [EvoCUA-32B]", 56.70, "56.7%", "pub"),
+                ("Agent-S2.5 / OSWorld-MCP [o3 / Sonnet 4]", 49.50, "49.5%", "pub"),
+                ("AutoGLM-OS [AutoGLM-OS-9B]", 48.10, "48.1%", "pub"),
+                ("OSWorld-ScreenAgent [HY4 · Ver-50]", float(v50["osworld_screen_hy4"]["mean_score_pct_on_completed"]), f"{v50['osworld_screen_hy4']['mean_score_pct_on_completed']:.2f}% (Ver-50)", "hy4_same"),
+                ("UI-TARS-2 [UI-TARS-2]", 47.50, "47.5%", "pub"),
+                ("OpenCUA [OpenCUA-72B]", 45.00, "45.0%", "pub"),
+                ("OpenHands / OS-Symphony [HY4 · Ver-50]", float(v50["openhands_codeact_hy4"]["mean_score_pct_on_completed"]), "42.0% (Ver-50)", "hy4_same"),
+                ("Vanilla DSH（同模型基线）[HY4 · 全量 361 题]", dsh_361["mean_pct"], f"{dsh_361['mean_pct']:.2f}% (Bin {dsh_361['bin_pct']:.2f}%)", "hy4_same"),
+                ("OpenAI Operator [GPT-4o CUA]", 38.10, "38.1%", "pub"),
+            ],
+        },
+        "osworld_v1": {
+            "title": "图 3：OSWorld 1.0（369 题原始完整分母，含 8 道云端 OAuth 题记 0）各智能体对比",
+            "xlabel": "Full-369 Mean Task Score (%)",
+            "items": [
+                ("StateAct（同模型复测）[HY4]", sa_369["mean_pct"], f"{sa_369['mean_pct']:.2f}% (Bin {sa_369['bin_pct']:.2f}%)", "hy4_same"),
+                ("Zen（本文）[HY4]", z_369["mean_pct"], f"{z_369['mean_pct']:.2f}% (Bin {z_369['bin_pct']:.2f}%)", "zen"),
+                ("Human Reference [人类专家上界]", 72.36, "72.36%", "special"),
+                ("Vanilla DSH（同模型基线）[HY4]", dsh_369["mean_pct"], f"{dsh_369['mean_pct']:.2f}% (Bin {dsh_369['bin_pct']:.2f}%)", "hy4_same"),
+                ("Agent-S2 (COLM'25) [Claude 3.7 + UI-TARS]", 34.50, "34.50%", "pub"),
+                ("UI-TARS-DPO [UI-TARS-72B-DPO]", 24.60, "24.60%", "pub"),
+                ("Anthropic CUA [Claude 3.5 Sonnet]", 22.00, "22.00%", "pub"),
+                ("UI-TARS-DPO [UI-TARS-7B-DPO]", 18.70, "18.70%", "pub"),
+                ("Aria-UI [GPT-4o + Aria-UI]", 15.20, "15.20%", "pub"),
+                ("OSWorld SoM [GPT-4V]", 12.24, "12.24%", "pub"),
+                ("OSWorld Screen+A11y [GPT-4o]", 11.21, "11.21%", "pub"),
+                ("Aguvis Pure-Vision [Aguvis-72B]", 10.30, "10.30%", "pub"),
+                ("OSWorld Screen+A11y [Claude-3-Opus]", 6.72, "6.72%", "pub"),
+                ("OSWorld Screen+A11y [Gemini-1.5-Pro]", 5.40, "5.40%", "pub"),
+                ("OSWorld Screen+A11y [CogAgent-18B]", 1.12, "1.12%", "pub"),
+            ],
+        },
+        "gcbench": {
+            "title": "图 4：GCBench / GUI-vs-CLI（440 题跨 18 款软件与 12 类工作流）各智能体对比",
+            "xlabel": "Full Pass Rate (%)",
+            "items": [
+                ("Codex + Patched Skills* [GPT-5.5 · 验证器泄漏上界*]", 69.30, "69.3%* (非盲测)", "special"),
+                ("Zen（本文）[HY4 · 无人工技能包裹]", gvc["pass_rate_pct"], f"{gvc['pass_rate_pct']:.2f}% (Reward {gvc['mean_score_pct']:.1f}%)", "zen"),
+                ("Screen-Only GUI [GPT-5.4 · 原论文最佳盲测]", 59.10, "59.10%", "pub"),
+                ("Screen-Only GUI [Claude Opus 4.7]", 55.90, "55.90%", "pub"),
+                ("Screen-Only GUI [Claude Sonnet 4.6]", 49.10, "49.10%", "pub"),
+                ("Codex CLI + CLI-Anything Skills [GPT-5.5]", 48.20, "48.20%", "pub"),
+                ("Screen-Only GUI [Kimi-K2.6]", 38.60, "38.60%", "pub"),
+                ("Claude Code + CLI-Anything Skills [Sonnet 4.6]", 25.20, "25.20%", "pub"),
+                ("Codex CLI + CLI-Anything Skills [GPT-5.4]", 24.30, "24.30%", "pub"),
+                ("Claude Code + CLI-Anything Skills [Opus 4.7]", 24.30, "24.30%", "pub"),
+                ("EvoCUA GUI [EvoCUA-32B]", 23.90, "23.90%", "pub"),
+                ("Qwen3.5 GUI [Qwen3.5-27B]", 19.30, "19.30%", "pub"),
+            ],
+        },
+        "opencomputer": {
+            "title": "图 5：OpenComputer（900 题跨 32 款桌面软件大规模基准）各智能体对比",
+            "xlabel": "Full Task Success Rate (%)",
+            "items": [
+                ("Frontier GUI CUA [GPT-5.4]", 68.30, "68.30% (Reward 88.4%)", "pub"),
+                ("Anthropic CUA [Claude Sonnet 4.6]", 64.40, "64.40% (Reward 76.6%)", "pub"),
+                ("Zen（本文）[HY4]", oc["pass_rate_pct"], f"{oc['pass_rate_pct']:.2f}% (Reward {oc['mean_score_pct']:.1f}%)", "zen"),
+                ("Kimi CUA [Kimi-K2.6]", 58.80, "58.80% (Reward 70.7%)", "pub"),
+                ("Qwen3.5 Open CUA [Qwen-3.5-27B]", 32.30, "32.30%", "pub"),
+                ("Prompted Multimodal CUA [Gemini-3-Flash]", 16.40, "16.40%", "pub"),
+                ("EvoCUA Open CUA [EvoCUA-8B]", 10.90, "10.90%", "pub"),
+                ("Qwen3.5 Open CUA [Qwen-3.5-9B]", 7.80, "7.80%", "pub"),
+                ("GUI-OWL-1.5 Open CUA [8B]", 5.70, "5.70%", "pub"),
+            ],
+        },
+        "spreadsheetbench": {
+            "title": "图 6：SpreadsheetBench Verified（400 题真实电子表格操作基准）各智能体对比",
+            "xlabel": "Instruction-Level Accuracy under Hard Restriction (%)",
+            "items": [
+                ("GPT for Excel* [专有商业 Excel 插件*]", 92.50, "92.50%* (垂直产品)", "special"),
+                ("GRID Agent* [专有商业表格引擎*]", 91.25, "91.25%* (垂直产品)", "special"),
+                ("Zen（本文，通用智能体）[HY4]", ssb["pass_rate_pct"], f"{ssb['pass_rate_pct']:.2f}% (290/400)", "zen"),
+                ("SheetAgent / Multi-Round ReAct [GPT-4o]", 45.50, "45.50%", "pub"),
+                ("Standard SWE Scaffold [Claude Opus 4.6]", 34.80, "34.80%", "pub"),
+                ("Standard SWE Scaffold [GPT-5.2]", 26.80, "26.80%", "pub"),
+                ("Multi-Round Code Agent [Claude 3.5 Sonnet]", 23.65, "23.65%", "pub"),
+                ("Single-Round Soft [GPT-4o]", 18.35, "18.35%", "pub"),
+                ("Single-Round Hard [GPT-4o]", 15.02, "15.02%", "pub"),
+                ("Single-Round [DeepSeek-Coder-V2]", 12.83, "12.83%", "pub"),
+                ("Single-Round [Qwen2-72B-Instruct]", 10.64, "10.64%", "pub"),
+            ],
+        },
+        "officebench": {
+            "title": "图 7：OfficeBench（300 题跨文档/表格/PDF/邮件/日历自动化）各智能体对比",
+            "xlabel": "Task Success Rate (%)",
+            "items": [
+                ("Zen（本文）[HY4]", ob["pass_rate_pct"], f"{ob['pass_rate_pct']:.2f}% (188/300)", "zen"),
+                ("OfficeBench Multi-App Agent [GPT-4o]", 47.00, "47.00%", "pub"),
+                ("OfficeBench Multi-App Agent [GPT-4-Turbo]", 38.00, "38.00%", "pub"),
+                ("OfficeBench Multi-App Agent [Llama-3-70B]", 27.33, "27.33%", "pub"),
+                ("OfficeBench Multi-App Agent [Gemini-1.5-Pro]", 26.00, "26.00%", "pub"),
+                ("OfficeBench Multi-App Agent [Qwen2-72B]", 21.16, "21.16%", "pub"),
+                ("OfficeBench Multi-App Agent [Gemini-1.5-Flash]", 18.67, "18.67%", "pub"),
+                ("OfficeBench Multi-App Agent [GPT-3.5-Turbo]", 5.35, "5.35%", "pub"),
+            ],
+        },
+        "officeworld": {
+            "title": "图 8：OfficeWorld（180 题 LibreOffice 文档/表格/幻灯片编辑）各智能体对比",
+            "xlabel": "Full-180 Task Success Rate (%)",
+            "items": [
+                ("Zen（本文）[HY4 · 全量 180 分母]", ow["pass_rate_pct"], f"{ow['pass_rate_pct']:.2f}% (有效集 {ow['pass_rate_over_evaluated']*100:.1f}%)", "zen"),
+                ("AutoGLM-OS (Online RL) [AutoGLM-OS-9B]", 48.10, "48.10%", "pub"),
+                ("UI-TARS-DPO [UI-TARS-72B-DPO]", 41.50, "41.50%", "pub"),
+                ("Anthropic CUA [Claude 3.5 Sonnet]", 26.50, "26.50%", "pub"),
+                ("OSWorld Screen+A11y [GPT-4o]", 15.20, "15.20%", "pub"),
+                ("OSWorld Screen+A11y [GPT-4V]", 11.40, "11.40%", "pub"),
+                ("OSWorld Screen+A11y [Claude-3-Opus]", 8.90, "8.90%", "pub"),
+            ],
+        },
+        "terminal_bench_2": {
+            "title": "图 10：Terminal-Bench 2.0（89 题纯命令行系统工程，ICLR 2026）各智能体对比",
+            "xlabel": "Task Resolution Rate (%)",
+            "items": [
+                ("OpenSage* [Frontier LLM Ensemble · arXiv]", 78.40, "78.4%*", "special"),
+                ("OpenAI Codex CLI [GPT-5.2]", 62.90, "62.9%", "pub"),
+                ("Terminus 2 [Claude Opus 4.5]", 57.80, "57.8%", "pub"),
+                ("Terminus 2 [Gemini 3 Pro]", 56.90, "56.9%", "pub"),
+                ("Terminus 2 [GPT-5.2]", 54.00, "54.0%", "pub"),
+                ("Claude Code [Claude Opus 4.5]", 52.10, "52.1%", "pub"),
+                ("OpenHands [Claude Opus 4.5]", 51.90, "51.9%", "pub"),
+                ("Zen（本文）[HY4]", tb2["pass_rate_pct"], f"{tb2['pass_rate_pct']:.2f}% (39/89)", "zen"),
+                ("Terminus 2 [Claude Sonnet 4.5]", 42.80, "42.8%", "pub"),
+                ("Claude Code [Claude Sonnet 4.5]", 40.10, "40.1%", "pub"),
+                ("Terminus 2 [Kimi K2 Thinking]", 35.70, "35.7%", "pub"),
+                ("Terminus 2 [Gemini 2.5 Pro]", 32.60, "32.6%", "pub"),
+                ("OpenHands [Qwen 3 Coder 480B]", 24.30, "24.3%", "pub"),
+            ],
+        },
+        "swebench_verified": {
+            "title": "图 11：SWE-bench Verified（500 题真实 Python 仓库缺陷修复）各智能体对比",
+            "xlabel": "% Resolved (500 Verified GitHub Issues)",
+            "items": [
+                ("mini-SWE / OpenHands [Claude 4.5/4.7 & GPT-5 榜单代表]", 76.00, "~72–80%+", "special"),
+                ("Zen（本文）[HY4]", swe["pass_rate_pct"], f"{swe['pass_rate_pct']:.2f}% (283/500)", "zen"),
+                ("OpenHands CodeAct [Claude 3.5 Sonnet]", 53.00, "53.00%", "pub"),
+                ("Agentless-1.5 [Claude 3.5 Sonnet]", 50.80, "50.80%", "pub"),
+                ("Moatless Tools [Claude 3.5 Sonnet]", 38.80, "38.80%", "pub"),
+                ("AutoCodeRover v2 [GPT-4o]", 38.40, "38.40%", "pub"),
+                ("SWE-agent [Claude 3.5 Sonnet]", 33.60, "33.60%", "pub"),
+                ("SWE-agent [GPT-4o]", 33.20, "33.20%", "pub"),
+            ],
+        },
+        "miniwob": {
+            "title": "图 13：MiniWoB++（本文零样本全 128 环境 vs. 文献子集/轨迹微调基线）对比",
+            "xlabel": "Success Rate (%)",
+            "items": [
+                ("Synapse* [GPT-3.5 · 示范轨迹库 64 题子集*]", 99.20, "99.2%* (64 题少样本)", "special"),
+                ("Pix2Act+RL* [百万轨迹微调+RL 59 题子集*]", 96.20, "96.2%* (59 题微调+RL)", "special"),
+                ("CC-Net* [240 万人工轨迹+RL 104 题子集*]", 93.50, "93.5%* (104 题微调+RL)", "special"),
+                ("RCI* [GPT-4 · 人工少样本 54 题子集*]", 90.60, "90.6%* (54 题少样本)", "special"),
+                ("SeeClick [SeeClick-9.6B · 零样本 56 题子集]", 73.60, "73.60% (56 题零样本)", "pub"),
+                ("Pix2Act BC [监督克隆 59 题子集]", 67.20, "67.20% (59 题BC)", "pub"),
+                ("Zen（本文）[HY4 · 零样本全量 128 环境]", mw["pass_rate_pct"], f"{mw['pass_rate_pct']:.2f}% (85/128 全集)", "zen"),
+            ],
+        },
+        "starshell": {
+            "title": "图 14：StarShell Enterprise Suite（729 题商业 SaaS 文献公开基线对比）",
+            "xlabel": "Enterprise Task Success Rate (%)",
+            "items": [
+                ("StarShell Hybrid (Terminal+Web) [Claude Opus 4.6]", 81.40, "81.4% ($2.22/题)", "pub"),
+                ("Playwright Web GUI Agent [Claude Opus 4.6]", 79.90, "79.9% ($3.97/题)", "pub"),
+                ("StarShell Pure Terminal [Claude Opus 4.6]", 78.70, "78.7% ($1.22/题)", "pub"),
+                ("StarShell Pure Terminal [Gemini 3.1 Pro]", 77.50, "77.5% ($0.09/题)", "pub"),
+                ("StarShell Pure Terminal [GPT-5.4]", 73.50, "73.5% ($0.19/题)", "pub"),
+                ("Off-the-Shelf Fixed MCP Agent [Claude Opus 4.6]", 39.20, "39.2% (固定MCP退化)", "special"),
+                ("Off-the-Shelf Fixed MCP Agent [Claude Sonnet 4.6]", 32.90, "32.9% (固定MCP退化)", "special"),
+            ],
+        },
+    }
 
-    # Highlight the 6 flagship advantage benchmarks with subtle background shading
-    for i, s in enumerate(runnable):
-        if s["key"] in {"osworld_v2", "osworld_verified", "osworld_v1", "gcbench", "opencomputer", "spreadsheetbench", "officebench", "officeworld"}:
-            ax.axvspan(i - 0.46, i + 0.46, color="#FEF2F2", alpha=0.55, zorder=1)
+    paired_specs: dict[str, dict[str, Any]] = {
+        "skillsbench": {
+            "title": "图 9：SkillsBench（87 题成对评测：无技能 No-Skills vs. 专家技能 Curated-Skills）",
+            "xlabel": "Task-Macro Pass Rate (%)",
+            "legend_a": "No-Skills（无外部技能文档）",
+            "legend_b": "Curated-Skills（注入专家技能文档）",
+            "items": [
+                ("OpenHands [GPT-5.5]", 51.5, 67.3, False),
+                ("OpenAI Codex CLI [GPT-5.5]", 46.8, 66.5, False),
+                ("Anthropic Claude Code [Claude Opus 4.7]", 43.0, 61.2, False),
+                ("Gemini CLI [Gemini 3.1 Pro]", 36.0, 60.8, False),
+                ("18-Config Paper Mean [18 组均值]", 33.9, 50.5, False),
+                ("OpenHands [Claude Sonnet 4.6]", None, 47.2, False),
+                ("Zen（本文）[HY4]", skb_no["pass_rate_pct"], skb_cur["pass_rate_pct"], True),
+                ("OpenHands [DeepSeek V4 Flash]", None, 44.7, False),
+                ("OpenHands [GPT-5.4 Mini]", None, 41.4, False),
+            ],
+        },
+        "swe_skills_bench": {
+            "title": "图 12：SWE-Skills-Bench（98 题成对评测：无技能 none vs. 注入技能 one）",
+            "xlabel": "Mean Test Pass Ratio (%)",
+            "legend_a": "none（无技能基线）",
+            "legend_b": "one（注入静态 SKILL.md）",
+            "items": [
+                ("Anthropic Claude Code [Kimi-K2.6]", 78.50, 79.20, False),
+                ("OpenAI Codex CLI [Kimi-K2.6]", 77.60, 77.30, False),
+                ("4-Config Paper Mean [原论文均值]", 76.59, 76.93, False),
+                ("OpenAI Codex CLI [GPT-5.4-mini]", 76.00, 76.70, False),
+                ("Anthropic Claude Code [Claude Haiku 4.5]", 74.20, 74.50, False),
+                ("Zen（本文）[HY4]", swesk_no["mean_score_pct"], swesk_one["mean_score_pct"], True),
+            ],
+        },
+    }
 
-    for b in bars_zen:
-        h = b.get_height()
-        ax.text(b.get_x() + b.get_width() / 2, h + 1.0, f"{h:.1f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold", color="#991B1B")
-    for b, tag in zip(bars_ref, ref_tags):
-        h = b.get_height()
-        ax.text(b.get_x() + b.get_width() / 2, h + 1.0, f"{h:.1f}%", ha="center", va="bottom", fontsize=7.5, color="#334155")
+    color_map = {
+        "zen": ("#B91C1C", "#7F1D1D"),
+        "hy4_same": ("#1D4ED8", "#1E3A8A"),
+        "pub": ("#475569", "#1E293B"),
+        "special": ("#94A3B8", "#475569"),
+    }
 
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8.3, rotation=18, ha="right")
-    ax.set_ylabel("官方主评价指标得分 (%)", fontsize=10.5, fontweight="bold")
-    ax.set_ylim(0, 102)
-    ax.grid(axis="y", linestyle="--", alpha=0.45, zorder=0)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.set_title(
-        "图 1：Zen (HY4) 与公开论文权威基线在全部 13 个实测 Benchmark 上的全景表现对比\n"
-        "（浅红底色区为存在显著『以人为中心环境摩擦』的桌面/跨应用/办公基准，Zen+HY4 展现极强跨基准优势；右侧为纯 CLI 代码类边界基准）",
-        fontsize=11.2, fontweight="bold", pad=12,
-    )
-    ax.legend(loc="upper right", fontsize=9.0, frameon=True, facecolor="white", framealpha=0.92)
-    plt.tight_layout()
-    fig1_path = FIG_DIR / "all_benchmarks_zen_vs_sota_overview.png"
-    fig.savefig(fig1_path, dpi=300)
-    plt.close(fig)
+    out_paths: dict[str, Path] = {}
+    for s in suites:
+        key = s["key"]
+        idx = s["idx"]
+        fpath = FIG_DIR / f"fig_bench_{idx:02d}_{key}.png"
 
-    # ------------------------------------------------------------------
-    # Chart 2: Same-Foundation-Model (Fixed HY4) Head-to-Head Comparison Across SOTA Agents
-    # ------------------------------------------------------------------
-    v50 = osw["v50_arms"]
-    s36 = osw["s36_arms"]
-    agents_order = [
-        ("Zen (本文)", "zen_k1_guarded_hy4", "#B91C1C"),
-        ("StateAct (Salesforce'26)", "stateact_hy4", "#1D4ED8"),
-        ("Claude Code v2.1", "claude_vanilla_hy4", "#334155"),
-        ("OpenAI Codex CLI", "codex_vanilla_hy4", "#475569"),
-        ("mini-SWE-agent", "miniswe_hy4", "#64748B"),
-        ("OpenHands CodeAct", "openhands_codeact_hy4", "#94A3B8"),
-        ("OS-Symphony / Agent-S3", "os_symphony_s3_hy4", "#CBD5E1"),
-        ("OSWorld-ScreenAgent", "osworld_screen_hy4", "#E2E8F0"),
-    ]
+        if key in single_specs:
+            sp = single_specs[key]
+            items = sp["items"]
+            n_rows = len(items)
+            fig_h = max(3.6, 0.34 * n_rows + 1.25)
+            fig, ax = plt.subplots(figsize=(11.6, fig_h), dpi=300)
+            y = np.arange(n_rows)
 
-    fig, axes = plt.subplots(1, 2, figsize=(14.2, 5.4), dpi=300)
+            used_kinds: set[str] = set()
+            for i, (lbl, val, note, kind) in enumerate(items):
+                fc, ec = color_map[kind]
+                hatch = "//" if kind == "special" else None
+                b = ax.barh(
+                    y[i], val, height=0.66, color=fc, edgecolor=ec, linewidth=0.85,
+                    alpha=0.92 if kind != "special" else 0.72, hatch=hatch, zorder=3,
+                )
+                used_kinds.add(kind)
+                txt_col = "#991B1B" if kind == "zen" else ("#1E40AF" if kind == "hy4_same" else "#1E293B")
+                fw = "bold" if kind in ("zen", "hy4_same") else "normal"
+                ax.text(
+                    val + 0.9, y[i], note, va="center", ha="left",
+                    fontsize=8.2, fontweight=fw, color=txt_col,
+                )
 
-    # Panel A: Full-Denominator HY4 Head-to-Head (OSWorld-Verified 361, OSWorld 1.0 369, OSWorld 2.0 108)
-    ax0 = axes[0]
-    full_cats = ["OSWorld-Verified\n(361 题 Mean %)", "OSWorld 1.0\n(369 题 Mean %)", "OSWorld 2.0\n(108 题 Partial %)"]
-    z_full = [osw["zen_osw_361"]["mean_pct"], osw["zen_osw_369"]["mean_pct"], osw["zen_v2_108"]["mean_pct"]]
-    sa_full = [osw["sa_osw_361"]["mean_pct"], osw["sa_osw_369"]["mean_pct"], osw["sa_v2_108"]["mean_pct"]]
-    dsh_full = [osw["dsh_osw_361"]["mean_pct"], osw["dsh_osw_369"]["mean_pct"], osw["dsh_v2_108"]["mean_pct"]]
+            ax.set_yticks(y)
+            ax.set_yticklabels([it[0] for it in items], fontsize=8.6)
+            for tick_lbl, it in zip(ax.get_yticklabels(), items):
+                if it[3] == "zen":
+                    tick_lbl.set_color("#991B1B")
+                    tick_lbl.set_fontweight("bold")
+                elif it[3] == "hy4_same":
+                    tick_lbl.set_color("#1E3A8A")
+                    tick_lbl.set_fontweight("bold")
+            ax.invert_yaxis()
+            max_v = max(it[1] for it in items)
+            ax.set_xlim(0, max(105.0, max_v + 22.0))
+            ax.set_xlabel(sp["xlabel"], fontsize=9.6, fontweight="bold")
+            ax.set_title(sp["title"], fontsize=10.8, fontweight="bold", pad=10)
+            ax.grid(axis="x", linestyle="--", alpha=0.45, zorder=0)
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
 
-    xf = np.arange(len(full_cats))
-    wf = 0.25
-    b1 = ax0.bar(xf - wf, z_full, width=wf, color="#B91C1C", label="Zen + HY4（本文）", zorder=3)
-    b2 = ax0.bar(xf, sa_full, width=wf, color="#1D4ED8", label="StateAct + HY4（同模型复测）", zorder=3)
-    b3 = ax0.bar(xf + wf, dsh_full, width=wf, color="#64748B", label="Vanilla DSH + HY4（同模型基线）", zorder=3)
-    for bars, col in [(b1, "#991B1B"), (b2, "#1E40AF"), (b3, "#334155")]:
-        for b in bars:
-            h = b.get_height()
-            ax0.text(b.get_x() + b.get_width() / 2, h + 1.0, f"{h:.1f}%", ha="center", va="bottom", fontsize=8.2, fontweight="bold", color=col)
-    ax0.set_xticks(xf)
-    ax0.set_xticklabels(full_cats, fontsize=9.2)
-    ax0.set_ylim(0, 100)
-    ax0.set_ylabel("官方连续检查点 / 任务均分 (%)", fontsize=9.8, fontweight="bold")
-    ax0.set_title("(a) 全量题库同模型 (HY4) 正面对决", fontsize=10.5, fontweight="bold")
-    ax0.grid(axis="y", linestyle="--", alpha=0.45, zorder=0)
-    ax0.spines["top"].set_visible(False)
-    ax0.spines["right"].set_visible(False)
-    ax0.legend(loc="upper right", fontsize=8.3)
+            from matplotlib.patches import Patch
+            leg_handles = []
+            if "zen" in used_kinds:
+                leg_handles.append(Patch(facecolor="#B91C1C", edgecolor="#7F1D1D", label="Zen + HY4（本文统一版本）"))
+            if "hy4_same" in used_kinds:
+                leg_handles.append(Patch(facecolor="#1D4ED8", edgecolor="#1E3A8A", label="外部智能体 + HY4（同模型公平复测）"))
+            if "pub" in used_kinds:
+                leg_handles.append(Patch(facecolor="#475569", edgecolor="#1E293B", label="公开论文 / 官方榜单基线（原模型）"))
+            if "special" in used_kinds:
+                leg_handles.append(Patch(facecolor="#94A3B8", edgecolor="#475569", hatch="//", alpha=0.72, label="特殊参照（人类/非盲测上界/垂直商业产品/微调子集）"))
+            if leg_handles:
+                ax.legend(handles=leg_handles, loc="lower right", fontsize=8.0, frameon=True, facecolor="white", framealpha=0.92)
 
-    # Panel B: 8 Agents Same-Backbone HY4 on Controlled Suites (Ver-50 & Sys-36)
-    ax1 = axes[1]
-    names_b = [a[0] for a in agents_order]
-    v50_vals = [float(v50[a[1]]["mean_score_pct_on_completed"]) for a in agents_order]
-    s36_vals = [float(s36[a[1]]["mean_score_pct_on_completed"]) for a in agents_order]
-    # Note: on Sys36 also show Zen's best clean single-run substrate (52.28% / 46.87%) accurately
-    yb = np.arange(len(agents_order))
-    hb = 0.36
-    r1 = ax1.barh(yb - hb / 2, v50_vals, height=hb, color="#DC2626", alpha=0.88, label="OSWorld-Verified-50 (Mean %)", zorder=3)
-    r2 = ax1.barh(yb + hb / 2, s36_vals, height=hb, color="#2563EB", alpha=0.88, label="OSWorld-2.0-Sys36 (Partial %)", zorder=3)
-    for b in r1:
-        w_val = b.get_width()
-        ax1.text(w_val + 0.8, b.get_y() + b.get_height() / 2, f"{w_val:.1f}%", va="center", fontsize=7.6, color="#991B1B")
-    for b in r2:
-        w_val = b.get_width()
-        ax1.text(w_val + 0.8, b.get_y() + b.get_height() / 2, f"{w_val:.1f}%", va="center", fontsize=7.6, color="#1E40AF")
-    ax1.set_yticks(yb)
-    ax1.set_yticklabels(names_b, fontsize=8.4)
-    ax1.invert_yaxis()
-    ax1.set_xlim(0, 102)
-    ax1.set_xlabel("同模型 (固定 HY4) 得分 (%)", fontsize=9.8, fontweight="bold")
-    ax1.set_title("(b) 8 种主流 SOTA 智能体架构统一固定 HY4 横向对比", fontsize=10.5, fontweight="bold")
-    ax1.grid(axis="x", linestyle="--", alpha=0.45, zorder=0)
-    ax1.spines["top"].set_visible(False)
-    ax1.spines["right"].set_visible(False)
-    ax1.legend(loc="lower right", fontsize=8.3)
+            plt.tight_layout()
+            fig.savefig(fpath, dpi=300)
+            plt.close(fig)
+        else:
+            sp = paired_specs[key]
+            items = sp["items"]
+            n_rows = len(items)
+            fig_h = max(3.8, 0.44 * n_rows + 1.3)
+            fig, ax = plt.subplots(figsize=(11.6, fig_h), dpi=300)
+            y = np.arange(n_rows)
+            h = 0.34
 
-    plt.tight_layout()
-    fig2_path = FIG_DIR / "same_model_hy4_zen_vs_sota.png"
-    fig.savefig(fig2_path, dpi=300)
-    plt.close(fig)
+            for i, (lbl, v_a, v_b, is_zen) in enumerate(items):
+                c_a = "#FCA5A5" if is_zen else "#CBD5E1"
+                c_b = "#B91C1C" if is_zen else "#475569"
+                ec = "#7F1D1D" if is_zen else "#1E293B"
+                tc = "#991B1B" if is_zen else "#1E293B"
+                fw = "bold" if is_zen else "normal"
+                if v_a is not None:
+                    ax.barh(y[i] - h / 2, v_a, height=h, color=c_a, edgecolor=ec, linewidth=0.7, zorder=3)
+                    ax.text(v_a + 0.8, y[i] - h / 2, f"{v_a:.1f}%", va="center", fontsize=7.8, color=tc, fontweight=fw)
+                    ax.barh(y[i] + h / 2, v_b, height=h, color=c_b, edgecolor=ec, linewidth=0.7, zorder=3)
+                    ax.text(v_b + 0.8, y[i] + h / 2, f"{v_b:.1f}% ({v_b - v_a:+.1f} pp)", va="center", fontsize=7.8, color=tc, fontweight=fw)
+                else:
+                    ax.barh(y[i], v_b, height=0.52, color=c_b, edgecolor=ec, linewidth=0.7, zorder=3)
+                    ax.text(v_b + 0.8, y[i], f"{v_b:.1f}% (Curated)", va="center", fontsize=7.8, color=tc)
 
-    return fig1_path, fig2_path
+            ax.set_yticks(y)
+            ax.set_yticklabels([it[0] for it in items], fontsize=8.6)
+            for tick_lbl, it in zip(ax.get_yticklabels(), items):
+                if it[3]:
+                    tick_lbl.set_color("#991B1B")
+                    tick_lbl.set_fontweight("bold")
+            ax.invert_yaxis()
+            ax.set_xlim(0, 102.0)
+            ax.set_xlabel(sp["xlabel"], fontsize=9.6, fontweight="bold")
+            ax.set_title(sp["title"], fontsize=10.8, fontweight="bold", pad=10)
+            ax.grid(axis="x", linestyle="--", alpha=0.45, zorder=0)
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+
+            from matplotlib.patches import Patch
+            leg_handles = [
+                Patch(facecolor="#FCA5A5", edgecolor="#7F1D1D", label=f"Zen (HY4) · {sp['legend_a']}"),
+                Patch(facecolor="#B91C1C", edgecolor="#7F1D1D", label=f"Zen (HY4) · {sp['legend_b']}"),
+                Patch(facecolor="#CBD5E1", edgecolor="#1E293B", label=f"公开基线 · {sp['legend_a']}"),
+                Patch(facecolor="#475569", edgecolor="#1E293B", label=f"公开基线 · {sp['legend_b']}"),
+            ]
+            ax.legend(handles=leg_handles, loc="lower right", fontsize=8.0, frameon=True, facecolor="white", framealpha=0.92)
+            plt.tight_layout()
+            fig.savefig(fpath, dpi=300)
+            plt.close(fig)
+
+        out_paths[key] = fpath
+
+    return out_paths
 
 
 def _assert_no_forbidden(text: str, where: str) -> None:
@@ -1497,13 +1762,13 @@ def _assert_no_forbidden(text: str, where: str) -> None:
             raise RuntimeError(f"FORBIDDEN TERM {term!r} found in {where}: ...{ctx}...")
 
 
-def render_markdown(suites: list[dict[str, Any]], osw: dict[str, Any], now_str: str) -> str:
+def render_markdown(suites: list[dict[str, Any]], osw: dict[str, Any], fig_map: dict[str, Path], now_str: str) -> str:
     lines = [
         "# Zen 全量 Benchmark 实验结果与公开 SOTA 全景对比报告（仅供内部选型决策参考）",
         "",
         f"- **更新时间**：`{now_str}`",
         "- **Zen 对外统一汇报口径**：全篇仅汇报**唯一一版 `Zen + HY4` 实测成绩**，所有评测基准均使用各基准**官方原版全量题库分母**与**未修改官方验证器/评分程序（Original Judge）**。",
-        "- **表格与信息组织**：按要求将 `OSWorld 2.0`、`OSWorld-Verified`、`OSWorld 1.0` 及其他全部基准**严格拆分为 14 张独立对比表**；每行明确区分**智能体框架（Agent）**、**底层模型（Model）**、**交互范式**、**评测指标**及**公开论文标题/网页链接出处**；每个基准均附带**题库在线预览链接**与 **1 道真实原题完整拆解（输入指令、初始环境、标准答案、判分方式）**。",
+        "- **一基准一表一图组织**：按要求将 `OSWorld 2.0`、`OSWorld-Verified`、`OSWorld 1.0` 及其他全部基准**严格拆分为 14 张独立对比表，并为每个 Benchmark 单独绘制 1 幅专属对比柱状图（共 14 幅柱状图）**；每行明确区分**智能体框架（Agent）**、**底层模型（Model）**、**交互范式**、**评测指标**及**公开论文标题/网页链接出处**；每个基准均附带**题库在线预览链接**与 **1 道真实原题完整拆解（输入指令、初始环境、标准答案、判分方式）**。",
         "",
         "## 一、核心选型建议：哪些较新且高说服力的 Benchmark 最能凸显 Zen 的显著优势？",
         "",
@@ -1517,22 +1782,21 @@ def render_markdown(suites: list[dict[str, Any]], osw: dict[str, Any], now_str: 
         "   - **`Terminal-Bench 2.0`（89 题，ICLR 2026，`43.82%`）**、**`SWE-bench Verified`（500 题，`56.60%`）**、**`SkillsBench`（87 题，`47.13%`）**、**`SWE-Skills-Bench`（98 题，`66.97%`）**：这些任务原生就已经在纯符号 CLI/代码环境内运行（不存在 GUI/OOXML 隐藏状态鸿沟），得分主要由底层大模型自身的代码推理实力决定（顶级闭源 GPT-5.5/Claude Opus 更高，而 Zen+HY4 与同量级模型持平且无负作用，正好在论文中诚实界定『Zen 解决的是以人为中心环境的表示失配，而非替代底层代码预训练』）。",
         "   - **`MiniWoB++`（128 环境，`66.41%`）**：基准较早期且前人多在 54–64 题简单子集用百万轨迹微调刷至 90%+，不建议放入主论文。",
         "",
-        "![全景对比图](figures/all_benchmarks_zen_vs_sota_overview.png)",
-        "",
-        "![同模型HY4正面对决图](figures/same_model_hy4_zen_vs_sota.png)",
-        "",
         "---",
         "",
     ]
 
     for s in suites:
+        fig_rel = f"figures/{fig_map[s['key']].name}"
         lines.extend([
-            f"## 表 {s['idx']}：{s['title']}",
+            f"## 表 {s['idx']} & 图 {s['idx']}：{s['title']}",
             "",
             f"- **选型定位建议**：{s['tier']}",
             f"- **官方题量与分母口径**：{s['denom']}",
             f"- **官方评价指标**：{s['metric_def']}",
             f"- **题库与任务在线预览链接**：{s['sample']['preview_url']}",
+            "",
+            f"![图 {s['idx']}：{s['title']}]({fig_rel})",
             "",
             "| 智能体 / 框架 (Agent) | 底层模型 (Model) | 交互与状态访问方式 | 官方指标结果 | 结果公开出处（论文标题 / 网页链接 / 同模型实测说明） |",
             "| :--- | :--- | :--- | :--- | :--- |",
@@ -1560,7 +1824,7 @@ def render_markdown(suites: list[dict[str, Any]], osw: dict[str, Any], now_str: 
     return full_md
 
 
-def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig1: Path, fig2: Path, now_str: str) -> None:
+def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig_map: dict[str, Path], now_str: str) -> None:
     doc = docx.Document()
     for sec in doc.sections:
         sec.top_margin = Inches(0.68)
@@ -1601,13 +1865,13 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig1: Path, fi
     sub = doc.add_paragraph()
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     sr = sub.add_run(
-        f"生成时间：{now_str}  |  对外统一公布版本：Zen (HY4)  |  涵盖 14 张独立 Benchmark 对比表 + 双柱状图 + 题库预览链接与真实原题拆解"
+        f"生成时间：{now_str}  |  对外统一公布版本：Zen (HY4)  |  涵盖 14 张独立 Benchmark 对比表 + 14 幅逐基准对比柱状图 + 题库预览链接与真实原题拆解"
     )
     sr.font.size = Pt(8.8)
     sr.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
 
     # Section 1: Strategic Benchmark Selection Summary
-    add_h("一、Benchmark 选型决策总览与可视化柱状图对比", level=1)
+    add_h("一、Benchmark 选型决策总览", level=1)
     bullets = [
         (
             "首选主推基准（优势显著、2025–2026 较新且高说服力，强烈建议作为论文核心实验）",
@@ -1630,23 +1894,8 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig1: Path, fi
         r2 = p.add_run(b_body)
         r2.font.size = Pt(9.2)
 
-    for fig_p, cap in [
-        (fig1, "图 1：Zen (HY4) 与公开论文代表性权威基线在全部 13 个实测 Benchmark 上的直观柱状图对比"),
-        (fig2, "图 2：固定相同基座模型（HY4）下，Zen 与 StateAct、Claude Code、Codex CLI、OpenHands、OS-Symphony 等 SOTA 智能体架构的公平对决"),
-    ]:
-        pic_p = doc.add_paragraph()
-        pic_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        pic_p.add_run().add_picture(str(fig_p), width=Inches(7.15))
-        cp = doc.add_paragraph()
-        cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        cp.paragraph_format.space_after = Pt(6)
-        cr = cp.add_run(cap)
-        cr.bold = True
-        cr.font.size = Pt(8.8)
-        cr.font.color.rgb = RGBColor(0x33, 0x41, 0x55)
-
-    # Section 2: 14 Separate Benchmark Tables + Preview Links + Sample Tasks
-    add_h("二、各 Benchmark 独立对比详表、公开结果溯源与真实原题拆解（共 14 表）", level=1)
+    # Section 2: 14 Separate Benchmark Tables + 14 Dedicated Bar Charts + Preview Links + Sample Tasks
+    add_h("二、各 Benchmark 专属对比柱状图、独立详表、公开结果溯源与真实原题拆解（共 14 组一表一图）", level=1)
 
     col_headers = [
         "智能体 / 框架 (Agent)",
@@ -1658,7 +1907,7 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig1: Path, fi
     col_widths = [Inches(1.42), Inches(1.05), Inches(1.18), Inches(1.32), Inches(2.28)]
 
     for s in suites:
-        add_h(f"表 {s['idx']}：{s['title']}", level=2)
+        add_h(f"表 {s['idx']} & 图 {s['idx']}：{s['title']}", level=2)
 
         for meta_k, meta_v in [
             ("选型定位建议", s["tier"]),
@@ -1675,6 +1924,14 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig1: Path, fi
             mv.font.size = Pt(8.8)
             if meta_k == "题库在线预览链接":
                 mv.font.color.rgb = RGBColor(0x1D, 0x4E, 0xD8)
+
+        # Embed dedicated per-benchmark bar chart right above its table
+        fig_p = fig_map[s["key"]]
+        pic_p = doc.add_paragraph()
+        pic_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        pic_p.paragraph_format.space_before = Pt(3)
+        pic_p.paragraph_format.space_after = Pt(2)
+        pic_p.add_run().add_picture(str(fig_p), width=Inches(7.05))
 
         tbl = doc.add_table(rows=1, cols=5)
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -1754,14 +2011,15 @@ def build_docx(suites: list[dict[str, Any]], osw: dict[str, Any], fig1: Path, fi
 def main() -> int:
     now_bjt = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M CST")
     suites, osw = build_all_14_benchmarks()
-    fig1, fig2 = generate_comparison_charts(suites, osw)
-    md_text = render_markdown(suites, osw, now_bjt)
+    fig_map = generate_per_benchmark_charts(suites, osw)
+    md_text = render_markdown(suites, osw, fig_map, now_bjt)
     OUT_MD.write_text(md_text, encoding="utf-8")
-    build_docx(suites, osw, fig1, fig2, now_bjt)
-    print(f"[OK] Built User Benchmark Report:\n  DOCX: {OUT_DOCX} ({OUT_DOCX.stat().st_size:,} bytes)\n  MD:   {OUT_MD} ({OUT_MD.stat().st_size:,} bytes)\n  FIG1: {fig1}\n  FIG2: {fig2}")
-    print(f"  OSWorld-Verified (361): Zen={osw['zen_osw_361']} | StateAct={osw['sa_osw_361']}")
-    print(f"  OSWorld 1.0      (369): Zen={osw['zen_osw_369']} | StateAct={osw['sa_osw_369']}")
-    print(f"  OSWorld 2.0      (108): Zen={osw['zen_v2_108']} | StateAct={osw['sa_v2_108']}")
+    build_docx(suites, osw, fig_map, now_bjt)
+    print(f"[OK] Built User Benchmark Report with {len(fig_map)} Per-Benchmark Charts:")
+    print(f"  DOCX: {OUT_DOCX} ({OUT_DOCX.stat().st_size:,} bytes)")
+    print(f"  MD:   {OUT_MD} ({OUT_MD.stat().st_size:,} bytes)")
+    for k, fp in fig_map.items():
+        print(f"  CHART [{k}]: {fp}")
     return 0
 
 

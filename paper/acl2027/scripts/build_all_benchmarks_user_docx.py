@@ -1676,7 +1676,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
             max_v = max(it[1] for it in items)
             ax.set_xlim(0, max(105.0, max_v + 22.0))
             ax.set_xlabel(sp["xlabel"], fontsize=9.6, fontweight="bold")
-            ax.set_title(sp["title"], fontsize=10.8, fontweight="bold", pad=10)
+            ax.set_title(sp["title"], fontsize=10.8, fontweight="bold", pad=26 if len(used_kinds) > 2 else 18)
             ax.grid(axis="x", linestyle="--", alpha=0.45, zorder=0)
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
@@ -1690,9 +1690,12 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
             if "pub" in used_kinds:
                 leg_handles.append(Patch(facecolor="#475569", edgecolor="#1E293B", label="公开论文 / 官方榜单基线（原模型）"))
             if "special" in used_kinds:
-                leg_handles.append(Patch(facecolor="#94A3B8", edgecolor="#475569", hatch="//", alpha=0.72, label="特殊参照（人类/非盲测上界/垂直商业产品/微调子集）"))
+                leg_handles.append(Patch(facecolor="#94A3B8", edgecolor="#475569", hatch="//", alpha=0.72, label="特殊参照（人类/非盲测上界/垂直产品/微调子集）"))
             if leg_handles:
-                ax.legend(handles=leg_handles, loc="lower right", fontsize=8.0, frameon=True, facecolor="white", framealpha=0.92)
+                ax.legend(
+                    handles=leg_handles, loc="lower center", bbox_to_anchor=(0.5, 1.005),
+                    ncol=min(len(leg_handles), 2), fontsize=7.9, frameon=True, facecolor="white", framealpha=0.95,
+                )
 
             plt.tight_layout()
             fig.savefig(fpath, dpi=300)
@@ -1730,7 +1733,7 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
             ax.invert_yaxis()
             ax.set_xlim(0, 102.0)
             ax.set_xlabel(sp["xlabel"], fontsize=9.6, fontweight="bold")
-            ax.set_title(sp["title"], fontsize=10.8, fontweight="bold", pad=10)
+            ax.set_title(sp["title"], fontsize=10.8, fontweight="bold", pad=28)
             ax.grid(axis="x", linestyle="--", alpha=0.45, zorder=0)
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
@@ -1742,7 +1745,10 @@ def generate_per_benchmark_charts(suites: list[dict[str, Any]], osw: dict[str, A
                 Patch(facecolor="#CBD5E1", edgecolor="#1E293B", label=f"公开基线 · {sp['legend_a']}"),
                 Patch(facecolor="#475569", edgecolor="#1E293B", label=f"公开基线 · {sp['legend_b']}"),
             ]
-            ax.legend(handles=leg_handles, loc="lower right", fontsize=8.0, frameon=True, facecolor="white", framealpha=0.92)
+            ax.legend(
+                handles=leg_handles, loc="lower center", bbox_to_anchor=(0.5, 1.005),
+                ncol=2, fontsize=7.9, frameon=True, facecolor="white", framealpha=0.95,
+            )
             plt.tight_layout()
             fig.savefig(fpath, dpi=300)
             plt.close(fig)

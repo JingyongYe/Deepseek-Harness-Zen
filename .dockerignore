@@ -1,0 +1,7 @@
+zen/eval
+zen/eval/**
+.git
+.gitignore
+**/__pycache__
+**/*.pyc
+**/*.pyo

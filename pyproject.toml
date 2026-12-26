@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zen-agent-runtime"
+version = "1.0.0"
+description = "Zen: Long-Horizon State Management for Computer Use (Dispatcher, Anchor, Verifier)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = [
+  "numpy>=1.24",
+  "openpyxl>=3.1",
+  "python-docx>=1.1",
+  "python-pptx>=0.6.23",
+  "odfpy>=1.4",
+  "pymupdf>=1.23",
+  "pypdf>=4.0",
+  "reportlab>=4.0",
+  "pillow>=10.0",
+  "pyyaml>=6.0",
+  "websocket-client>=1.6",
+  "icalendar>=5.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["zen*"]
